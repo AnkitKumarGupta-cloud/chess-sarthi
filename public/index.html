@@ -2834,11 +2834,11 @@ function basOpts(t){const f=t[0],r=+t[1],set=new Set([t]);let x;
   do{x=BF[Math.random()*8|0]}while(x===f);set.add(x+r);
   while(set.size<4)set.add(basRand());
   return shuffle([...set])}
-function basSet(i){BAS.i=i;BAS.t=BAS.q[i];BAS.opts=BAS.mode==="name"?basOpts(BAS.t):[];BAS.pick="";BAS.bad="";BAS.okSq="";BAS.lock=false;BAS.miss=false;BAS.flip=BAS.mode=="find"&&i>=5}  // name quiz: never flipped, letters and numbers shown. find quiz: last 5 from Black's side
+function basSet(i){BAS.i=i;BAS.t=BAS.q[i];BAS.opts=BAS.mode==="name"?basOpts(BAS.t):[];BAS.pick="";BAS.bad="";BAS.okSq="";BAS.lock=false;BAS.miss=false;BAS.flip=false}  // name quiz: never flipped, letters and numbers shown. find quiz: last 5 from Black's side
 function basGo(m){basStop();BAS.tok++;BAS.mode=m;BAS.fin=null;BAS.ok=0;BAS.phase="";BAS.t="";
-  if(m==="name"||m==="find"){BAS.coords=m==="name";const s=new Set();while(s.size<10)s.add(basRand());BAS.q=[...s];basSet(0)}
+  if(m==="name"||m==="find"){BAS.coords=true;const s=new Set();while(s.size<10)s.add(basRand());BAS.q=[...s];basSet(0)}
   else if(m==="learn"){BAS.coords=true;BAS.flip=false}
-  else if(m==="timed"){BAS.coords=false;BAS.phase="ready";BAS.flip=false}
+  else if(m==="timed"){BAS.coords=true;BAS.phase="ready";BAS.flip=false}
   render()}
 function basLater(fn,ms){const k=BAS.tok;setTimeout(()=>{if(k===BAS.tok&&route()==="basics")fn()},ms)}
 function basAdvance(){if(BAS.i<9){basSet(BAS.i+1);render()}else basFinish()}
@@ -2876,22 +2876,21 @@ function basMenu(){const p=p0(),n=p.name||{},f=p.find||{},t=p.timed||{};
     ["find","3","Find the square","Tap the square you are asked for.",basStars(f.stars||0),n.pct>=80,f.pct>=80],
     ["timed","4","Find it fast","30 seconds. How many can you tap?",t.best?`<span class="pill">Best ${t.best}</span>`:"",f.pct>=80,!!t.best]];
   return `<section class="stack view bas"><div class="eyebrow">Phase 0 · Part A</div><h1>Square names</h1>
-    <p class="li-m">Learn where every square is. About 3 to 5 minutes. Get 80% or more to open the next lesson.</p>
-    <div class="bas-list">${L.map(([k,num,t1,t2,right,open,done])=>`<button class="bas-item${done?" done":""}" data-b="mode" data-m="${k}" ${open?"":"disabled"}>
-      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${open?t2:"Locked. Pass the lesson before it first."}</span></span>${right}</button>`).join("")}</div>${pbMenu()}</section>`}
+    <p class="li-m">Learn where every square is. About 3 to 5 minutes. Get 80% or more to earn stars.</p>
+    <div class="bas-list">${L.map(([k,num,t1,t2,right,open,done])=>`<button class="bas-item${done?" done":""}" data-b="mode" data-m="${k}">
+      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${right}</button>`).join("")}</div>${pbMenu()}</section>`}
 function basLearn(){return `<section class="stack view bas">${basBack()}<div class="eyebrow">Lesson 1</div><h1>Learn the board</h1>
   <div class="card bas-tip stack"><p><b>Columns</b> are called files: <b>a</b> to <b>h</b>. <b>Rows</b> are called ranks: <b>1</b> to <b>8</b>. A square's name is its file, then its rank, like <b>e4</b>.</p>
   <p><b>Remember:</b> light square on the right. The corner on your right, at your side of the board, is always a light square.</p></div>
-  <div class="bas-chips"><button class="chip${BAS.coords?" on":""}" data-b="coords" aria-pressed="${BAS.coords}">Show names</button><button class="chip" data-b="flip">Flip board</button></div>
-  ${basBoard({flip:BAS.flip,coords:BAS.coords,hi:BAS.t})}
+  ${basBoard({flip:false,coords:true,hi:BAS.t})}
   <div class="ds-status" aria-live="polite">${BAS.t?`That square is <b>${BAS.t}</b>`:"Tap any square to see its name."}</div>
   <button class="btn big" data-b="got">I got it. Next!</button></section>`}
 function basQuiz(){const name=BAS.mode==="name",i=BAS.i;
   const opts=name?`<div class="bas-opts">${BAS.opts.map(o=>`<button class="opt${BAS.lock?(o===BAS.t?" right":o===BAS.pick?" wrong":""):""}" data-b="opt" data-v="${o}" ${BAS.lock?"disabled":""}>${o}</button>`).join("")}</div>`:"";
-  return `<section class="stack view bas">${basBack()}<div class="bas-bar"><span>${i+1} of 10</span><span>${name?"":BAS.flip?"Black's side":"White's side"}</span></div>
+  return `<section class="stack view bas">${basBack()}<div class="bas-bar"><span>${i+1} of 10</span><span></span></div>
     <div class="bar"><i style="width:${i*10}%"></i></div>
     ${name?`<h2 class="bas-target">What is this square called?</h2>`:`<h2 class="bas-target">Find <b>${BAS.t}</b></h2>`}
-    ${basBoard({flip:BAS.flip,coords:name,hi:name?BAS.t:"",bad:BAS.bad,ok:BAS.lock&&!name?BAS.okSq:""})}${opts}</section>`}
+    ${basBoard({flip:false,coords:true,hi:name?BAS.t:"",bad:BAS.bad,ok:BAS.lock&&!name?BAS.okSq:""})}${opts}</section>`}
 function basResult(){const f=BAS.fin,nm=BAS.mode==="name";
   return `<section class="stack view bas">${basBack()}<div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pass?"Lesson passed!":"Almost there"}</h2>
@@ -2899,13 +2898,12 @@ function basResult(){const f=BAS.fin,nm=BAS.mode==="name";
     <div class="row" style="justify-content:center"><button class="btn ghost" data-b="again">Try again</button>${f.pass?`<button class="btn" data-b="next">Next lesson</button>`:""}</div></div></section>`}
 function basTimed(){const best=(p0().timed||{}).best||0;
   if(BAS.phase==="play")return `<section class="stack view bas"><div class="bas-bar"><span>Time <b id="basLeft">${BAS.left}</b></span><span>Score <b id="basScore">${BAS.score}</b></span></div>
-    <h2 class="bas-target" id="basTarget">Find <b>${BAS.t}</b></h2>${basBoard({flip:BAS.flip,coords:false})}</section>`;
+    <h2 class="bas-target" id="basTarget">Find <b>${BAS.t}</b></h2>${basBoard({flip:false,coords:true})}</section>`;
   if(BAS.phase==="end"){const f=BAS.fin;return `<section class="stack view bas">${basBack()}<div class="card bas-res"><div class="bas-big">${f.score}</div><h2>${f.score===1?"square":"squares"} in 30 seconds</h2>
     <p class="li-m">${f.nb?"New personal best!":`Your best is ${f.best}.`}</p><div class="row" style="justify-content:center"><button class="btn" data-b="again">Play again</button></div></div></section>`}
   return `<section class="stack view bas">${basBack()}<div class="eyebrow">Lesson 4</div><h1>Find it fast</h1>
     <p>You get 30 seconds. Tap as many squares as you can.</p>
     <div class="card stack"><span class="eyebrow">Your best</span><div class="bas-big">${best}</div></div>
-    <div class="bas-chips"><button class="chip${BAS.flip?" on":""}" data-b="flip" aria-pressed="${BAS.flip}">Play from Black's side</button></div>
     <button class="btn big" data-b="start">Start</button></section>`}
 function vBasics(){const m=BAS.mode;
   if(m==="pb")return vPB();
@@ -2935,9 +2933,9 @@ const pbPD=k=>PB_P.find(x=>x.t===k);
 const pbWorth=x=>x.pts==="Priceless"?"Priceless":x.pts+(x.pts===1?" point":" points");
 const pbGet=k=>((p0().pieces||{})[k])||{};
 const pbE=k=>{const p=p0();p.pieces=p.pieces||{};return p.pieces[k]||(p.pieces[k]={})};
-const pbOpenB=()=>((p0().find||{}).pct||0)>=80;
-const pbPieceOpen=i=>pbOpenB()&&(i===0||(pbGet(PB_P[i-1].t).pct||0)>=80);
-const pbAfter=()=>(pbGet("p").pct||0)>=80;
+const pbOpenB=()=>true;
+const pbPieceOpen=i=>true;
+const pbAfter=()=>true;
 const PB_R=[
  {k:"castle",name:"Castling",rem:"No castling out of check, through check or into check.",f:[
   {b:{e1:"wK",h1:"wR"},t:"Castling moves two pieces in one turn: the king and a rook. Neither may have moved yet, and the squares between must be empty."},
@@ -2987,10 +2985,10 @@ function pbBoard(o){let h="";const B=o.B||{},dots=o.dots||[],caps=o.caps||[],sta
     h+=`<button class="${cls.join(" ")}" data-s="${s}" aria-label="${s}${p?(p[0]==="w"?" white ":" black ")+NAMES[p[1].toLowerCase()]:""}">${p?`<span class="pc ${p[0]} pk-${p[1].toLowerCase()}"></span>`:""}${stars.includes(s)?`<span class="pb-star">★</span>`:""}${o.coords&&r===7?`<span class="coord f">${BF[c]}</span>`:""}${o.coords&&c===0?`<span class="coord r">${rk+1}</span>`:""}</button>`}
   return `<div class="board live bas-board pb-board" id="pbBoard">${h}</div>`}
 function pbMenu(){const p=p0(),rl=p.rules||{},pn=p.pname||{},open=pbOpenB(),after=pbAfter(),rn=PB_R.filter(r=>rl[r.k]).length;
-  const item=(attr,icon,t1,t2,right,ok)=>`<button class="bas-item" ${attr} ${ok?"":"disabled"}><span class="bas-n">${icon}</span><span class="stack"><b>${t1}</b><span class="li-m">${ok?t2:"Locked. Pass the lesson before it."}</span></span>${right}</button>`;
+  const item=(attr,icon,t1,t2,right,ok)=>`<button class="bas-item" ${attr} ${ok?"":"disabled"}><span class="bas-n">${icon}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${right}</button>`;
   const L=PB_P.map((x,i)=>item(`data-p="piece" data-k="${x.t}"`,`<span class="pc w pk-${x.t}"></span>`,x.name,`Worth ${pbWorth(x)}`,basStars(pbGet(x.t).stars||0),pbPieceOpen(i))).join("");
   return `<div class="pb-grp"><div class="eyebrow">Phase 0 · Part B</div><h2>The pieces</h2>
-    <p class="li-m">${open?"Learn how each piece moves. Get 80% or more to open the next one.":"Opens when you get 80% or more on lesson 3 in Part A."}</p>
+    <p class="li-m">Learn how each piece moves. Get 80% or more to earn stars.</p>
     <div class="bas-list">${L}
     ${item(`data-p="rules"`,ico("bolt"),"Special rules","Castling, en passant, promotion, check, checkmate, stalemate",`<span class="pill${rn===6?" done":""}">${rn} of 6</span>`,after)}
     ${item(`data-p="pname"`,ico("target"),"Name that piece","Pick its name and what it is worth. 10 questions.",basStars(pn.stars||0),after)}</div></div>`}
@@ -2999,8 +2997,8 @@ function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn;
   return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button>
     <div class="pb-head"><span class="pb-hero"><span class="pc w pk-${x.t}"></span></span><div class="stack"><h1>${x.name}</h1><span class="li-m">Worth: ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
     <div class="bas-list"><button class="bas-item" data-p="learn"><span class="bas-n">${lr?ico("check"):"1"}</span><span class="stack"><b>How it moves</b><span class="li-m">Tap the ${x.name.toLowerCase()} and see.</span></span>${lr?`<span class="pill done">Done</span>`:""}</button>
-    ${G.map(([g,t1,t2],i)=>`<button class="bas-item" data-p="game" data-g="${g}" ${lr?"":"disabled"}><span class="bas-n">${i+2}</span><span class="stack"><b>${t1}</b><span class="li-m">${lr?t2:"Locked. Learn how it moves first."}</span></span>${basStars(basStarN(e[g]||0))}</button>`).join("")}</div>
-    <p class="li-m">Lesson score: ${e.pct||0}%. Play all 3 games and get 80% to open the next piece.</p></section>`}
+    ${G.map(([g,t1,t2],i)=>`<button class="bas-item" data-p="game" data-g="${g}"><span class="bas-n">${i+2}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${basStars(basStarN(e[g]||0))}</button>`).join("")}</div>
+    <p class="li-m">Lesson score: ${e.pct||0}%. Play all 3 games and get 80% to earn all the stars.</p></section>`}
 function pbDemo(){const x=pbPD(BP.k),T=x.t.toUpperCase();BP.B={[x.start]:"w"+T};if(x.t==="p")BP.B.d3="bP";BP.sq=x.start;BP.sel=false;BP.msg=`Tap the ${x.name.toLowerCase()} to see where it can go.`}
 function pbLearn(){const x=pbPD(BP.k),m=BP.sel?pbMoves(x.t,"w",BP.sq,BP.B):{mv:[],cp:[]};
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="eyebrow">Lesson</div><h1>The ${x.name}</h1>
@@ -3055,7 +3053,7 @@ function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,sel=BP.sel,m=
   const dots=g==="s"?m.mv:(g==="m"&&BP.miss?m.mv:[]),caps=g==="c"?m.cp:[];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${g==="s"?"Moves "+BP.moves:""}</span></div>
     <div class="bar"><i style="width:${BP.r/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
-    ${pbBoard({B:BP.B,sel:sel?BP.sq:"",dots,caps,hi:g==="m"&&BP.tgt?[BP.tgt]:[],stars:g==="s"?BP.stars:g==="m"&&BP.tgt?[BP.tgt]:[],bad:BP.bad,ok:BP.okSq})}
+    ${pbBoard({B:BP.B,sel:sel?BP.sq:"",dots,caps,hi:g==="m"&&BP.tgt?[BP.tgt]:[],stars:g==="s"?BP.stars:g==="m"&&BP.tgt?[BP.tgt]:[],bad:BP.bad,ok:BP.okSq,coords:true})}
     <div class="ds-status pb-st" aria-live="polite">${BP.msg||(sel?"Now tap where it goes.":`Tap the ${n}.`)}</div></section>`}
 function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
