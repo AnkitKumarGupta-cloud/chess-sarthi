@@ -914,6 +914,20 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .pb-pick{min-height:76px;display:grid;place-items:center}
 .pb-pick .pc{width:56px;height:56px}
 .bas .ds-status.pb-st{order:0;min-height:48px;font-size:1.05rem}
+/* The computer's reply after a wrong puzzle move, and the analysis board */
+.drill .ds-tools.lv-tools{grid-template-columns:repeat(4,1fr)}
+.lv-tools .tbtn span{font-size:.78rem}
+.ra{display:flex;flex-direction:column;gap:10px;width:100%}
+.ra-b{display:flex;gap:8px;flex-wrap:wrap}
+.ra-b .btn{flex:1;min-height:44px}
+.ana{display:flex;flex-direction:column;gap:12px}
+.ana-board .board{max-width:100%}
+.ana-side{display:flex;flex-direction:column;gap:12px}
+.ana .ds-tools{grid-template-columns:repeat(4,1fr)}
+.tbtn:disabled{opacity:.45}
+@media (max-width:899px){.ana-side{display:contents}.ana .ds-head{order:1}.ana-board{order:2}.ana .st1{order:3}.ana .ds-tools{order:4}.ana #anaAsk{order:5}.ana .st2{order:6}.ana-moves{order:7}}
+.ana-moves p{margin:6px 0 0;line-height:1.7;font-weight:600;word-break:break-word}
+@media (min-width:900px){.ana{display:grid;grid-template-columns:minmax(0,520px) 340px;gap:24px;align-items:start;justify-content:center}}
 </style>
 
 </head>
@@ -2076,6 +2090,20 @@ function afterTheme(){
     setTimeout(step,250)};
   $("#thShow").onclick=show;$("#thReset").onclick=reset;reset()}
 
+/* After a wrong move the computer's reply is played on the board (the wrong move, then Stockfish's answer),
+   so the child SEES what would happen. "Try again" puts the puzzle back; "Analysis board" opens the same moves to explore. */
+function lvRefute(fen0,uci,a,tok){LVS.show=null;LVS.refute=null;if(!a||!a.reply)return;
+  const c=new Chess(fen0),m1=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||undefined});if(!m1)return;
+  const f1=c.fen(),m2=c.move(a.reply.san);if(!m2)return;
+  LVS.refute={fen0,u1:m1.from+m1.to+(m1.promotion||""),san1:m1.san,u2:m2.from+m2.to+(m2.promotion||""),san2:m2.san,reply:a.reply};
+  LVS.show={fen:f1,hi:[m1.from,m1.to],st:1};LVS.anim=[m1.from,m1.to];
+  setTimeout(()=>{if(LVS!==tok||!LVS.show)return;LVS.show={fen:c.fen(),hi:[m2.from,m2.to],st:2};LVS.anim=[m2.from,m2.to];moveSound(m2,c);render()},1000)}
+function lvShowStat(){const R=LVS.refute,sh=LVS.show;if(!R||!sh)return "";
+  if(sh.st===1)return `<span>You played <b>${esc(R.san1)}</b>. Watch the computer…</span>`;
+  const r=R.reply,extra=r.mate?" That is checkmate.":r.captures?` It takes your ${r.captures}.`:r.check?" That is check.":"";
+  return `<div class="ra"><span>You played <b>${esc(R.san1)}</b>. The computer answers <b>${esc(R.san2)}</b>.${extra}</span><span class="ra-b"><button class="btn" id="lvRaBack" type="button">Try again</button><button class="btn ghost" id="lvRaAna" type="button">Analysis board</button></span></div>`}
+function lvOpenAnalysis(){const R=LVS.show&&LVS.refute,fen=R?R.fen0:LVS.g.fen(),m=R?[R.u1,R.u2]:[],b=location.hash.slice(1)||"puzzles";
+  location.hash="analysis?fen="+encodeURIComponent(fen)+(m.length?"&m="+m.join(","):"")+"&c="+(LVS.color||"w")+"&b="+encodeURIComponent(b)}
 function vPlevel(){
   if(!LVD)return skel("board");
   const D=route()==="wdrill"&&DRILL?DRILL:null;
@@ -2086,7 +2114,7 @@ function vPlevel(){
   if(LVS.dcomplete){stat=`<b>Practice done!</b> +${DRILL_BONUS} XP for finishing`;scls="ok"}
   else if(LVS.complete){stat=`<b>Level ${l} complete!</b> ${starsHtml(LVS.complete)}`;scls="ok"}
   else if(s==="ok"){const rd=LVS.rd,rt=rd!=null?` · Your rating ${prState().r} <span class="rd ${rd>=0?"up":"down"}">${rd>=0?"+":""}${rd}</span>`:"";stat=(LVS.res[LVS.k]==="ok"?(LVS.replay?"<b>Correct!</b>":"<b>Correct!</b> +5 XP"):"<b>Solved.</b> Next time, first try!")+rt;scls="ok"}
-  else if(s==="no"){stat="Not quite. Try another move!";scls="no"}
+  else if(s==="no"){stat=LVS.show?lvShowStat():"Not quite. Try another move!";scls="no"}
   else if(s==="think")stat=LVS.checking?`<span class="spin sm" aria-hidden="true"></span> Checking your move…`:LVS.ply===0?"Watch your opponent's move…":`<span class="spin sm" aria-hidden="true"></span> Opponent is replying…`;
   else stat=LVS.ply<=1?`<i class="tm ${LVS.color}" aria-hidden="true"></i> ${col} to move`:"Good! Keep going.";
   const nextBtn=LVS.dcomplete?"Back to home":LVS.complete?(l<LVD.length?`Go to Level ${l+1} →`:"Back to puzzles"):LVS.k<list.length-1?"Next puzzle →":D?"Finish practice":"Finish level";
@@ -2100,10 +2128,11 @@ function vPlevel(){
       <button class="chip sc-sw${scOn()?" on":""}" id="scSw" type="button" aria-pressed="${scOn()}">Think first: ${scOn()?"On":"Off"}</button></header>
     <div class="lvdots" aria-label="Puzzles in this level">${list.map((_,i)=>`<span class="${LVS.res[i]||""}${i===LVS.k?" cur":""}" title="Puzzle ${i+1}">${LVS.res[i]==="ok"?"✓":LVS.res[i]==="retry"?"•":i+1}</span>`).join("")}</div>
     ${LVS.chk&&s==="idle"?scPanel():`<div class="ds-status ${scls}" role="status">${stat}</div>`}
-    <div class="ds-tools">
+    <div class="ds-tools lv-tools">
       <button class="tbtn" id="lvHint" ${s==="idle"||s==="no"?"":"disabled"}><svg viewBox="0 0 24 24"><path d="M9 21h6M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5v1h6v-1c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Hint${LVS.hl?` ${Math.min(2,LVS.hl)}/2`:""}</span></button>
       <button class="tbtn" id="lvShow" ${s==="idle"||s==="no"?"":"disabled"}><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Solution</span></button>
       <button class="tbtn" id="lvRetry"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Retry</span></button>
+      <button class="tbtn" id="lvAna" type="button"><svg viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span>Analyse</span></button>
     </div>
     <button class="btn big ds-next${canNext?" pulse":""}" id="lvNext" ${canNext?"":"disabled"}>${nextBtn}</button>
     ${s==="ok"?whyHtml(p):""}
@@ -2113,9 +2142,9 @@ function vPlevel(){
 function afterPlevel(){
   if(!LVD){lvLoad().then(()=>{if(route()==="plevel")render()}).catch(()=>{});return}
   const l=LVS.l,list=lvList(l),g=LVS.g,flip=LVS.color==="b";
-  const live=(LVS.state==="idle"||LVS.state==="no")&&!LVS.promo&&!LVS.chk&&g.turn()===LVS.color;
+  const live=(LVS.state==="idle"||LVS.state==="no")&&!LVS.promo&&!LVS.chk&&!LVS.show&&g.turn()===LVS.color;
   const dots=LVS.sel?g.moves({square:LVS.sel,verbose:true}).map(m=>m.to):[];const anim=LVS.anim;LVS.anim=null;
-  drawBoard($("#lvBoard"),g.fen(),{flip,anim,sel:LVS.sel,dots,bad:LVS.bad,mark:LVS.chk&&LVS.chk.sq?LVS.chk.sq:null,hi:LVS.chk||LVS.hint?[]:LVS.last,hint:LVS.hint&&!LVS.chk?(LVS.hintTo?[LVS.hint,LVS.hintTo]:[LVS.hint]):null,
+  drawBoard($("#lvBoard"),LVS.show?LVS.show.fen:g.fen(),{flip,anim,sel:LVS.sel,dots,bad:LVS.show?[]:LVS.bad,mark:LVS.chk&&LVS.chk.sq?LVS.chk.sq:null,hi:LVS.show?LVS.show.hi:LVS.chk||LVS.hint?[]:LVS.last,hint:LVS.hint&&!LVS.chk?(LVS.hintTo?[LVS.hint,LVS.hintTo]:[LVS.hint]):null,
     onSquare:live?sq=>{const pc=g.get(sq);
       if(pc&&pc.color===g.turn()){LVS.sel=LVS.sel===sq?null:sq;LVS.bad=[];if(LVS.state==="no")LVS.state="idle";return render()}
       if(!LVS.sel)return;ac();const cand=g.moves({square:LVS.sel,verbose:true}).filter(m=>m.to===sq);if(!cand.length){LVS.sel=null;return render()}
@@ -2130,16 +2159,19 @@ function afterPlevel(){
     // Not the stored move. A different move that STILL CLEARLY WINS is accepted too (Stockfish checks: at most 1 pawn worse than the best move, and a winning position after it).
     // The stored line no longer applies after a different move, so the puzzle counts as solved right there.
     const uci=mv.from+mv.to+(mv.promotion||""),tok=LVS;LVS.state="think";LVS.checking=1;render();
-    const wrong=a=>{g.undo();LVS.checking=0;LVS.miss=true;LVS.wrongs=(LVS.wrongs||0)+1;LVS.state="no";LVS.bad=[mv.from,mv.to];LVS.last=[];sfx("wrong");render();coachMistake(fenBefore,uci,list[LVS.k],a)};
+    const wrong=a=>{g.undo();LVS.checking=0;LVS.miss=true;LVS.wrongs=(LVS.wrongs||0)+1;LVS.state="no";LVS.bad=[mv.from,mv.to];LVS.last=[];sfx("wrong");lvRefute(fenBefore,uci,a,tok);render();coachMistake(fenBefore,uci,list[LVS.k],a)};
     lvAnalyse(fenBefore,uci).then(a=>{if(LVS!==tok)return;
       if(a&&a.cpLoss<=100&&a.after>=300){LVS.checking=0;moveSound(mv,g);LVS.anim=[mv.from,mv.to];LVS.last=[mv.from,mv.to];LVS.bad=[];LVS.ply=LVS.moves.length;
         coachSay("That is not the move I had in mind, but it wins too. Well done!",false);return lvSolved()}
       wrong(a)}).catch(()=>{if(LVS===tok)wrong(null)})}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=LVS.promo;LVS.promo=null;lvUser({...p,promotion:b.dataset.promo})});
-  $("#lvHint").onclick=()=>{LVS.chk=null;LVS.miss=true;LVS.hinted=true;coachHint(list[LVS.k])};
-  $("#lvShow").onclick=()=>{LVS.chk=null;LVS.miss=true;LVS.shown=true;LVS.state="think";render();const tok=LVS;
+  $("#lvHint").onclick=()=>{LVS.show=null;LVS.chk=null;LVS.miss=true;LVS.hinted=true;coachHint(list[LVS.k])};
+  $("#lvShow").onclick=()=>{LVS.show=null;LVS.chk=null;LVS.miss=true;LVS.shown=true;LVS.state="think";render();const tok=LVS;
     const step=()=>{if(LVS!==tok)return;if(LVS.ply>=LVS.moves.length)return lvSolved();lvPlay(LVS.moves[LVS.ply]);LVS.ply++;render();setTimeout(step,700)};setTimeout(step,300)};
   $("#lvRetry").onclick=lvTryAgain;
+  $("#lvAna").onclick=lvOpenAnalysis;
+  const rb=$("#lvRaBack");if(rb)rb.onclick=()=>{LVS.show=null;render()};
+  const ra=$("#lvRaAna");if(ra)ra.onclick=lvOpenAnalysis;
   const wa=$("#whyAgain");if(wa)wa.onclick=lvTryAgain;
   if(!TCH&&!TCHFAIL)tchLoad().catch(()=>{});
   coachBind();scBind();
@@ -3134,7 +3166,59 @@ function afterPB(){
     pname:()=>{BAS.mode="pb";pbNameStart()},nopt:b=>pbNameAnswer(b.dataset.v)};
   document.querySelectorAll("#app [data-p]").forEach(b=>{const h=H[b.dataset.p];if(h)b.onclick=()=>h(b)});
   const bd=$("#pbBoard");if(bd)bd.querySelectorAll(".sq").forEach(q=>q.onclick=()=>pbTap(q.dataset.s))}
-const VIEWS={basics:[vBasics,afterBasics],plevel:[vPlevel,afterPlevel],classic:[vClassic,afterClassic],practice:[vPractice,afterPractice],drill:[vDrill,afterDrill],live:[vLive,afterLive],home:[vHome,afterHome],puzzles:[vPuzzles,afterPuzzles],tests:[vTests,afterTests],progress:[vProgress,afterProgress],openings:[vOpenings,afterOpenings],opening:[vOpening,afterOpening],ofam:[vOfam,afterOfam],theme:[vTheme,afterTheme],wdrill:[vWdrill,afterPlevel],doctor:[vDoctor,afterDoctor],tourney:[vTourney,afterTourney]};
+/* ---------- Analysis board ----------
+   Opened from a puzzle (#analysis?fen=...&m=e2e4,e7e5&c=w&b=plevel?l=3): the board is set to the puzzle position, with any moves already played.
+   Move any piece for either side, undo, redo, flip, reset. "Ask the computer" runs the same in-browser Stockfish. */
+let ANA=null;
+function anaInit(){const q=new URLSearchParams(location.hash.split("?")[1]||""),key=location.hash;if(ANA&&ANA.key===key)return;
+  let g=new Chess();const fen=q.get("fen");if(fen&&!g.load(fen))g=new Chess();
+  const start=g.fen(),hist=[];(q.get("m")||"").split(",").filter(Boolean).forEach(u=>{const m=g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});if(m)hist.push(m)});
+  const lm=hist[hist.length-1];
+  ANA={key,start,g,redo:[],sel:null,promo:null,flip:q.get("c")==="b",back:q.get("b")||"puzzles",last:lm?[lm.from,lm.to]:[],ev:"",best:null,busy:0,seq:0}}
+function anaStatus(){const g=ANA.g,side=g.turn()==="w"?"White":"Black";
+  if(g.in_checkmate())return `<b>Checkmate.</b> ${side==="White"?"Black":"White"} wins.`;
+  if(g.in_stalemate())return "<b>Stalemate.</b> It is a draw.";
+  if(g.in_draw())return "<b>Draw.</b>";
+  return `${side} to move${g.in_check()?" · <b>Check!</b>":""}`}
+function anaMoves(){const h=ANA.g.history(),f=ANA.start.split(" ");let n=+f[5]||1,w=f[1]==="w",o="";
+  h.forEach((san,i)=>{if(w)o+=n+". ";else if(i===0)o+=n+"… ";o+=san+" ";if(!w)n++;w=!w});return o.trim()||"No moves yet. Tap a piece, then a square."}
+function anaSetLast(){const h=ANA.g.history({verbose:true}),m=h[h.length-1];ANA.last=m?[m.from,m.to]:[]}
+function anaPlay(m){const mv=ANA.g.move(m);if(!mv)return false;ANA.redo=[];ANA.sel=null;ANA.last=[mv.from,mv.to];ANA.ev="";ANA.best=null;ANA.seq++;ANA.busy=0;moveSound(mv,ANA.g);return true}
+async function anaAsk(){const R=ANA,tok=++R.seq,fen=R.g.fen();if(R.g.game_over())return;R.busy=1;R.ev="";R.best=null;render();
+  try{const r=await sfAsk(fen,{depth:12});if(ANA!==R||R.seq!==tok)return;R.busy=0;
+    const g=new Chess(fen),m=r.best&&r.best!=="(none)"?g.move({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]||undefined}):null;
+    const sc=r.mate!=null?`Mate in ${Math.abs(r.mate)} for ${r.mate>0?"White":"Black"}`:`${r.white>=0?"+":""}${(r.white/100).toFixed(1)} for White`;
+    R.ev=m?`The computer suggests <b>${esc(m.san)}</b> · ${sc}`:"The computer found no move.";R.best=m?[m.from,m.to]:null}
+  catch(e){if(ANA===R&&R.seq===tok){R.busy=0;R.ev="The computer could not start. Please try again."}}
+  if(ANA===R&&R.seq===tok&&route()==="analysis")render()}
+function vAnalysis(){anaInit();const R=ANA,ic=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`,can=R.g.history().length>0;
+  return `<section class="ana view"><div class="ana-board"><div class="board" id="anaBoard"></div>
+    ${R.promo?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(x=>`<button class="chip" data-apromo="${x}" aria-label="${NAMES[x]}"><i class="pc inline ${R.g.turn()} pk-${x}" aria-hidden="true"></i> ${NAMES[x]}</button>`).join("")}</div>`:""}</div>
+    <aside class="ana-side"><header class="ds-head"><a class="ds-back" href="#${esc(R.back)}" aria-label="Back to the puzzle">← <span>Puzzle</span></a>
+      <div class="ds-ht"><span class="eyebrow">Analysis board</span><h1>Try any move</h1></div></header>
+      <div class="ds-status st1" role="status" aria-live="polite"><span>${anaStatus()}</span></div>
+      <div class="ds-tools">
+        <button class="tbtn" id="anaUndo" type="button" ${can?"":"disabled"}>${ic("M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11")}<span>Undo</span></button>
+        <button class="tbtn" id="anaRedo" type="button" ${R.redo.length?"":"disabled"}>${ic("m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13")}<span>Redo</span></button>
+        <button class="tbtn" id="anaFlip" type="button">${ic("M7 16V4M3 8l4-4 4 4M17 8v12M21 16l-4 4-4-4")}<span>Flip</span></button>
+        <button class="tbtn" id="anaReset" type="button">${ic("M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5")}<span>Reset</span></button></div>
+      <button class="btn big" id="anaAsk" type="button" ${R.busy||R.g.game_over()?"disabled":""}>${R.busy?"Thinking…":"Ask the computer"}</button>
+      ${R.ev?`<div class="ds-status st2" role="status"><span>${R.ev}</span></div>`:""}
+      <div class="card ana-moves"><span class="eyebrow">Moves</span><p>${esc(anaMoves())}</p></div></aside></section>`}
+function afterAnalysis(){const R=ANA,g=R.g,live=!R.promo&&!g.game_over();
+  drawBoard($("#anaBoard"),g.fen(),{flip:R.flip,sel:R.sel,dots:R.sel?g.moves({square:R.sel,verbose:true}).map(m=>m.to):[],hi:R.last,hint:R.best,
+    onSquare:live?sq=>{const pc=g.get(sq);
+      if(pc&&pc.color===g.turn()){R.sel=R.sel===sq?null:sq;return render()}
+      if(!R.sel)return;ac();const cand=g.moves({square:R.sel,verbose:true}).filter(m=>m.to===sq);if(!cand.length){R.sel=null;return render()}
+      if(cand.some(m=>m.promotion)){R.promo={from:R.sel,to:sq};R.sel=null;return render()}
+      anaPlay({from:R.sel,to:sq});render()}:null});
+  document.querySelectorAll("[data-apromo]").forEach(b=>b.onclick=()=>{const p=R.promo;R.promo=null;anaPlay({...p,promotion:b.dataset.apromo});render()});
+  $("#anaUndo").onclick=()=>{const m=g.undo();if(m){R.redo.push(m);R.sel=null;R.ev="";R.best=null;R.seq++;R.busy=0;anaSetLast();render()}};
+  $("#anaRedo").onclick=()=>{const m=R.redo.pop();if(m){g.move({from:m.from,to:m.to,promotion:m.promotion});R.sel=null;R.ev="";R.best=null;R.seq++;R.busy=0;anaSetLast();render()}};
+  $("#anaFlip").onclick=()=>{R.flip=!R.flip;render()};
+  $("#anaReset").onclick=()=>{R.g=new Chess(R.start);R.redo=[];R.sel=null;R.promo=null;R.last=[];R.ev="";R.best=null;R.seq++;R.busy=0;render()};
+  $("#anaAsk").onclick=anaAsk}
+const VIEWS={analysis:[vAnalysis,afterAnalysis],basics:[vBasics,afterBasics],plevel:[vPlevel,afterPlevel],classic:[vClassic,afterClassic],practice:[vPractice,afterPractice],drill:[vDrill,afterDrill],live:[vLive,afterLive],home:[vHome,afterHome],puzzles:[vPuzzles,afterPuzzles],tests:[vTests,afterTests],progress:[vProgress,afterProgress],openings:[vOpenings,afterOpenings],opening:[vOpening,afterOpening],ofam:[vOfam,afterOfam],theme:[vTheme,afterTheme],wdrill:[vWdrill,afterPlevel],doctor:[vDoctor,afterDoctor],tourney:[vTourney,afterTourney]};
 function route(){const h=(location.hash||"#home").slice(1).split("?")[0];return VIEWS[h]?h:"home"}
 function render(){
   document.body.classList.toggle("gated",AUTH.state!=="in"&&AUTH.state!=="guest");renderWho();
@@ -3148,7 +3232,7 @@ function render(){
     document.querySelectorAll("#tabs a").forEach(x=>x.removeAttribute("aria-current"));$("#lkGo").onclick=()=>location.hash="live";return}
   document.body.dataset.route=r;
   const [v,a]=VIEWS[r];$("#app").innerHTML=v();a&&a();
-  const tab=r==="basics"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="doctor")?"puzzles":r;
+  const tab=r==="basics"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="doctor"||r==="analysis")?"puzzles":r;
   document.querySelectorAll("#tabs a").forEach(x=>{if(x.getAttribute("href")==="#"+tab)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
 }
