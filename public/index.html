@@ -894,6 +894,26 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .bas-res .stars{font-size:2.4rem}
 .bas-big{font-size:3.2rem;font-weight:800;line-height:1}
 .bas .btn.big{min-height:56px}
+/* Phase 0, Part B: the pieces. Reuses the Part A look. */
+.bas-n .pc{width:34px;height:34px;filter:none}
+.pb-grp{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.pb-grp h2{font-size:1.3rem;margin:0}
+.pb-head{display:flex;align-items:center;gap:14px}
+.pb-head .stack{gap:4px}
+.pb-hero{width:92px;height:92px;flex:none;border-radius:20px;background:var(--surface-2);display:grid;place-items:center;padding:8px}
+.pb-hero .pc,.pb-big .pc{width:100%;height:100%}
+.pb-big{width:132px;height:132px;margin-inline:auto;border-radius:24px;background:var(--surface-2);padding:10px}
+.pb-rows{display:flex;flex-direction:column;gap:14px}
+.pb-row{display:flex;flex-direction:column;gap:2px}
+.pb-row p{font-size:1.12rem;line-height:1.45;margin:0}
+.pb-worth{font-size:1.8rem;font-weight:800;line-height:1.1}
+.pb-star{position:absolute;inset:0;display:grid;place-items:center;font-size:max(18px,7cqw);line-height:1;color:#f5b83a;text-shadow:0 0 2px rgba(0,0,0,.6);z-index:3;pointer-events:none}
+.sq.capd::before{content:"";position:absolute;inset:5%;border-radius:50%;border:3px solid rgba(0,0,0,.4);z-index:2;box-sizing:border-box}
+.pb-board .sq{cursor:pointer}
+.pb-board .sq.hi::after{opacity:.7}
+.pb-pick{min-height:76px;display:grid;place-items:center}
+.pb-pick .pc{width:56px;height:56px}
+.bas .ds-status.pb-st{order:0;min-height:48px;font-size:1.05rem}
 </style>
 
 </head>
@@ -2858,7 +2878,7 @@ function basMenu(){const p=p0(),n=p.name||{},f=p.find||{},t=p.timed||{};
   return `<section class="stack view bas"><div class="eyebrow">Phase 0 · Part A</div><h1>Square names</h1>
     <p class="li-m">Learn where every square is. About 3 to 5 minutes. Get 80% or more to open the next lesson.</p>
     <div class="bas-list">${L.map(([k,num,t1,t2,right,open,done])=>`<button class="bas-item${done?" done":""}" data-b="mode" data-m="${k}" ${open?"":"disabled"}>
-      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${open?t2:"Locked. Pass the lesson before it first."}</span></span>${right}</button>`).join("")}</div></section>`}
+      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${open?t2:"Locked. Pass the lesson before it first."}</span></span>${right}</button>`).join("")}</div>${pbMenu()}</section>`}
 function basLearn(){return `<section class="stack view bas">${basBack()}<div class="eyebrow">Lesson 1</div><h1>Learn the board</h1>
   <div class="card bas-tip stack"><p><b>Columns</b> are called files: <b>a</b> to <b>h</b>. <b>Rows</b> are called ranks: <b>1</b> to <b>8</b>. A square's name is its file, then its rank, like <b>e4</b>.</p>
   <p><b>Remember:</b> light square on the right. The corner on your right, at your side of the board, is always a light square.</p></div>
@@ -2888,6 +2908,7 @@ function basTimed(){const best=(p0().timed||{}).best||0;
     <div class="bas-chips"><button class="chip${BAS.flip?" on":""}" data-b="flip" aria-pressed="${BAS.flip}">Play from Black's side</button></div>
     <button class="btn big" data-b="start">Start</button></section>`}
 function vBasics(){const m=BAS.mode;
+  if(m==="pb")return vPB();
   if(m==="learn")return basLearn();
   if(m==="name"||m==="find")return BAS.fin?basResult():basQuiz();
   if(m==="timed")return basTimed();
@@ -2897,8 +2918,224 @@ function afterBasics(){
     got:()=>{p0().learn=1;save();toast("Great! The next lesson is open");BAS.mode="menu";render()},opt:b=>basAnswer(b.dataset.v),
     again:()=>basGo(BAS.mode),next:()=>basGo(BAS.mode==="name"?"find":"timed"),start:()=>basStart()};
   document.querySelectorAll("#app [data-b]").forEach(b=>{const h=H[b.dataset.b];if(h)b.onclick=()=>h(b)});
-  const bd=$("#basBoard");if(bd)bd.querySelectorAll(".sq").forEach(q=>q.onclick=()=>basTap(q.dataset.s,q))}
+  const bd=$("#basBoard");if(bd)bd.querySelectorAll(".sq").forEach(q=>q.onclick=()=>basTap(q.dataset.s,q));afterPB()}
 window.addEventListener("hashchange",()=>{if(route()!=="basics"){basStop();BAS.tok++;if(BAS.phase==="play"||BAS.fin)BAS.mode="menu"}});
+/* Phase 0, Part B: The pieces. All content is ours; no engine. Saved inside S.p0 (no new sync key):
+   S.p0.pieces[t]={learn:1,m,c,s (best % per game),pct (average),stars}, S.p0.rules[key]=1, S.p0.pname={pct,stars}.
+   Part B opens when Part A lesson 3 (Find the square) is at 80% or more. Each piece opens when the one before is at 80%.
+   Special rules and Name that piece open when the pawn lesson is at 80%. */
+const PB_P=[
+ {t:"k",name:"King",pts:"Priceless",mv:"One step in any direction.",rem:"Keep your king safe. If he is trapped, the game is over.",start:"d4"},
+ {t:"q",name:"Queen",pts:9,mv:"Any distance in a straight line: sideways, up, down or diagonal.",rem:"The queen is the strongest piece. Do not lose her cheaply.",start:"d4"},
+ {t:"r",name:"Rook",pts:5,mv:"Any distance, sideways, up or down. Like a plus sign.",rem:"A rook never moves diagonally.",start:"d4"},
+ {t:"b",name:"Bishop",pts:3,mv:"Any distance, diagonally only.",rem:"A bishop stays on the same colour of square forever.",start:"d4"},
+ {t:"n",name:"Knight",pts:3,mv:"An L shape: two squares one way, then one to the side. It jumps over pieces.",rem:"The knight is the only piece that can jump.",start:"d4"},
+ {t:"p",name:"Pawn",pts:1,mv:"Forward one square. From its start square it may go two. It captures one step diagonally forward.",rem:"Pawns never go backward. Reach the far end and it becomes a new piece.",start:"e2"}];
+const pbPD=k=>PB_P.find(x=>x.t===k);
+const pbWorth=x=>x.pts==="Priceless"?"Priceless":x.pts+(x.pts===1?" point":" points");
+const pbGet=k=>((p0().pieces||{})[k])||{};
+const pbE=k=>{const p=p0();p.pieces=p.pieces||{};return p.pieces[k]||(p.pieces[k]={})};
+const pbOpenB=()=>((p0().find||{}).pct||0)>=80;
+const pbPieceOpen=i=>pbOpenB()&&(i===0||(pbGet(PB_P[i-1].t).pct||0)>=80);
+const pbAfter=()=>(pbGet("p").pct||0)>=80;
+const PB_R=[
+ {k:"castle",name:"Castling",rem:"No castling out of check, through check or into check.",f:[
+  {b:{e1:"wK",h1:"wR"},t:"Castling moves two pieces in one turn: the king and a rook. Neither may have moved yet, and the squares between must be empty."},
+  {b:{e1:"wK",h1:"wR"},dots:["g1"],tap:["g1"],t:"Tap g1. The king jumps two squares."},
+  {b:{g1:"wK",f1:"wR"},hi:["f1","g1"],t:"The rook hops over to f1. That is castling!"}]},
+ {k:"enpassant",name:"En passant",rem:"En passant only works on the very next move.",f:[
+  {b:{e5:"wP",d7:"bP"},hi:["d7"],t:"Your pawn is on e5. Black's pawn is on d7 and it jumps two squares!"},
+  {b:{e5:"wP",d5:"bP"},dots:["d6"],tap:["d6"],t:"It landed right next to you. Tap d6 to capture it, as if it had moved one step."},
+  {b:{d6:"wP"},hi:["d6"],t:"Gone! You captured it en passant."}]},
+ {k:"promotion",name:"Promotion",rem:"A pawn that reaches the far end must become a new piece.",f:[
+  {b:{e7:"wP"},dots:["e8"],tap:["e8"],t:"Your pawn is one step from the end. Tap e8."},
+  {b:{e8:"wP"},choose:1,t:"Your pawn made it! Pick a new piece."},
+  {b:{},fx:(b,r)=>{b.e8="w"+r.toUpperCase()},hi:["e8"],t:r=>`Your pawn is now a ${NAMES[r]}. Most players pick the queen.`}]},
+ {k:"check",name:"Check",rem:"When your king is in check, fix it right away.",f:[
+  {b:{e8:"bK",e1:"wR"},bad:"e8",t:"The rook attacks the king. That is check!"},
+  {b:{e8:"bK",e1:"wR"},dots:["d8","f8","d7","f7"],tap:["d8","f8","d7","f7"],t:"Get out of check! Tap a safe square for the king."},
+  {b:{e1:"wR"},fx:(b,r)=>{b[r]="bK"},hi:[],t:"Safe! You can also block the check or capture the attacker."}]},
+ {k:"checkmate",name:"Checkmate",rem:"Checkmate wins the game. It is the goal of chess.",f:[
+  {b:{g8:"bK",f7:"bP",g7:"bP",h7:"bP",a1:"wR"},dots:["a8"],tap:["a8"],t:"Black's king hides behind its pawns. Tap a8 with the rook."},
+  {b:{g8:"bK",f7:"bP",g7:"bP",h7:"bP",a8:"wR"},bad:"g8",t:"Checkmate! The king is attacked and can not escape. The game is over."}]},
+ {k:"stalemate",name:"Stalemate",rem:"Stalemate is a draw, not a win. Be careful when you are winning!",f:[
+  {b:{h8:"bK",f7:"wK",e6:"wQ"},dots:["g6"],tap:["g6"],t:"Black only has a king. Tap g6 with the queen."},
+  {b:{h8:"bK",f7:"wK",g6:"wQ"},hi:["h8"],t:"Stalemate! Black is not in check but has no safe move. The game is a draw."}]}];
+/* movement, written directly (no check rules): fine for lessons */
+const PB_D={r:[[1,0],[-1,0],[0,1],[0,-1]],b:[[1,1],[1,-1],[-1,1],[-1,-1]]};PB_D.q=PB_D.r.concat(PB_D.b);PB_D.k=PB_D.q;
+const PB_N=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const pbSq=(f,r)=>f<0||f>7||r<0||r>7?"":BF[f]+(r+1);
+const pbXY=s=>[BF.indexOf(s[0]),+s[1]-1];
+function pbAtt(t,col,sq,B){const [f,r]=pbXY(sq),o=[];
+  if(t==="p"){const d=col==="w"?1:-1;[-1,1].forEach(x=>{const s=pbSq(f+x,r+d);if(s)o.push(s)});return o}
+  if(t==="n"||t==="k"){(t==="n"?PB_N:PB_D.k).forEach(([x,y])=>{const s=pbSq(f+x,r+y);if(s)o.push(s)});return o}
+  PB_D[t].forEach(([x,y])=>{let a=f+x,b=r+y,s;while((s=pbSq(a,b))){o.push(s);if(B[s])break;a+=x;b+=y}});return o}
+function pbMoves(t,col,sq,B){const mv=[],cp=[];
+  if(t==="p"){const d=col==="w"?1:-1,[f,r]=pbXY(sq),a=pbSq(f,r+d);
+    if(a&&!B[a]){mv.push(a);const b=pbSq(f,r+2*d);if(r===(col==="w"?1:6)&&b&&!B[b])mv.push(b)}
+    pbAtt("p",col,sq,B).forEach(s=>{if(B[s]&&B[s][0]!==col)cp.push(s)});return {mv,cp}}
+  pbAtt(t,col,sq,B).forEach(s=>{if(!B[s])mv.push(s);else if(B[s][0]!==col)cp.push(s)});return {mv,cp}}
+function pbBFS(t,from){const d={[from]:0},q=[from];while(q.length){const s=q.shift();pbMoves(t,"w",s,{}).mv.forEach(x=>{if(d[x]===undefined){d[x]=d[s]+1;q.push(x)}})}return d}
+const pbRI=n=>Math.random()*n|0;
+const pbStart=(t,home)=>t==="p"?BF[pbRI(8)]+(home?2:2+pbRI(4)):BF[pbRI(8)]+(1+pbRI(8));
+const pbEmpty=B=>{let s;do{s=BF[pbRI(8)]+(1+pbRI(8))}while(B[s]);return s};
+const pbBlackType=r=>{let t;do{t="pnbrq"[pbRI(5)]}while(t==="p"&&(r===1||r===8));return t};
+let BP={v:"hub",k:"",g:"",r:0,n:5,ok:0,miss:false,B:{},sq:"",sel:false,tgt:"",good:"",caps:[],stars:[],par:0,moves:0,msg:"",bad:"",okSq:"",lock:false,fin:null,rule:"",fr:0,rp:"",q:[],i:0,st:"n",nok:true,opts:[],cor:"",pick:"",dm:[]};
+function pbBoard(o){let h="";const B=o.B||{},dots=o.dots||[],caps=o.caps||[],stars=o.stars||[],hi=o.hi||[];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const rk=7-r,s=BF[c]+(rk+1),cls=["sq"],p=B[s];
+    if((c+rk)%2===0)cls.push("d");if(hi.includes(s))cls.push("hi");if(o.ok===s)cls.push("ok");if(o.bad===s)cls.push("bad");if(o.sel===s)cls.push("sel");if(dots.includes(s))cls.push("dot");if(caps.includes(s))cls.push("capd");
+    h+=`<button class="${cls.join(" ")}" data-s="${s}" aria-label="${s}${p?(p[0]==="w"?" white ":" black ")+NAMES[p[1].toLowerCase()]:""}">${p?`<span class="pc ${p[0]} pk-${p[1].toLowerCase()}"></span>`:""}${stars.includes(s)?`<span class="pb-star">★</span>`:""}${o.coords&&r===7?`<span class="coord f">${BF[c]}</span>`:""}${o.coords&&c===0?`<span class="coord r">${rk+1}</span>`:""}</button>`}
+  return `<div class="board live bas-board pb-board" id="pbBoard">${h}</div>`}
+function pbMenu(){const p=p0(),rl=p.rules||{},pn=p.pname||{},open=pbOpenB(),after=pbAfter(),rn=PB_R.filter(r=>rl[r.k]).length;
+  const item=(attr,icon,t1,t2,right,ok)=>`<button class="bas-item" ${attr} ${ok?"":"disabled"}><span class="bas-n">${icon}</span><span class="stack"><b>${t1}</b><span class="li-m">${ok?t2:"Locked. Pass the lesson before it."}</span></span>${right}</button>`;
+  const L=PB_P.map((x,i)=>item(`data-p="piece" data-k="${x.t}"`,`<span class="pc w pk-${x.t}"></span>`,x.name,`Worth ${pbWorth(x)}`,basStars(pbGet(x.t).stars||0),pbPieceOpen(i))).join("");
+  return `<div class="pb-grp"><div class="eyebrow">Phase 0 · Part B</div><h2>The pieces</h2>
+    <p class="li-m">${open?"Learn how each piece moves. Get 80% or more to open the next one.":"Opens when you get 80% or more on lesson 3 in Part A."}</p>
+    <div class="bas-list">${L}
+    ${item(`data-p="rules"`,ico("bolt"),"Special rules","Castling, en passant, promotion, check, checkmate, stalemate",`<span class="pill${rn===6?" done":""}">${rn} of 6</span>`,after)}
+    ${item(`data-p="pname"`,ico("target"),"Name that piece","Pick its name and what it is worth. 10 questions.",basStars(pn.stars||0),after)}</div></div>`}
+function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn;
+  const G=[["m","Move it","Tap the piece, then the star."],["c","Capture it","Take the piece nobody guards."],["s","Collect the stars","Get every star in the fewest moves."]];
+  return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button>
+    <div class="pb-head"><span class="pb-hero"><span class="pc w pk-${x.t}"></span></span><div class="stack"><h1>${x.name}</h1><span class="li-m">Worth: ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
+    <div class="bas-list"><button class="bas-item" data-p="learn"><span class="bas-n">${lr?ico("check"):"1"}</span><span class="stack"><b>How it moves</b><span class="li-m">Tap the ${x.name.toLowerCase()} and see.</span></span>${lr?`<span class="pill done">Done</span>`:""}</button>
+    ${G.map(([g,t1,t2],i)=>`<button class="bas-item" data-p="game" data-g="${g}" ${lr?"":"disabled"}><span class="bas-n">${i+2}</span><span class="stack"><b>${t1}</b><span class="li-m">${lr?t2:"Locked. Learn how it moves first."}</span></span>${basStars(basStarN(e[g]||0))}</button>`).join("")}</div>
+    <p class="li-m">Lesson score: ${e.pct||0}%. Play all 3 games and get 80% to open the next piece.</p></section>`}
+function pbDemo(){const x=pbPD(BP.k),T=x.t.toUpperCase();BP.B={[x.start]:"w"+T};if(x.t==="p")BP.B.d3="bP";BP.sq=x.start;BP.sel=false;BP.msg=`Tap the ${x.name.toLowerCase()} to see where it can go.`}
+function pbLearn(){const x=pbPD(BP.k),m=BP.sel?pbMoves(x.t,"w",BP.sq,BP.B):{mv:[],cp:[]};
+  return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="eyebrow">Lesson</div><h1>The ${x.name}</h1>
+    <div class="card bas-tip pb-rows"><div class="pb-row"><span class="eyebrow">How it moves</span><p>${x.mv}</p></div>
+    <div class="pb-row"><span class="eyebrow">Worth</span><span class="pb-worth">${pbWorth(x)}</span></div>
+    <div class="pb-row"><span class="eyebrow">Remember</span><p>${x.rem}</p></div></div>
+    <div class="ds-status pb-st" aria-live="polite">${BP.msg}</div>
+    ${pbBoard({B:BP.B,sel:BP.sel?BP.sq:"",dots:m.mv,caps:m.cp,coords:true})}
+    <div class="bas-chips"><button class="chip" data-p="learn">Start again</button></div>
+    <button class="btn big" data-p="learned">I got it. Practice!</button></section>`}
+/* games: 5 rounds (3 for the stars game). A round counts when it has no mistake. */
+function pbCapRound(t){
+  for(let n=0;n<600;n++){
+    const sq=pbStart(t),W="w"+t.toUpperCase(),B={[sq]:W},att=shuffle(pbAtt(t,"w",sq,B)),k=Math.min(3,att.length);
+    if(k<2)continue;
+    att.slice(0,k).forEach(s=>{B[s]="b"+pbBlackType(+s[1]).toUpperCase()});
+    let cp=pbMoves(t,"w",sq,B).cp;if(cp.length<2)continue;
+    const good=cp[pbRI(cp.length)];let fail=false;
+    for(const s of cp){if(s===good)continue;let ok=false;
+      for(let m=0;m<40&&!ok;m++){const g=pbEmpty(B),ty=pbBlackType(+g[1]);
+        if(pbAtt(ty,"b",g,{...B,[g]:"b"+ty.toUpperCase()}).includes(s)){B[g]="b"+ty.toUpperCase();ok=true}}
+      if(!ok){fail=true;break}}
+    if(fail)continue;
+    cp=pbMoves(t,"w",sq,B).cp;
+    const prot=s=>Object.keys(B).some(g=>g!==s&&B[g][0]==="b"&&pbAtt(B[g][1].toLowerCase(),"b",g,B).includes(s)),ok=cp.filter(s=>!prot(s));
+    if(cp.length>=2&&cp.length<=4&&ok.length===1){BP.B=B;BP.sq=sq;BP.caps=cp;BP.good=ok[0];return true}}
+  return false}
+function pbStarRound(t){
+  for(let n=0;n<400;n++){
+    const sq=pbStart(t,true),[f0,r0]=pbXY(sq);let st;
+    if(t==="p"){const c=[];for(let k=+sq[1]+1;k<=7;k++)c.push(sq[0]+k);st=shuffle(c).slice(0,2)}
+    else{const all=[];for(let f=0;f<8;f++)for(let r=0;r<8;r++){const s=pbSq(f,r);if(s!==sq&&(t!=="k"||Math.max(Math.abs(f-f0),Math.abs(r-r0))<=3))all.push(s)}st=shuffle(all).slice(0,3)}
+    const D={};[sq,...st].forEach(s=>D[s]=pbBFS(t,s));
+    const perm=a=>a.length<2?[a]:a.flatMap((x,i)=>perm(a.filter((_,j)=>j!==i)).map(p=>[x,...p]));
+    let par=1e9;perm(st).forEach(o=>{let c=0,at=sq;for(const s of o){c+=D[at][s]===undefined?1e9:D[at][s];at=s}if(c<par)par=c});
+    if(par<=8&&par>=st.length){BP.B={[sq]:"w"+t.toUpperCase()};BP.sq=sq;BP.stars=st;BP.par=par;BP.moves=0;return true}}
+  return false}
+function pbRound(){const t=BP.k;BP.sel=false;BP.miss=false;BP.bad="";BP.okSq="";BP.lock=false;BP.msg="";BP.caps=[];BP.stars=[];
+  if(BP.g==="m"){const sq=pbStart(t),mv=pbMoves(t,"w",sq,{}).mv;BP.sq=sq;BP.tgt=mv[pbRI(mv.length)];BP.B={[sq]:"w"+t.toUpperCase()}}
+  else if(BP.g==="c"){if(!pbCapRound(t))pbCapRound(t)}
+  else pbStarRound(t)}
+function pbGameStart(g){BAS.tok++;BP.v="game";BP.g=g;BP.n=g==="s"?3:5;BP.r=0;BP.ok=0;BP.fin=null;pbRound();render()}
+function pbNext(){if(BP.r<BP.n-1){BP.r++;pbRound();render()}else pbFinish()}
+function pbFinish(){const pct=Math.round(BP.ok/BP.n*100),e=pbE(BP.k),old=e.pct||0,i=PB_P.findIndex(x=>x.t===BP.k);
+  if(pct>(e[BP.g]||0))e[BP.g]=pct;
+  e.pct=Math.round(((e.m||0)+(e.c||0)+(e.s||0))/3);e.stars=basStarN(e.pct);save();
+  BP.fin={pct,stars:basStarN(pct),lesson:e.pct,pass:e.pct>=80};
+  if(old<80&&e.pct>=80)celebrate("star","Lesson passed!",PB_P[i+1]?"Next: "+PB_P[i+1].name:"Special rules are open");
+  render()}
+function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,sel=BP.sel,m=sel?pbMoves(BP.k,"w",BP.sq,BP.B):{mv:[],cp:[]};
+  const title=g==="m"?`Move the ${n} to the star`:g==="c"?"Capture the piece nobody guards":`Collect every star in ${BP.par} moves`;
+  const dots=g==="s"?m.mv:(g==="m"&&BP.miss?m.mv:[]),caps=g==="c"?m.cp:[];
+  return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${g==="s"?"Moves "+BP.moves:""}</span></div>
+    <div class="bar"><i style="width:${BP.r/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
+    ${pbBoard({B:BP.B,sel:sel?BP.sq:"",dots,caps,hi:g==="m"&&BP.tgt?[BP.tgt]:[],stars:g==="s"?BP.stars:g==="m"&&BP.tgt?[BP.tgt]:[],bad:BP.bad,ok:BP.okSq})}
+    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(sel?"Now tap where it goes.":`Tap the ${n}.`)}</div></section>`}
+function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
+  return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
+    <h2>${f.pct>=80?"Great job!":"Almost there"}</h2>
+    <p class="li-m">${f.pass?`Lesson passed! ${nx?"The "+nx.name.toLowerCase()+" is open.":"Special rules are open."}`:`Lesson score: ${f.lesson}%. Play all 3 games and get 80% to open the next piece.`}</p>
+    <div class="row" style="justify-content:center"><button class="btn ghost" data-p="again">Try again</button><button class="btn" data-p="hub">Continue</button></div></div></section>`}
+function pbRules(){const rl=p0().rules||{};
+  return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button><div class="eyebrow">Phase 0 · Part B</div><h1>Special rules</h1>
+    <p class="li-m">Six short cards. Tap the glowing squares.</p><div class="bas-list">${PB_R.map((r,i)=>`<button class="bas-item" data-p="rule" data-k="${r.k}"><span class="bas-n">${rl[r.k]?ico("check"):i+1}</span><span class="stack"><b>${r.name}</b></span>${rl[r.k]?`<span class="pill done">Done</span>`:""}</button>`).join("")}</div></section>`}
+function pbRule(){const R=PB_R.find(r=>r.k===BP.rule),i=PB_R.indexOf(R),f=R.f[BP.fr],last=BP.fr===R.f.length-1,b={...f.b},tap=f.tap||[];
+  if(f.fx)f.fx(b,BP.rp);const txt=typeof f.t==="function"?f.t(BP.rp):f.t;
+  return `<section class="stack view bas"><button class="back" data-p="rules">← Special rules</button><div class="eyebrow">Special rule ${i+1} of ${PB_R.length}</div><h1>${R.name}</h1>
+    <div class="bas-bar"><span>Step ${BP.fr+1} of ${R.f.length}</span></div>
+    <div class="ds-status pb-st" aria-live="polite">${txt}</div>
+    ${f.choose?`<div class="bas-opts">${["q","r","b","n"].map(p=>`<button class="opt pb-pick" data-p="rpick" data-v="${p}" aria-label="${NAMES[p]}"><span class="pc w pk-${p}"></span></button>`).join("")}</div>`:""}
+    ${pbBoard({B:b,dots:f.dots||[],hi:tap.length?tap:f.hi||[],bad:f.bad||"",coords:true})}
+    ${!tap.length&&!f.choose&&!last?`<button class="btn big" data-p="rnext">Next</button>`:""}
+    ${last?`<div class="card bas-tip"><p><b>Remember:</b> ${R.rem}</p></div><div class="row" style="justify-content:center"><button class="btn ghost" data-p="rreplay">Watch again</button><button class="btn" data-p="rdone">Done</button></div>`:""}</section>`}
+/* Name that piece: 10 pieces, each asks the name and then the worth. */
+const PB_V=["1 point","3 points","5 points","9 points","Priceless"];
+const pbVal=t=>{const x=pbPD(t);return x.pts==="Priceless"?"Priceless":x.pts+(x.pts===1?" point":" points")};
+function pbNameSet(){const q=BP.q[BP.i],x=pbPD(q.t);BP.lock=false;BP.pick="";
+  if(BP.st==="n"){BP.cor=x.name;BP.opts=shuffle([x.name,...shuffle(PB_P.filter(y=>y!==x).map(y=>y.name)).slice(0,3)])}
+  else{BP.cor=pbVal(q.t);BP.opts=shuffle([BP.cor,...shuffle(PB_V.filter(v=>v!==BP.cor)).slice(0,3)])}}
+function pbNameStart(){BAS.tok++;BP.v="name";BP.fin=null;BP.i=0;BP.ok=0;BP.st="n";BP.nok=true;
+  BP.q=shuffle([..."kqrbnp",..."kqrbnp"]).slice(0,10).map(t=>({t,c:pbRI(2)?"w":"b"}));pbNameSet();render()}
+function pbNameAnswer(v){if(BP.lock)return;BP.lock=true;BP.pick=v;if(v!==BP.cor)BP.nok=false;render();
+  basLater(()=>{if(BP.st==="n"){BP.st="v";pbNameSet();render();return}
+    if(BP.nok)BP.ok++;
+    if(BP.i<9){BP.i++;BP.st="n";BP.nok=true;pbNameSet();render()}else pbNameFinish()},850)}
+function pbNameFinish(){const pct=BP.ok*10,p=p0(),old=p.pname||{pct:0};
+  if(pct>=old.pct)p.pname={pct,stars:basStarN(pct)};save();
+  BP.fin={pct,stars:basStarN(pct),pass:pct>=80};
+  if(old.pct<80&&pct>=80)celebrate("star","Part B passed!","You know all the pieces");render()}
+function pbName(){const q=BP.q[BP.i],st=BP.st;
+  return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button><div class="bas-bar"><span>${BP.i+1} of 10</span><span>${st==="n"?"Name":"Worth"}</span></div>
+    <div class="bar"><i style="width:${BP.i*10}%"></i></div><h2 class="bas-target">${st==="n"?"What is this piece?":"How much is it worth?"}</h2>
+    <div class="pb-big"><span class="pc ${q.c} pk-${q.t}"></span></div>
+    <div class="bas-opts">${BP.opts.map(o=>`<button class="opt${BP.lock?(o===BP.cor?" right":o===BP.pick?" wrong":""):""}" data-p="nopt" data-v="${esc(o)}" ${BP.lock?"disabled":""}>${esc(o)}</button>`).join("")}</div></section>`}
+function pbNameResult(){const f=BP.fin;
+  return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
+    <h2>${f.pass?"Part B passed!":"Almost there"}</h2><p class="li-m">${f.pass?"You know all the pieces.":"Get 80% or more. Try again!"}</p>
+    <div class="row" style="justify-content:center"><button class="btn ghost" data-p="pname">Try again</button><button class="btn" data-p="menu">Done</button></div></div></section>`}
+function vPB(){const v=BP.v;
+  if(v==="hub")return pbHub();if(v==="learn")return pbLearn();
+  if(v==="game")return BP.fin?pbResult():pbGame();
+  if(v==="rules")return pbRules();if(v==="rule")return pbRule();
+  if(v==="name")return BP.fin?pbNameResult():pbName();
+  return pbHub()}
+function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
+  if(v==="rule"){const f=PB_R.find(r=>r.k===BP.rule).f[BP.fr];if(f.tap){if(f.tap.includes(s)){BP.rp=s;BP.fr++;render()}else toast("Tap a glowing square")}return}
+  if(v==="learn"){if(s===BP.sq){BP.sel=!BP.sel;BP.msg=BP.sel?"Tap a dot to move there.":"Tap it again to see more.";render();return}
+    if(BP.sel){const m=pbMoves(t,"w",BP.sq,BP.B);if(m.mv.includes(s)||m.cp.includes(s)){delete BP.B[BP.sq];BP.B[s]="w"+T;BP.sq=s;BP.sel=false;BP.msg="Nice! Tap it again.";render()}}return}
+  if(v!=="game"||BP.fin||BP.lock)return;
+  if(!BP.sel){if(s===BP.sq){BP.sel=true;render()}return}
+  if(s===BP.sq){BP.sel=false;render();return}
+  const n=NAMES[t];
+  if(BP.g==="m"){
+    if(s===BP.tgt){BP.lock=true;BP.okSq=s;delete BP.B[BP.sq];BP.B[s]="w"+T;BP.sq=s;BP.sel=false;if(!BP.miss)BP.ok++;BP.msg=BP.miss?"You got there!":"Yes!";render();basLater(pbNext,700);return}
+    BP.miss=true;BP.bad=s;BP.msg=`The ${n} can not go there. Follow the dots.`;render();return}
+  if(BP.g==="c"){
+    if(BP.caps.includes(s)){
+      if(s===BP.good){BP.lock=true;BP.okSq=s;delete BP.B[BP.sq];BP.B[s]="w"+T;BP.sq=s;BP.sel=false;if(!BP.miss)BP.ok++;BP.msg=BP.miss?"That one was free!":"Yes! Nobody guarded it.";render();basLater(pbNext,800);return}
+      BP.miss=true;BP.bad=s;BP.msg="Guarded! They would take your piece back.";render();return}
+    BP.miss=true;BP.msg=`Tap a black piece your ${n} can capture.`;render();return}
+  const mv=pbMoves(t,"w",BP.sq,{}).mv;
+  if(!mv.includes(s)){BP.msg=`The ${n} can not go there.`;render();return}
+  BP.moves++;delete BP.B[BP.sq];BP.B[s]="w"+T;BP.sq=s;BP.sel=false;const k=BP.stars.indexOf(s);if(k>=0)BP.stars.splice(k,1);
+  if(!BP.stars.length){BP.lock=true;const good=BP.moves<=BP.par;if(good)BP.ok++;BP.msg=good?`All stars in ${BP.moves} moves!`:`${BP.moves} moves. The best is ${BP.par}. Beat it next time!`;render();basLater(pbNext,good?800:1900);return}
+  BP.msg="";render()}
+function afterPB(){
+  const H={menu:()=>{BAS.mode="menu";render()},piece:b=>{BAS.mode="pb";BP.v="hub";BP.k=b.dataset.k;render()},hub:()=>{BP.v="hub";render()},
+    learn:()=>{BP.v="learn";pbDemo();render()},learned:()=>{pbE(BP.k).learn=1;save();BP.v="hub";render()},
+    game:b=>pbGameStart(b.dataset.g),again:()=>pbGameStart(BP.g),
+    rules:()=>{BAS.mode="pb";BP.v="rules";render()},rule:b=>{BAS.mode="pb";BP.v="rule";BP.rule=b.dataset.k;BP.fr=0;BP.rp="";render()},
+    rnext:()=>{BP.fr++;render()},rreplay:()=>{BP.fr=0;BP.rp="";render()},rpick:b=>{BP.rp=b.dataset.v;BP.fr++;render()},
+    rdone:()=>{const p=p0();p.rules=p.rules||{};p.rules[BP.rule]=1;save();BP.v="rules";render()},
+    pname:()=>{BAS.mode="pb";pbNameStart()},nopt:b=>pbNameAnswer(b.dataset.v)};
+  document.querySelectorAll("#app [data-p]").forEach(b=>{const h=H[b.dataset.p];if(h)b.onclick=()=>h(b)});
+  const bd=$("#pbBoard");if(bd)bd.querySelectorAll(".sq").forEach(q=>q.onclick=()=>pbTap(q.dataset.s))}
 const VIEWS={basics:[vBasics,afterBasics],plevel:[vPlevel,afterPlevel],classic:[vClassic,afterClassic],practice:[vPractice,afterPractice],drill:[vDrill,afterDrill],live:[vLive,afterLive],home:[vHome,afterHome],puzzles:[vPuzzles,afterPuzzles],tests:[vTests,afterTests],progress:[vProgress,afterProgress],openings:[vOpenings,afterOpenings],opening:[vOpening,afterOpening],ofam:[vOfam,afterOfam],theme:[vTheme,afterTheme],wdrill:[vWdrill,afterPlevel],doctor:[vDoctor,afterDoctor],tourney:[vTourney,afterTourney]};
 function route(){const h=(location.hash||"#home").slice(1).split("?")[0];return VIEWS[h]?h:"home"}
 function render(){
