@@ -2814,9 +2814,9 @@ function basOpts(t){const f=t[0],r=+t[1],set=new Set([t]);let x;
   do{x=BF[Math.random()*8|0]}while(x===f);set.add(x+r);
   while(set.size<4)set.add(basRand());
   return shuffle([...set])}
-function basSet(i){BAS.i=i;BAS.t=BAS.q[i];BAS.opts=BAS.mode==="name"?basOpts(BAS.t):[];BAS.pick="";BAS.bad="";BAS.okSq="";BAS.lock=false;BAS.miss=false;BAS.flip=i>=5}  // first 5 from White's side, last 5 from Black's
+function basSet(i){BAS.i=i;BAS.t=BAS.q[i];BAS.opts=BAS.mode==="name"?basOpts(BAS.t):[];BAS.pick="";BAS.bad="";BAS.okSq="";BAS.lock=false;BAS.miss=false;BAS.flip=BAS.mode=="find"&&i>=5}  // name quiz: never flipped, letters and numbers shown. find quiz: last 5 from Black's side
 function basGo(m){basStop();BAS.tok++;BAS.mode=m;BAS.fin=null;BAS.ok=0;BAS.phase="";BAS.t="";
-  if(m==="name"||m==="find"){BAS.coords=false;const s=new Set();while(s.size<10)s.add(basRand());BAS.q=[...s];basSet(0)}
+  if(m==="name"||m==="find"){BAS.coords=m==="name";const s=new Set();while(s.size<10)s.add(basRand());BAS.q=[...s];basSet(0)}
   else if(m==="learn"){BAS.coords=true;BAS.flip=false}
   else if(m==="timed"){BAS.coords=false;BAS.phase="ready";BAS.flip=false}
   render()}
@@ -2868,10 +2868,10 @@ function basLearn(){return `<section class="stack view bas">${basBack()}<div cla
   <button class="btn big" data-b="got">I got it. Next!</button></section>`}
 function basQuiz(){const name=BAS.mode==="name",i=BAS.i;
   const opts=name?`<div class="bas-opts">${BAS.opts.map(o=>`<button class="opt${BAS.lock?(o===BAS.t?" right":o===BAS.pick?" wrong":""):""}" data-b="opt" data-v="${o}" ${BAS.lock?"disabled":""}>${o}</button>`).join("")}</div>`:"";
-  return `<section class="stack view bas">${basBack()}<div class="bas-bar"><span>${i+1} of 10</span><span>${BAS.flip?"Black's side":"White's side"}</span></div>
+  return `<section class="stack view bas">${basBack()}<div class="bas-bar"><span>${i+1} of 10</span><span>${name?"":BAS.flip?"Black's side":"White's side"}</span></div>
     <div class="bar"><i style="width:${i*10}%"></i></div>
     ${name?`<h2 class="bas-target">What is this square called?</h2>`:`<h2 class="bas-target">Find <b>${BAS.t}</b></h2>`}
-    ${basBoard({flip:BAS.flip,coords:false,hi:name?BAS.t:"",bad:BAS.bad,ok:BAS.lock&&!name?BAS.okSq:""})}${opts}</section>`}
+    ${basBoard({flip:BAS.flip,coords:name,hi:name?BAS.t:"",bad:BAS.bad,ok:BAS.lock&&!name?BAS.okSq:""})}${opts}</section>`}
 function basResult(){const f=BAS.fin,nm=BAS.mode==="name";
   return `<section class="stack view bas">${basBack()}<div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pass?"Lesson passed!":"Almost there"}</h2>
