@@ -1312,10 +1312,11 @@ function vDrill(){
     <div class="ds-goal${st==="ok"?" ok":""}"><span class="ds-goal-i" aria-hidden="true">${st==="ok"?"✓":ICON("target")}</span>
       <div><b class="ds-pos">${esc(c.name)}</b><span class="ds-goal-t">${esc(goalText(c,PRS.color))}</span></div></div>
     <div class="ds-status prs ${scls}${stat?"":" idle"}" role="status">${stat}</div>
-    <div class="ds-tools">
+    <div class="ds-tools lv-tools">
       <button class="tbtn" id="prHint" ${st==="idle"||st==="no"?"":"disabled"} title="Show a hint"><svg viewBox="0 0 24 24"><path d="M9 21h6M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5v1h6v-1c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Hint${PRS.hn?` ${PRS.hn}/2`:""}</span></button>
       <button class="tbtn" id="prUndo" ${PRS.hist.length&&st!=="think"?"":"disabled"} title="Take back your last move"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Take back</span></button>
       <button class="tbtn" id="prReset" title="Start this position again"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Restart</span></button>
+      <button class="tbtn" id="prAna" type="button" title="Open the analysis board on this position"><svg viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span>Analyse</span></button>
     </div>
     <button class="btn big ds-next${st==="ok"?" pulse":""}" id="prNext">${PRS.i<n-1?"Next position →":nt?"Next topic →":"Back to practice"}</button>
     <div class="ds-dots" aria-label="Positions in this topic">${t.chapters.map((x,i)=>`<button data-ch="${i}" class="${i===PRS.i?"cur ":""}${(S.practice||{})[prKey(t,i)]?"solved":""}" title="${esc(x.name)}" aria-label="Position ${i+1}: ${esc(x.name)}">${i+1}</button>`).join("")}</div>
@@ -1338,7 +1339,7 @@ function prFeedback(base,after,fenBefore,me,mv){
   let best="";try{if(base.best&&base.best!==played&&base.best!=="(none)"){const m=new Chess(fenBefore).move({from:base.best.slice(0,2),to:base.best.slice(2,4),promotion:base.best[4]});best=m?m.san:""}}catch(e){}
   if(loss<=40)return {cls:"ok",text:"Good move!"};
   if(loss<=120)return {cls:"",text:`Playable, but there was a stronger move${best?": "+best:""}.`};
-  return {cls:"no",text:`That gives up a lot${best?`. Stronger was ${best}`:""}. You can press Take back and try again.`}}
+  const pw=Math.max(1,Math.round(loss/100));return {cls:"no",text:`That gives up about ${pw} pawn${pw===1?"":"s"} of advantage${best?`. The computer prefers ${best}`:""}. Press Take back to try again, or Analyse to see why.`}}
 /** The strongest move in the position before the player's last move, in words ("Qg3+"), or "" if the engine cannot say. */
 async function prBestSan(fenBefore){
   try{const r=await sfAsk(fenBefore,{depth:12,movetime:600});if(!r.best||r.best==="(none)")return "";
@@ -1399,6 +1400,7 @@ function afterDrill(){sfWarm();
     if(!c.goal&&c.line.length)return hintShow(c.line[PRS.ply]);
     PRS.state="think";PRS.msg="Looking for a hint…";render();const tok=PRS;
     try{const r=await sfAsk(g.fen(),{depth:14});if(PRS!==tok)return;PRS.state="idle";PRS.msg="";hintShow(r.best)}catch(e){PRS.state="idle";render()}};
+  $("#prAna").onclick=()=>anaOpen(PRS.g.fen(),[],PRS.color);
   $("#prUndo").onclick=()=>{const f=PRS.hist.pop();if(!f)return;PRS.g=new Chess(f);PRS.moves=Math.max(0,PRS.moves-1);
     if(!c.goal&&c.line.length){const back=PRS.g.history().length;/* guided: recompute ply from line */let ply=0;const g2=new Chess(c.fen);while(ply<c.line.length&&g2.fen()!==PRS.g.fen()){const u=c.line[ply];g2.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});ply++}PRS.ply=ply}
     PRS.state="idle";PRS.msg="";PRS.last=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;PRS.bad=[];render()};
