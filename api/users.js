@@ -9,8 +9,16 @@ async function freeUsername(base) {
   }
   throw new HttpError(500, "Could not make a username. Please try another name.");
 }
-async function create(role, name, batch, base, child) {
-  const username = await freeUsername(base), pw = newPassword();
+// The teacher may type a password for a student; leave it empty to get a random one.
+function chosenPw(v) {
+  if (v === undefined || v === null || String(v) === "") return null;
+  const p = String(v);
+  if (p.length < 6) throw new HttpError(400, "Please use at least 6 characters for the password.");
+  if (p.length > 40) throw new HttpError(400, "Please use 40 characters or fewer for the password.");
+  return p;
+}
+async function create(role, name, batch, base, child, chosen) {
+  const username = await freeUsername(base), pw = chosen || newPassword();
   await putUser({ username, name, role, batch: slug(batch), batchName: batch, pw: hashPassword(pw), createdAt: Date.now(), ...(child ? { child } : {}) });
   return { username, password: pw, role, name, batch, ...(child ? { child } : {}) };
 }
@@ -40,7 +48,7 @@ export default handler(async ({ req, body, query }) => {
   if (body.action === "reset") {
     const rec = await getUser(body.username);
     if (!rec) throw new HttpError(404, "That account was not found.");
-    const pw = newPassword(); rec.pw = hashPassword(pw); await putUser(rec);
+    const pw = chosenPw(body.password) || newPassword(); rec.pw = hashPassword(pw); await putUser(rec);
     return { username: rec.username, password: pw, role: rec.role, name: rec.name, batch: rec.batchName };
   }
   if (body.action === "addParent") {
@@ -51,7 +59,7 @@ export default handler(async ({ req, body, query }) => {
   const name = String(body.name || "").trim().slice(0, 40), batch = String(body.batch || "").trim().slice(0, 40);
   if (!name || !slug(batch)) throw new HttpError(400, "Please enter the student's name and the batch.");
   const base = slug(name).replace(/-/g, "");
-  const student = await create("student", name, batch, base);
+  const student = await create("student", name, batch, base, undefined, chosenPw(body.password));
   const accounts = [student];
   if (body.withParent) accounts.push(await addParent({ username: student.username, name, batch: slug(batch), batchName: batch }));
   return { accounts };
