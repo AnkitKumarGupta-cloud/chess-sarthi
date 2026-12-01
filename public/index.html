@@ -945,7 +945,9 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .tbtn:disabled{opacity:.45}
 @media (max-width:899px){.ana-side{display:contents}.ana .ds-head{order:1}.ana-board{order:2}.ana .st1{order:3}.ana .ds-tools{order:4}.ana #anaAsk{order:5}.ana .st2{order:6}.ana-moves{order:7}}
 .ana-moves p{margin:6px 0 0;line-height:1.7;font-weight:600;word-break:break-word}
-@media (min-width:900px){.ana{display:grid;grid-template-columns:minmax(0,520px) 340px;gap:24px;align-items:start;justify-content:center}}
+@media (min-width:900px){.ana{--panel:340px;--bw:min(calc(100svh - var(--topgap)),calc(100vw - var(--sidew) - var(--panel) - 72px));display:grid;grid-template-columns:var(--bw) var(--panel);gap:20px;align-items:start;justify-content:center}
+.ana-board{position:sticky;top:12px}.ana-board .board{max-width:none;width:var(--bw)}
+.ana-side{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;position:sticky;top:12px}}
 </style>
 
 </head>
