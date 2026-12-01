@@ -3065,7 +3065,7 @@ const pbRI=n=>Math.random()*n|0;
 const pbStart=(t,home)=>t==="p"?BF[pbRI(8)]+(home?2:2+pbRI(4)):BF[pbRI(8)]+(1+pbRI(8));
 const pbEmpty=B=>{let s;do{s=BF[pbRI(8)]+(1+pbRI(8))}while(B[s]);return s};
 const pbBlackType=r=>{let t;do{t="pnbrq"[pbRI(5)]}while(t==="p"&&(r===1||r===8));return t};
-let BP={anim:null,gone:null,pop:"",born:null,hint:false,chain:[],ci:0,cs:0,clen:2,fadv:false,pi:0,sg:null,ss:"",spp:null,spDone:false,hintSq:[],v:"hub",k:"",g:"",r:0,n:5,ok:0,miss:false,B:{},sq:"",sel:false,tgt:"",good:"",caps:[],stars:[],par:0,moves:0,msg:"",bad:"",okSq:"",lock:false,fin:null,rule:"",fr:0,rp:"",q:[],i:0,st:"n",nok:true,opts:[],cor:"",pick:"",dm:[]};
+let BP={ds:"",dw:[],bp:[],blk:[],anim:null,gone:null,pop:"",born:null,hint:false,chain:[],ci:0,cs:0,clen:2,fadv:false,pi:0,sg:null,ss:"",spp:null,spDone:false,hintSq:[],v:"hub",k:"",g:"",r:0,n:5,ok:0,miss:false,B:{},sq:"",sel:false,tgt:"",good:"",caps:[],stars:[],par:0,moves:0,msg:"",bad:"",okSq:"",lock:false,fin:null,rule:"",fr:0,rp:"",q:[],i:0,st:"n",nok:true,opts:[],cor:"",pick:"",dm:[]};
 /* Animations: o.anim=[[from,to],...] slides the piece that now stands on "to"; o.gone={sq:piece} fades a captured piece;
    o.born=[sq] pops in new pieces; o.pop=sq pops a collected star. They are only set for the render right after a move. */
 function pbBoard(o){let h="";const B=o.B||{},dots=o.dots||[],caps=o.caps||[],stars=o.stars||[],hi=o.hi||[],born=o.born||[],gone=o.gone||{},mv={};
@@ -3096,12 +3096,12 @@ function pbMenu(){const p=p0(),rl=p.rules||{},pn=p.pname||{},open=pbOpenB(),afte
     ${item(`data-p="rules"`,ico("bolt"),"Special rules","Castling, en passant, promotion, check, checkmate, stalemate",`<span class="pill${rn===6?" done":""}">${rn} of 6</span>`,after)}
     ${item(`data-p="pname"`,ico("target"),"Name that piece","Pick its name and what it is worth. 10 questions.",basStars(pn.stars||0),after)}</div></div>`}
 function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn;
-  const G=[["m","Move it","Chase 3 stars in a row."],["c","Capture it","Take 2 pieces nobody guards."],["s","Collect the stars","Get every star in the fewest moves."]];
+  const G=[["m","Move it","Chase 3 stars in a row."],["c","Capture it","Take 2 pieces nobody guards."],["s","Collect the stars","Get every star in the fewest moves."],["d","Challenge: more pieces",x.t==="k"?"Harder: clear 3 pawns around your own pawns.":"Harder: use two pieces to capture 3 pawns."]];
   return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button>
     <div class="pb-head"><span class="pb-hero"><span class="pc w pk-${x.t}"></span></span><div class="stack"><h1>${x.name}</h1><span class="li-m">Worth: ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
     <div class="bas-list"><button class="bas-item" data-p="learn"><span class="bas-n">${lr?ico("check"):"1"}</span><span class="stack"><b>How it moves</b><span class="li-m">Tap the ${x.name.toLowerCase()} and see.</span></span>${lr?`<span class="pill done">Done</span>`:""}</button>
     ${G.map(([g,t1,t2],i)=>`<button class="bas-item" data-p="game" data-g="${g}"><span class="bas-n">${i+2}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${basStars(basStarN(e[g]||0))}</button>`).join("")}</div>
-    <p class="li-m">Lesson score: ${e.pct||0}%. Play all 3 games and get 80% to earn all the stars.</p></section>`}
+    <p class="li-m">Lesson score: ${e.pct||0}%. Play the first 3 games and get 80% to earn all the stars. The challenge is a bonus.</p></section>`}
 function pbDemo(){const x=pbPD(BP.k),T=x.t.toUpperCase();BP.B={[x.start]:"w"+T};if(x.t==="p")BP.B.d3="bP";BP.sq=x.start;BP.sel=false;BP.msg=`Tap the ${x.name.toLowerCase()} to see where it can go.`}
 function pbLearn(){const x=pbPD(BP.k),m=BP.sel?pbMoves(x.t,"w",BP.sq,BP.B):{mv:[],cp:[]};
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="eyebrow">Lesson</div><h1>The ${x.name}</h1>
@@ -3140,11 +3140,43 @@ function pbStarRound(t){
     let par=1e9;perm(st).forEach(o=>{let c=0,at=sq;for(const s of o){c+=D[at][s]===undefined?1e9:D[at][s];at=s}if(c<par)par=c});
     if(par<=6&&par>=st.length){BP.B={[sq]:"w"+t.toUpperCase()};BP.sq=sq;BP.stars=st;BP.par=par;BP.moves=0;return true}}
   return false}
+/* Challenge: harder level with MORE than one piece. You get two of the piece (the king gets two blockers instead),
+   some of your own pawns stand in the way, and you must capture all 3 black pawns. The solver below finds the best move count. */
+function pbDSolve(t,wp,blk,bp,limit){const T="w"+t.toUpperCase(),key=(p,m)=>[...p].sort().join(".")+"|"+m,seen=new Set([key(wp,7)]);let q=[[wp,7]],d=0;
+  while(q.length&&d<limit){d++;const nq=[];
+    for(const [P,m] of q)for(let i=0;i<P.length;i++){const B={};blk.forEach(x=>B[x]="wP");bp.forEach((x,j)=>{if(m>>j&1)B[x]="bP"});P.forEach(x=>{B[x]=T});
+      const r=pbMoves(t,"w",P[i],B);
+      for(const x of r.mv.concat(r.cp)){let m2=m;if(r.cp.includes(x))m2=m&~(1<<bp.indexOf(x));const P2=P.slice();P2[i]=x;if(!m2)return d;const k=key(P2,m2);if(!seen.has(k)){seen.add(k);nq.push([P2,m2])}}}
+    q=nq}
+  return -1}
+function pbDoubleRound(t){const T="w"+t.toUpperCase(),nb={k:2,q:1,r:1,b:1,n:0,p:0}[t];
+  for(let n=0;n<80;n++){const B={},rs=(lo,hi)=>{let x;do{x=BF[pbRI(8)]+(lo+pbRI(hi-lo+1))}while(B[x]);return x};
+    const wp=[],blk=[],bp=[];
+    for(let i=0;i<(t==="k"?1:2);i++){const x=t==="p"?rs(2,5):rs(1,8);B[x]=T;wp.push(x)}
+    for(let i=0;i<nb;i++){const x=rs(2,7);B[x]="wP";blk.push(x)}
+    if(t==="p"){/* pawns only capture diagonally forward, so put the targets inside the area the pawns can reach */
+      const cand=[];wp.forEach(w=>{const [f,r]=pbXY(w);for(let dr=1;dr<=4;dr++)for(let df=-dr;df<=dr;df++){const x=pbSq(f+df,r+dr);if(x&&+x[1]>=3&&+x[1]<=7&&!B[x]&&!cand.includes(x))cand.push(x)}});
+      shuffle(cand).slice(0,3).forEach(x=>{B[x]="bP";bp.push(x)});if(bp.length<3)continue}
+    else for(let i=0;i<3;i++){const x=rs(2,7);B[x]="bP";bp.push(x)}
+    const par=pbDSolve(t,wp,blk,bp,7);
+    if(par>=3&&par<=7){BP.B=B;BP.dw=wp;BP.blk=blk;BP.bp=bp;BP.par=par;BP.moves=0;BP.ds="";return true}}
+  return false}
+function pbDTap(s){const t=BP.k,T="w"+t.toUpperCase(),n=NAMES[t];
+  if(BP.dw.includes(s)){BP.ds=BP.ds===s?"":s;BP.msg="";BP.bad="";render();return}
+  if(!BP.ds)return;
+  const r=pbMoves(t,"w",BP.ds,BP.B),cap=r.cp.includes(s);
+  if(!r.mv.includes(s)&&!cap){BP.bad=s;BP.msg=BP.B[s]==="wP"&&BP.blk.includes(s)?"Your own pawn is in the way.":`The ${n} can not go there.`;sfx("wrong");render();return}
+  const before={...BP.B};delete BP.B[BP.ds];BP.B[s]=T;BP.dw=BP.dw.map(x=>x===BP.ds?s:x);if(cap)BP.bp=BP.bp.filter(x=>x!==s);
+  BP.ds="";BP.bad="";BP.moves++;pbAnimFrom(before);sfx(cap?"capture":"move");
+  if(!BP.bp.length){BP.lock=true;const dm=BP.moves-BP.par,good=dm<=1;if(good)BP.ok++;
+    BP.msg=dm<=0?`Perfect! All pawns in ${BP.moves} moves!`:dm===1?`Good! ${BP.moves} moves. The best is ${BP.par}.`:`${BP.moves} moves. The best is ${BP.par}. Try to beat it next round!`;render();basLater(pbNext,good?900:1900);return}
+  BP.msg="";render()}
 function pbRound(){const t=BP.k,W="w"+t.toUpperCase();BP.sel=false;BP.miss=false;BP.hint=false;BP.bad="";BP.okSq="";BP.lock=false;BP.msg="";BP.caps=[];BP.stars=[];BP.good="";BP.tgt="";BP.anim=null;BP.gone=null;BP.pop="";BP.born=null;
   if(BP.g==="m"){/* Move it: 3 stars in a row, each one a single legal move from the last */
     const sq=pbStart(t),ch=[];let cur=sq;
     for(let i=0;i<3;i++){const mv=pbMoves(t,"w",cur,{}).mv.filter(x=>x!==sq&&!ch.includes(x));if(!mv.length)break;cur=mv[pbRI(mv.length)];ch.push(cur)}
     BP.sq=sq;BP.B={[sq]:W};BP.chain=ch;BP.ci=0;BP.tgt=ch[0]}
+  else if(BP.g==="d"){if(!pbDoubleRound(t))pbDoubleRound(t)}
   else if(BP.g==="c"){BP.cs=0;BP.clen=2;for(let i=0;i<6;i++){BP.sq=pbStart(t);BP.B={[BP.sq]:W};if(pbCapStep(t,BP.B,BP.sq))break}}
   else pbStarRound(t)}
 function pbGameStart(g){BAS.tok++;BP.v="game";BP.g=g;BP.n=5;BP.r=0;BP.ok=0;BP.fin=null;pbRound();render()}
@@ -3152,21 +3184,21 @@ function pbNext(){if(BP.r<BP.n-1){BP.r++;pbRound();render()}else pbFinish()}
 function pbFinish(){const pct=Math.round(BP.ok/BP.n*100),e=pbE(BP.k),old=e.pct||0,i=PB_P.findIndex(x=>x.t===BP.k);
   if(pct>(e[BP.g]||0))e[BP.g]=pct;
   e.pct=Math.round(((e.m||0)+(e.c||0)+(e.s||0))/3);e.stars=basStarN(e.pct);save();
-  BP.fin={pct,stars:basStarN(pct),lesson:e.pct,pass:e.pct>=80};
+  BP.fin={pct,stars:basStarN(pct),lesson:e.pct,pass:e.pct>=80,bonus:BP.g==="d"};
   if(old<80&&e.pct>=80)celebrate("star","Lesson passed!",PB_P[i+1]?"Next: "+PB_P[i+1].name:"Special rules are open");
   render()}
-function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,sel=BP.sel,m=sel?pbMoves(BP.k,"w",BP.sq,BP.B):{mv:[],cp:[]};
-  const title=g==="m"?`Chase the stars with the ${n}`:g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
-  const side=g==="s"?"Moves "+BP.moves:g==="m"?`Star ${Math.min(BP.ci+1,BP.chain.length)} of ${BP.chain.length}`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
-  const dots=g==="s"?m.mv:(g==="m"&&BP.hint?m.mv:[]),caps=g==="c"?m.cp:[];
+function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,D=g==="d",ssq=D?BP.ds:(BP.sel?BP.sq:""),sel=!!ssq,m=ssq?pbMoves(BP.k,"w",ssq,BP.B):{mv:[],cp:[]};
+  const title=D?`Capture all 3 pawns. Best: ${BP.par} moves`:g==="m"?`Chase the stars with the ${n}`:g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
+  const side=g==="s"||D?"Moves "+BP.moves:g==="m"?`Star ${Math.min(BP.ci+1,BP.chain.length)} of ${BP.chain.length}`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
+  const dots=g==="s"||D?m.mv:(g==="m"&&BP.hint?m.mv:[]),caps=g==="c"||D?m.cp:[];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${side}</span></div>
     <div class="bar"><i style="width:${BP.r/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
-    ${pbBoard({B:BP.B,sel:sel?BP.sq:"",dots,caps,hi:g==="m"&&BP.tgt?[BP.tgt]:[],stars:g==="s"?BP.stars:g==="m"&&BP.tgt?[BP.tgt]:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
-    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(sel?"Now tap where it goes.":`Tap the ${n}.`)}</div></section>`}
+    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:g==="m"&&BP.tgt?[BP.tgt]:[],stars:g==="s"?BP.stars:g==="m"&&BP.tgt?[BP.tgt]:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
+    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king. Your pawns can not move.":`You have two ${n}s. Use both! Your pawns can not move.`):`Tap the ${n}.`)}</div></section>`}
 function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pct>=80?"Great job!":"Almost there"}</h2>
-    <p class="li-m">${f.pass?`Lesson passed! ${nx?"The "+nx.name.toLowerCase()+" is open.":"Special rules are open."}`:`Lesson score: ${f.lesson}%. Play all 3 games and get 80% to open the next piece.`}</p>
+    <p class="li-m">${f.bonus?(f.pct>=80?"Challenge complete! You used your pieces together.":"Try the challenge again to get 80%."):f.pass?`Lesson passed! ${nx?"The "+nx.name.toLowerCase()+" is open.":"Special rules are open."}`:`Lesson score: ${f.lesson}%. Play all 3 games and get 80% to open the next piece.`}</p>
     <div class="row" style="justify-content:center"><button class="btn ghost" data-p="again">Try again</button><button class="btn" data-p="hub">Continue</button></div></div></section>`}
 const pbSpl=k=>PB_S.filter(x=>x.rule===k);
 function pbRules(){const p=p0(),rl=p.rules||{},rz=p.rpz||{};
@@ -3262,6 +3294,7 @@ function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
   if(v==="learn"){if(s===BP.sq){BP.sel=!BP.sel;BP.msg=BP.sel?"Tap a dot to move there.":"Tap it again to see more.";render();return}
     if(BP.sel){const m=pbMoves(t,"w",BP.sq,BP.B);if(m.mv.includes(s)||m.cp.includes(s)){const before={...BP.B};sfx(m.cp.includes(s)?"capture":"move");delete BP.B[BP.sq];BP.B[s]="w"+T;BP.sq=s;BP.sel=false;pbAnimFrom(before);BP.msg="Nice! Tap it again.";render()}}return}
   if(v!=="game"||BP.fin||BP.lock)return;
+  if(BP.g==="d")return pbDTap(s);
   if(!BP.sel){if(s===BP.sq){BP.sel=true;render()}return}
   if(s===BP.sq){BP.sel=false;render();return}
   const n=NAMES[t],W="w"+T,before={...BP.B},go=()=>{delete BP.B[BP.sq];BP.B[s]=W;BP.sq=s;BP.sel=false;pbAnimFrom(before)};
