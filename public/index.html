@@ -921,6 +921,42 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .pb-lvrow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .pb-lv{min-height:72px;border:1px solid var(--line);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;cursor:pointer}
 .pb-lv b{font-size:1.25rem}.pb-lv:hover,.pb-lv:focus-visible{border-color:var(--red,#d93a43)}
+/* Piece page (hub) */
+.pbh{gap:22px}
+.pbh-hero{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;padding:22px;border-radius:24px;background:linear-gradient(135deg,var(--surface) 40%,color-mix(in srgb,var(--accent-soft) 75%,var(--surface)));border:1px solid var(--line);box-shadow:var(--shadow)}
+.pbh-hero .pb-hero{width:104px;height:104px;background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line)}
+.pbh-id{gap:4px}.pbh-id h1{margin:0;line-height:1.05}
+.pbh-meta{gap:10px;align-items:center;flex-wrap:wrap}.pbh-meta .stars{font-size:1.25rem;margin:0}
+.pbh-ring{position:relative;width:76px;height:76px}.pbh-ring svg{display:block}
+.pbh-ring span{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1}.pbh-ring b{font-size:1.15rem}.pbh-ring small{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:3px}
+.pbh-cta{grid-column:1/-1;width:100%}
+.pbh-sec{display:flex;flex-direction:column;gap:10px}
+.pbh-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.pbh-h h2{margin:0;font-size:1.3rem}
+.pbh-sec>.li-m{margin:-4px 0 2px}
+.pbh-path{display:flex;flex-direction:column;gap:10px;position:relative}
+.pbh-path::before{content:"";position:absolute;left:37px;top:30px;bottom:30px;width:2px;background:var(--line)}
+.pbh-step,.pbh-bonus{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.pbh-step:hover,.pbh-bonus:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:var(--shadow)}
+.pbh-step .stack,.pbh-bonus .stack{flex:1;gap:2px}.pbh-step b,.pbh-bonus b{font-size:1.1rem}
+.pbh-node{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--surface-2);border:2px solid var(--line);z-index:1}
+.pbh-node svg{width:20px;height:20px}
+.pbh-step.done .pbh-node{background:var(--good);border-color:var(--good);color:#fff}
+.pbh-step.cur{border:2px solid var(--accent);box-shadow:0 0 0 5px var(--accent-soft)}
+.pbh-step.cur .pbh-node{background:var(--accent);border-color:var(--accent);color:#fff}
+.pbh-go{font-weight:700;color:var(--accent);white-space:nowrap}
+.pbh-sc{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--muted);white-space:nowrap}.pbh-sc .stars{margin:0;font-size:1rem}
+.pbh-lvs{display:grid;grid-template-columns:repeat(var(--n,6),1fr);gap:10px}
+.pbh-lv{position:relative;min-height:104px;padding:10px 6px;border:1px solid var(--line);border-radius:18px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;color:var(--ink);cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+.pbh-lv:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:var(--shadow)}
+.pbh-lv small{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.pbh-lv b{font-size:1.6rem;line-height:1}.pbh-lv .stars{margin:0;font-size:1rem}
+.pbh-diff{font-size:.5rem;letter-spacing:2px;color:var(--muted);opacity:.7}
+.pbh-lv.full{background:var(--gold-soft);border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.pbh-lv.cur{border:2px solid var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.pbh-lv.cur::after{content:"Next";position:absolute;top:-9px;padding:1px 8px;border-radius:99px;background:var(--accent);color:#fff;font-size:.66rem;font-weight:700;letter-spacing:.04em}
+.pbh-bonus{background:linear-gradient(120deg,var(--gold-soft),var(--surface) 70%);border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}
+.pbh-bonus .pbh-node{background:var(--gold);border-color:var(--gold);color:#fff}
+@media (max-width:560px){.pbh-hero{grid-template-columns:auto 1fr;padding:18px}.pbh-hero .pb-hero{width:80px;height:80px}.pbh-ring{display:none}.pbh-lvs{grid-template-columns:repeat(var(--m,3),1fr)}}
 /* Part B motion: slide, fade, pop */
 @keyframes pbSlide{from{transform:translate(calc(var(--dx)*100%),calc(var(--dy)*100%))}to{transform:none}}
 @keyframes pbGhost{0%{opacity:1;transform:none}100%{opacity:0;transform:scale(.55)}}
@@ -3126,14 +3162,26 @@ function pbMenu(){const p=p0(),rl=p.rules||{},pn=p.pname||{},open=pbOpenB(),afte
     <div class="bas-list">${L}
     ${item(`data-p="rules"`,ico("bolt"),"Special rules","Castling, en passant, promotion, check, checkmate, stalemate",`<span class="pill${rn===6?" done":""}">${rn} of 6</span>`,after)}
     ${item(`data-p="pname"`,ico("target"),"Name that piece","Pick its name and what it is worth. 10 questions.",basStars(pn.stars||0),after)}</div></div>`}
-function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn;
-  const G=[["m","Move it","Grab 3 stars in any order."],["c","Capture it","Take the one piece nobody guards. Gets harder each round."],["s","Collect the stars","Get every star in the fewest moves."],["d","Challenge: more pieces",x.t==="k"?"Harder: clear 3 pawns around your own pawns.":"Harder: use two pieces to capture 3 pawns."]];
-  return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button>
-    <div class="pb-head"><span class="pb-hero"><span class="pc w pk-${x.t}"></span></span><div class="stack"><h1>${x.name}</h1><span class="li-m">Worth: ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
-    ${pbLvRow(x.t)}
-    <div class="bas-list"><button class="bas-item" data-p="learn"><span class="bas-n">${lr?ico("check"):"1"}</span><span class="stack"><b>How it moves</b><span class="li-m">Tap the ${x.name.toLowerCase()} and see.</span></span>${lr?`<span class="pill done">Done</span>`:""}</button>
-    ${G.map(([g,t1,t2],i)=>`<button class="bas-item" data-p="game" data-g="${g}"><span class="bas-n">${i+2}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${basStars(basStarN(e[g]||0))}</button>`).join("")}</div>
-    <p class="li-m">Lesson score: ${e.pct||0}%. Play the first 3 games and get 80% to earn all the stars. The challenge is a bonus.</p></section>`}
+function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn,n=x.name.toLowerCase(),L=e.lv||[],pct=e.pct||0;
+  const G=[["learn","","How it moves",`Tap the ${n} and see where it can go.`],["game","m","Move it","Grab 3 stars in any order."],["game","c","Capture it","Take the one piece nobody guards."],["game","s","Collect the stars","Get every star in the fewest moves."]];
+  const done=([p,g])=>p==="learn"?lr:(e[g]||0)>=80,ni=G.findIndex(it=>!done(it)),nd=G.filter(done).length;
+  const lvNext=PB_LV[x.t].findIndex((_,i)=>(L[i]||0)<3);
+  const cont=ni>=0?{attr:G[ni][0]==="learn"?`data-p="learn"`:`data-p="game" data-g="${G[ni][1]}"`,t:G[ni][2]}:lvNext>=0?{attr:`data-p="lvl" data-i="${lvNext}"`,t:`Star level ${lvNext+1}`}:{attr:`data-p="game" data-g="d"`,t:"The challenge"};
+  const row=([p,g,t1,t2],i)=>{const ok=done([p,g]),cur=i===ni,sc=p==="learn"?"":`<span class="pbh-sc">${e[g]?e[g]+"%":""}${basStars(basStarN(e[g]||0))}</span>`;
+    return `<button class="pbh-step${ok?" done":""}${cur?" cur":""}" ${p==="learn"?`data-p="learn"`:`data-p="game" data-g="${g}"`}><span class="pbh-node">${ok?ico("check"):i+1}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${cur?`<span class="pbh-go">${ok||e[g]?"Play again":"Start"} →</span>`:p==="learn"&&ok?`<span class="pill done">Done</span>`:sc}</button>`};
+  const ds=e.d||0;
+  return `<section class="stack view bas pbh"><button class="back" data-p="menu">← The pieces</button>
+    <div class="pbh-hero card"><span class="pb-hero"><span class="pc w pk-${x.t}"></span></span>
+      <div class="stack pbh-id"><span class="eyebrow">Learn the piece</span><h1>${x.name}</h1><div class="row pbh-meta"><span class="pill">Worth ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
+      <div class="pbh-ring">${ring(pct,76,8)}<span><b>${pct}%</b><small>score</small></span></div>
+      <button class="btn big pbh-cta" ${cont.attr}>${ni===0&&!lr?"Start":"Continue"}: ${cont.t} →</button></div>
+    <div class="pbh-sec"><div class="pbh-h"><h2>Lessons</h2><span class="pill${nd===4?" done":""}">${nd} of 4 done</span></div>
+      <p class="li-m">Get 80% or more on the 3 games to pass the ${n}.</p>
+      <div class="pbh-path">${G.map(row).join("")}</div></div>
+    <div class="pbh-sec"><div class="pbh-h"><h2>Star levels</h2><span class="li-m">Easy → hard</span></div>
+      <div class="pbh-lvs" style="--n:${PB_LV[x.t].length};--m:${PB_LV[x.t].length%3?2:3}">${PB_LV[x.t].map((_,i)=>{const st=L[i]||0;return `<button class="pbh-lv${st===3?" full":""}${i===lvNext?" cur":""}" data-p="lvl" data-i="${i}" aria-label="Level ${i+1}, ${st} stars"><small>Level</small><b>${i+1}</b>${basStars(st)}<span class="pbh-diff">${"●".repeat(Math.min(3,1+Math.floor(i*3/PB_LV[x.t].length)))}</span></button>`}).join("")}</div></div>
+    <button class="pbh-bonus" data-p="game" data-g="d"><span class="pbh-node">${ico("bolt")}</span><span class="stack"><span class="eyebrow">Bonus</span><b>Challenge: more pieces</b><span class="li-m">${x.t==="k"?"Clear 3 pawns around your own pawns.":"Use two "+n+"s to capture 3 pawns."}</span></span>${ds?`<span class="pbh-sc">${ds}%</span>`:`<span class="pbh-go">Try it →</span>`}</button>
+  </section>`}
 function pbDemo(){const x=pbPD(BP.k),T=x.t.toUpperCase();BP.B={[x.start]:"w"+T};if(x.t==="p")BP.B.d3="bP";BP.sq=x.start;BP.sel=false;BP.msg=`Tap the ${x.name.toLowerCase()} to see where it can go.`}
 function pbLearn(){const x=pbPD(BP.k),m=BP.sel?pbMoves(x.t,"w",BP.sq,BP.B):{mv:[],cp:[]};
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="eyebrow">Lesson</div><h1>The ${x.name}</h1>
