@@ -1196,7 +1196,7 @@ function vHome(){
       <div class="kpi"><b>${prState().r}</b><span>Puzzle rating</span></div>
       <div class="kpi"><b>${bestTest()??"–"}${bestTest()!=null?`<small>/${TEST_N}</small>`:""}</b><span>Best test</span></div>
     </article>
-    <a class="tile t-scan" href="#basics"><span class="scan-i">${ico("target")}</span><div><h3>Chess basics</h3><p class="li-m">New to chess? Learn the square names with short games.</p></div></a>
+    <a class="tile t-scan" href="#basics"><span class="scan-i">${ico("target")}</span><div><h3>Chess basics</h3><p class="li-m">New to chess? Squares, pieces and special rules, one short game at a time.</p></div></a>
     <a class="tile t-scan" href="/reader/"><span class="scan-i">${ico("scan")}</span><div><h3>Scan a score sheet</h3><p class="li-m">Photo of your tournament sheet → the game on a board, ready to analyse.</p></div></a>
     <a class="tile t-scan" href="#doctor"><span class="scan-i">${ico("search")}</span><div><h3>Game doctor</h3><p class="li-m">Paste a game. We find your biggest mistakes and give you puzzles for them.</p></div></a>
   </div><div class="b-col b-side">
@@ -2395,7 +2395,7 @@ function tpLevels(m){const a=m.lvs||[];
     return `<span class="tp-lv${done?" done":""}" title="Level ${l}${done?": finished, "+s+" star"+(s==="1"?"":"s"):": "+[...s].filter(c=>c==="o").length+" first try, "+[...s].filter(c=>c==="s").length+" with help, "+[...s].filter(c=>c==="-").length+" not yet"}"><b>L${l}</b> ${done?"★".repeat(+s):[...s].map(c=>`<i class="tpd ${c==="o"?"o":c==="s"?"s":""}"></i>`).join("")}</span>`}).join("")}</div>`}
 function tpBasics(m){const b=m.bs;if(!b)return `<p class="li-m">Not started yet, or the student has not opened the app since this was added.</p>`;
   const stars=(b.pieces||[]).reduce((a,v)=>a+v,0);
-  return `<div class="tp-grid"><div><span class="li-m">Piece lessons (stars)</span><b>${stars} of ${PB_P.length*3}</b></div><div><span class="li-m">Star levels</span><b>${b.lv} of ${PB_P.length*15} stars</b></div>
+  return `<div class="tp-grid"><div><span class="li-m">Piece lessons (stars)</span><b>${stars} of ${PB_P.length*3}</b></div><div><span class="li-m">Star levels</span><b>${b.lv} of ${PB_P.reduce((a,x)=>a+pbLvN(x.t)*3,0)} stars</b></div>
     <div><span class="li-m">Special rules</span><b>${b.rules} of ${PB_R.length}</b></div><div><span class="li-m">Special-move puzzles</span><b>${b.rpz} of ${PB_S.length}</b></div>
     <div><span class="li-m">Name that piece</span><b>${b.pname} ★</b></div><div><span class="li-m">Find it fast, best</span><b>${b.timed||"–"}</b></div></div>`}
 // Insight box and missed-puzzle list inside a student's opened row
@@ -2430,7 +2430,7 @@ function basicsCard(){const p=p0(),st=x=>basStars((x&&x.stars)||0),pc=p.pieces||
     <table><thead><tr><th>Lesson</th><th style="text-align:right">Stars</th></tr></thead><tbody>
     ${row("Learn the board",p.learn?"Done":"–")}${row("What is this square called?",st(p.name))}${row("Find the square",st(p.find))}${row("Find it fast",p.timed&&p.timed.best!=null?"Best "+p.timed.best:"–")}
     ${PB_P.map(x=>row(x.name,st(pc[x.t]))).join("")}
-    ${row("Piece star levels",PB_P.reduce((a,x)=>a+(((pc[x.t]||{}).lv)||[]).reduce((u,v)=>u+(v||0),0),0)+" of "+PB_P.length*15+" stars")}${row("Special rules",PB_R.filter(r=>rl[r.k]).length+"/"+PB_R.length)}${row("Special-move puzzles",PB_S.filter(x=>rz[x.id]).length+"/"+PB_S.length)}${row("Name that piece",st(p.pname))}
+    ${row("Piece star levels",PB_P.reduce((a,x)=>a+(((pc[x.t]||{}).lv)||[]).reduce((u,v)=>u+(v||0),0),0)+" of "+PB_P.reduce((a,x)=>a+pbLvN(x.t)*3,0)+" stars")}${row("Special rules",PB_R.filter(r=>rl[r.k]).length+"/"+PB_R.length)}${row("Special-move puzzles",PB_S.filter(x=>rz[x.id]).length+"/"+PB_S.length)}${row("Name that piece",st(p.pname))}
     </tbody></table></div>`}
 function vProgress(){
   if(AUTH.state==="in"&&AUTH.user&&AUTH.user.role==="teacher")return vProgressTeacher();
@@ -2952,7 +2952,7 @@ function basOpts(t){const f=t[0],r=+t[1],set=new Set([t]);let x;
   do{x=BF[Math.random()*8|0]}while(x===f);set.add(x+r);
   while(set.size<4)set.add(basRand());
   return shuffle([...set])}
-function basSet(i){BAS.i=i;BAS.t=BAS.q[i];BAS.opts=BAS.mode==="name"?basOpts(BAS.t):[];BAS.pick="";BAS.bad="";BAS.okSq="";BAS.lock=false;BAS.miss=false;BAS.flip=false}  // name quiz: never flipped, letters and numbers shown. find quiz: last 5 from Black's side
+function basSet(i){BAS.i=i;BAS.t=BAS.q[i];BAS.opts=BAS.mode==="name"?basOpts(BAS.t):[];BAS.pick="";BAS.bad="";BAS.okSq="";BAS.lock=false;BAS.miss=false;BAS.flip=BAS.mode==="find"&&i>=5}  // name quiz: never flipped, letters and numbers shown. find quiz: last 5 from Black's side
 function basGo(m){basStop();BAS.tok++;BAS.mode=m;BAS.fin=null;BAS.ok=0;BAS.phase="";BAS.t="";
   if(m==="name"||m==="find"){BAS.coords=true;const s=new Set();while(s.size<10)s.add(basRand());BAS.q=[...s];basSet(0)}
   else if(m==="learn"){BAS.coords=true;BAS.flip=false}
@@ -3006,17 +3006,17 @@ function basLearn(){return `<section class="stack view bas">${basBack()}<div cla
 function basQuiz(){const name=BAS.mode==="name",i=BAS.i;
   const opts=name?`<div class="bas-opts">${BAS.opts.map(o=>`<button class="opt${BAS.lock?(o===BAS.t?" right":o===BAS.pick?" wrong":""):""}" data-b="opt" data-v="${o}" ${BAS.lock?"disabled":""}>${o}</button>`).join("")}</div>`:"";
   return `<section class="stack view bas">${basBack()}<div class="bas-bar"><span>${i+1} of 10</span><span></span></div>
-    <div class="bar"><i style="width:${i*10}%"></i></div>
-    ${name?`<h2 class="bas-target">What is this square called?</h2>`:`<h2 class="bas-target">Find <b>${BAS.t}</b></h2>`}
-    ${basBoard({flip:false,coords:true,hi:name?BAS.t:"",bad:BAS.bad,ok:BAS.lock&&!name?BAS.okSq:""})}${opts}</section>`}
+    <div class="bar"><i style="width:${(i+1)*10}%"></i></div>
+    ${name?`<h2 class="bas-target">What is this square called?</h2>`:`<h2 class="bas-target">Find <b>${BAS.t}</b></h2>${BAS.flip?`<p class="li-m" style="text-align:center">Now you are Black: the board is turned around.</p>`:""}`}
+    ${basBoard({flip:BAS.flip,coords:name,hi:name?BAS.t:"",bad:BAS.bad,ok:BAS.lock&&!name?BAS.okSq:""})}${opts}</section>`}
 function basResult(){const f=BAS.fin,nm=BAS.mode==="name";
   return `<section class="stack view bas">${basBack()}<div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pass?"Lesson passed!":"Almost there"}</h2>
-    <p class="li-m">${f.pass?(nm?"The next lesson is open: Find the square.":"The next lesson is open: Find it fast."):"Get 80% or more to open the next lesson. Try again!"}</p>
+    <p class="li-m">${f.pass?(nm?"Next up: Find the square.":"Next up: Find it fast."):"Get 80% or more to earn a star. Try again!"}</p>
     <div class="row" style="justify-content:center"><button class="btn ghost" data-b="again">Try again</button>${f.pass?`<button class="btn" data-b="next">Next lesson</button>`:""}</div></div></section>`}
 function basTimed(){const best=(p0().timed||{}).best||0;
-  if(BAS.phase==="play")return `<section class="stack view bas"><div class="bas-bar"><span>Time <b id="basLeft">${BAS.left}</b></span><span>Score <b id="basScore">${BAS.score}</b></span></div>
-    <h2 class="bas-target" id="basTarget">Find <b>${BAS.t}</b></h2>${basBoard({flip:false,coords:true})}</section>`;
+  if(BAS.phase==="play")return `<section class="stack view bas">${basBack()}<div class="bas-bar"><span>Time <b id="basLeft">${BAS.left}</b></span><span>Score <b id="basScore">${BAS.score}</b></span></div>
+    <h2 class="bas-target" id="basTarget">Find <b>${BAS.t}</b></h2>${basBoard({flip:false,coords:false})}</section>`;
   if(BAS.phase==="end"){const f=BAS.fin;return `<section class="stack view bas">${basBack()}<div class="card bas-res"><div class="bas-big">${f.score}</div><h2>${f.score===1?"square":"squares"} in 30 seconds</h2>
     <p class="li-m">${f.nb?"New personal best!":`Your best is ${f.best}.`}</p><div class="row" style="justify-content:center"><button class="btn" data-b="again">Play again</button></div></div></section>`}
   return `<section class="stack view bas">${basBack()}<div class="eyebrow">Lesson 4</div><h1>Find it fast</h1>
@@ -3041,7 +3041,7 @@ window.addEventListener("hashchange",()=>{if(route()!=="basics"){basStop();BAS.t
    Part B opens when Part A lesson 3 (Find the square) is at 80% or more. Each piece opens when the one before is at 80%.
    Special rules and Name that piece open when the pawn lesson is at 80%. */
 const PB_P=[
- {t:"k",name:"King",pts:"Priceless",mv:"One step in any direction.",rem:"Keep your king safe. If he is trapped, the game is over.",start:"d4"},
+ {t:"k",name:"King",pts:"Priceless",mv:"One step in any direction.",rem:"Keep your king safe. If it is trapped, the game is over.",start:"d4"},
  {t:"q",name:"Queen",pts:9,mv:"Any distance in a straight line: sideways, up, down or diagonal.",rem:"The queen is the strongest piece. Do not lose her cheaply.",start:"d4"},
  {t:"r",name:"Rook",pts:5,mv:"Any distance, sideways, up or down. Like a plus sign.",rem:"A rook never moves diagonally.",start:"d4"},
  {t:"b",name:"Bishop",pts:3,mv:"Any distance, diagonally only.",rem:"A bishop stays on the same colour of square forever.",start:"d4"},
@@ -3217,25 +3217,33 @@ function pbFinish(){const pct=Math.round(BP.ok/BP.n*100),e=pbE(BP.k),old=e.pct||
   if(pct>(e[BP.g]||0))e[BP.g]=pct;
   e.pct=Math.round(((e.m||0)+(e.c||0)+(e.s||0))/3);e.stars=basStarN(e.pct);save();
   BP.fin={pct,stars:basStarN(pct),lesson:e.pct,pass:e.pct>=80,bonus:BP.g==="d"};
-  if(old<80&&e.pct>=80)celebrate("star","Lesson passed!",PB_P[i+1]?"Next: "+PB_P[i+1].name:"Special rules are open");
+  if(old<80&&e.pct>=80)celebrate("star","Lesson passed!",PB_P[i+1]?"Next: "+PB_P[i+1].name:"Next: Special rules");
   render()}
 function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,D=g==="d",ssq=D?BP.ds:(BP.sel?BP.sq:""),sel=!!ssq,m=ssq?pbMoves(BP.k,"w",ssq,BP.B):{mv:[],cp:[]};
   const title=D?`Capture all 3 pawns. Best: ${BP.par} moves`:g==="m"?`Grab all the stars with the ${n}`:g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
   const side=g==="s"||D?"Moves "+BP.moves:g==="m"?`Moves ${BP.moves} · ${BP.chain.length} left`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
   const dots=g==="s"||D?m.mv:(g==="m"&&BP.hint?m.mv:[]),caps=g==="c"||D?m.cp:[];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${side}</span></div>
-    <div class="bar"><i style="width:${BP.r/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
+    <div class="bar"><i style="width:${(BP.r+1)/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
     ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:[],stars:g==="s"?BP.stars:g==="m"?BP.chain:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
     <div class="ds-status pb-st" aria-live="polite">${BP.msg||(sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king. Your pawns can not move.":`You have two ${n}s. Use both! Your pawns can not move.`):`Tap the ${n}.`)}</div></section>`}
 function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pct>=80?"Great job!":"Almost there"}</h2>
-    <p class="li-m">${f.bonus?(f.pct>=80?"Challenge complete! You used your pieces together.":"Try the challenge again to get 80%."):f.pass?`Lesson passed! ${nx?"The "+nx.name.toLowerCase()+" is open.":"Special rules are open."}`:`Lesson score: ${f.lesson}%. Play all 3 games and get 80% to open the next piece.`}</p>
+    <p class="li-m">${f.bonus?(f.pct>=80?"Challenge complete! You used your pieces together.":"Try the challenge again to get 80%."):f.pass?`Lesson passed! ${nx?"Next up: the "+nx.name.toLowerCase()+".":"Next up: Special rules."}`:`Lesson score: ${f.lesson}%. Play all 3 games and get 80% to pass this piece.`}</p>
     <div class="row" style="justify-content:center"><button class="btn ghost" data-p="again">Try again</button><button class="btn" data-p="hub">Continue</button></div></div></section>`}
 /* ---- Star levels (like Lichess "Grab all the stars!"): 5 fixed levels per piece, easy to hard. Collect every star in any order;
    passing over a star does not count, you must land on it. The pawn also captures black pawns. 3 stars = the best possible moves. ---- */
-const PB_LN=[4,5,6,7,8],PB_LB={k:[0,1,2,3,4],q:[0,0,1,2,3],r:[0,0,1,2,3],b:[0,0,1,2,3],n:[0,0,1,2,3],p:[0,0,0,0,0]},PB_LC=[0,1,2,2,3],PB_LNP=[3,4,4,5,6],PB_LCACHE={};
-const pbRng=seed=>{let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+/* Star levels: fixed levels (like Lichess "Learn"), easy to hard. Level 1 shows the route. Best scores (par) come from the solver below.
+   Later levels need detours (par is more than the number of stars) and add your own pawns as blockers. */
+const PB_LV={
+ k:[{start:"d7",blk:[],tg:[{sq:"f4",cap:false}],par:3},{start:"h6",blk:[],tg:[{sq:"e4",cap:false},{sq:"g6",cap:false},{sq:"h5",cap:false},{sq:"f5",cap:false}],par:4},{start:"a7",blk:[],tg:[{sq:"a4",cap:false},{sq:"c4",cap:false},{sq:"b5",cap:false},{sq:"b7",cap:false},{sq:"c6",cap:false}],par:6},{start:"b4",blk:[],tg:[{sq:"c4",cap:false},{sq:"e4",cap:false},{sq:"c2",cap:false},{sq:"e2",cap:false},{sq:"d4",cap:false},{sq:"e1",cap:false}],par:8}],
+ q:[{start:"e8",blk:[],tg:[{sq:"a8",cap:false},{sq:"h1",cap:false}],par:2},{start:"f4",blk:[],tg:[{sq:"f6",cap:false},{sq:"c5",cap:false},{sq:"f8",cap:false},{sq:"h4",cap:false}],par:4},{start:"a4",blk:["d3"],tg:[{sq:"d5",cap:false},{sq:"h6",cap:false},{sq:"d1",cap:false},{sq:"e6",cap:false},{sq:"f6",cap:false}],par:6},{start:"b6",blk:["c3", "f2"],tg:[{sq:"d3",cap:false},{sq:"a5",cap:false},{sq:"d2",cap:false},{sq:"d4",cap:false},{sq:"h7",cap:false},{sq:"h2",cap:false}],par:7},{start:"g5",blk:["d5", "f6", "h4"],tg:[{sq:"g2",cap:false},{sq:"f1",cap:false},{sq:"b7",cap:false},{sq:"a3",cap:false},{sq:"c7",cap:false},{sq:"h1",cap:false},{sq:"f5",cap:false}],par:9},{start:"f5",blk:["a7", "e3", "f7", "g7"],tg:[{sq:"f4",cap:false},{sq:"h6",cap:false},{sq:"g5",cap:false},{sq:"g8",cap:false},{sq:"a2",cap:false},{sq:"d5",cap:false},{sq:"d7",cap:false},{sq:"f8",cap:false}],par:10}],
+ r:[{start:"f5",blk:[],tg:[{sq:"h8",cap:false},{sq:"h5",cap:false}],par:2},{start:"h7",blk:[],tg:[{sq:"f5",cap:false},{sq:"f7",cap:false},{sq:"h5",cap:false}],par:3},{start:"d6",blk:[],tg:[{sq:"f5",cap:false},{sq:"f7",cap:false},{sq:"a5",cap:false},{sq:"e5",cap:false},{sq:"d2",cap:false}],par:6},{start:"h3",blk:["g7"],tg:[{sq:"c6",cap:false},{sq:"d3",cap:false},{sq:"e3",cap:false},{sq:"g3",cap:false},{sq:"g6",cap:false},{sq:"g8",cap:false}],par:7},{start:"a2",blk:["a6", "b3"],tg:[{sq:"c3",cap:false},{sq:"a3",cap:false},{sq:"c7",cap:false},{sq:"b2",cap:false},{sq:"b1",cap:false},{sq:"f7",cap:false},{sq:"e7",cap:false}],par:9},{start:"e7",blk:["a7", "f3", "g6"],tg:[{sq:"h3",cap:false},{sq:"e2",cap:false},{sq:"e3",cap:false},{sq:"f1",cap:false},{sq:"c6",cap:false},{sq:"e1",cap:false},{sq:"h4",cap:false},{sq:"f6",cap:false}],par:10}],
+ b:[{start:"b2",blk:[],tg:[{sq:"e5",cap:false},{sq:"h2",cap:false}],par:2},{start:"f2",blk:[],tg:[{sq:"c7",cap:false},{sq:"f4",cap:false},{sq:"d2",cap:false},{sq:"e3",cap:false}],par:4},{start:"e7",blk:[],tg:[{sq:"h8",cap:false},{sq:"g7",cap:false},{sq:"b4",cap:false},{sq:"b2",cap:false},{sq:"c1",cap:false}],par:6},{start:"f2",blk:["b6"],tg:[{sq:"g7",cap:false},{sq:"a7",cap:false},{sq:"c1",cap:false},{sq:"d4",cap:false},{sq:"b2",cap:false},{sq:"f4",cap:false}],par:7},{start:"f3",blk:["f7", "h2"],tg:[{sq:"d1",cap:false},{sq:"b5",cap:false},{sq:"e8",cap:false},{sq:"e4",cap:false},{sq:"c4",cap:false},{sq:"h1",cap:false},{sq:"g6",cap:false}],par:9},{start:"e8",blk:["c6", "e5"],tg:[{sq:"g8",cap:false},{sq:"a8",cap:false},{sq:"g2",cap:false},{sq:"b7",cap:false},{sq:"d1",cap:false},{sq:"g6",cap:false},{sq:"a6",cap:false},{sq:"d5",cap:false}],par:11}],
+ n:[{start:"b5",blk:[],tg:[{sq:"e2",cap:false},{sq:"d4",cap:false}],par:2},{start:"b8",blk:[],tg:[{sq:"a6",cap:false},{sq:"c3",cap:false},{sq:"e4",cap:false}],par:4},{start:"c5",blk:[],tg:[{sq:"d4",cap:false},{sq:"f3",cap:false},{sq:"d2",cap:false},{sq:"f1",cap:false},{sq:"e4",cap:false}],par:6},{start:"g2",blk:["b2"],tg:[{sq:"d4",cap:false},{sq:"f5",cap:false},{sq:"g6",cap:false},{sq:"b5",cap:false},{sq:"c7",cap:false},{sq:"e3",cap:false}],par:8},{start:"g7",blk:["c7", "h4"],tg:[{sq:"d2",cap:false},{sq:"c4",cap:false},{sq:"g4",cap:false},{sq:"b3",cap:false},{sq:"f8",cap:false},{sq:"e5",cap:false},{sq:"e6",cap:false}],par:9},{start:"a2",blk:["b5", "e7", "f3"],tg:[{sq:"e6",cap:false},{sq:"e3",cap:false},{sq:"c3",cap:false},{sq:"b3",cap:false},{sq:"a5",cap:false},{sq:"d4",cap:false},{sq:"b4",cap:false},{sq:"a4",cap:false}],par:11}],
+ p:[{start:"e2",blk:[],tg:[{sq:"e3",cap:false},{sq:"e4",cap:false}],par:2},{start:"f2",blk:[],tg:[{sq:"g3",cap:true},{sq:"g4",cap:false},{sq:"g5",cap:false}],par:3},{start:"e2",blk:[],tg:[{sq:"d3",cap:true},{sq:"d4",cap:false},{sq:"d5",cap:false},{sq:"d7",cap:false}],par:5},{start:"c2",blk:[],tg:[{sq:"b3",cap:true},{sq:"b4",cap:false},{sq:"c5",cap:true},{sq:"c7",cap:false}],par:5},{start:"c2",blk:[],tg:[{sq:"b3",cap:true},{sq:"a4",cap:true},{sq:"a5",cap:false},{sq:"a6",cap:false},{sq:"a7",cap:false}],par:5},{start:"c2",blk:[],tg:[{sq:"b3",cap:true},{sq:"c4",cap:true},{sq:"d5",cap:true},{sq:"d6",cap:false},{sq:"d7",cap:false}],par:5}]};
+const pbLvN=k=>PB_LV[k].length;
 function pbLSolve(t,start,blk,tg,limit){const T="w"+t.toUpperCase(),full=(1<<tg.length)-1,idx={};tg.forEach((x,j)=>idx[x.sq]=j);
   const par=new Map([[start+"|"+full,null]]);let q=[[start,full]],d=0;
   while(q.length&&d<limit){d++;const nq=[];
@@ -3245,45 +3253,14 @@ function pbLSolve(t,start,blk,tg,limit){const T="w"+t.toUpperCase(),full=(1<<tg.
         if(!m2){const path=[];let c=k;while(par.get(c)){const e=par.get(c);path.unshift(e[1]);c=e[0]}return {par:d,path}}nq.push([x,m2])}}
     q=nq}
   return null}
-function pbLevel(t,i){const key=t+i;if(PB_LCACHE[key])return PB_LCACHE[key];
-  const rng=pbRng(t.charCodeAt(0)*131+i*977+11),R=n=>Math.floor(rng()*n),nS=t==="p"?PB_LNP[i]:PB_LN[i],nBlk=PB_LB[t][i],nCap=t==="p"?PB_LC[i]:0;
-  const all=[];for(const f of BF)for(let r=1;r<=8;r++)all.push(f+r);
-  let best=null;
-  for(let att=0;att<4000&&!best;att++){
-    if(t==="p"){/* the pawn only goes forward, so build the level from a real route: forward steps give stars, diagonal steps capture a black pawn */
-      const f0=1+R(6),tg=[],caps=new Set();let f=f0,r=2,fine=true;while(caps.size<nCap)caps.add(R(nS));
-      for(let j=0;j<nS&&fine;j++){let cap=caps.has(j),nf=f,nr=r+1;
-        if(cap){const d=R(2)?1:-1;nf=f+d;if(nf<0||nf>7||nr>7){fine=false;break}}
-        else if(j===0&&R(3)===0)nr=r+2;
-        if(nr>8){fine=false;break}
-        tg.push({sq:BF[nf]+nr,cap});f=nf;r=nr}
-      if(!fine)continue;
-      const start=BF[f0]+"2",res=pbLSolve(t,start,[],tg,nS+2);
-      if(res)best={start,blk:[],tg,par:res.par};
-      continue}
-    /* Like Lichess: ALL the stars are on the board at once, and a perfect route exists by construction: a random walk of nS legal moves,
-       every landing square gets a star. So the best score is exactly one move per star (8 stars in 8 moves). */
-    const used=new Set(),free=pool=>{const c=pool.filter(x=>!used.has(x));if(!c.length)return null;const x=c[R(c.length)];used.add(x);return x};
-    const start=free(all),blk=[];let ok=true;
-    for(let j=0;j<nBlk;j++){const x=free(all.filter(y=>+y[1]>=2&&+y[1]<=7));if(!x){ok=false;break}blk.push(x)}
-    if(!ok)continue;
-    const B={[start]:"w"+t.toUpperCase()};blk.forEach(x=>B[x]="wP");
-    const seen=new Set([start,...blk]),tg=[];let cur=start;
-    for(let j=0;j<nS;j++){const mv=pbMoves(t,"w",cur,B).mv.filter(x=>!seen.has(x));if(!mv.length){ok=false;break}
-      const x=mv[R(mv.length)];seen.add(x);tg.push({sq:x,cap:false});delete B[cur];B[x]="w"+t.toUpperCase();cur=x}
-    if(!ok)continue;
-    const need=t==="r"?2:Math.min(3,nS);   /* spread the stars out: not all on one line (a rook's route always shares a file or a rank, so it needs less) */
-    if(new Set(tg.map(x=>x.sq[0])).size<need||new Set(tg.map(x=>x.sq[1])).size<need)continue;
-    const res=pbLSolve(t,start,blk,tg,nS);
-    if(res&&res.par===nS)best={start,blk,tg,par:nS}}
-  if(!best){/* extremely unlikely: fall back to a simple open board */
-    const start=t==="p"?"d2":"d4",tg=[],f=t==="p"?["d3","d4","d5"]:["d6","a4","g4"];f.forEach(x=>tg.push({sq:x,cap:false}));const res=pbLSolve(t,start,[],tg,30);best={start,blk:[],tg,par:res?res.par:3}}
-  return PB_LCACHE[key]=best}
+const pbLevel=(t,i)=>PB_LV[t][i];
+/* level 1 shows the way: glow the next best move */
+function pbLvGuide(){if(BP.li!==0||BP.lock)return;const L=BP.lv,tg=L.tg.filter(x=>BP.stars.includes(x.sq)||BP.caps.includes(x.sq)),r=pbLSolve(BP.k,BP.sq,L.blk,tg,12);BP.hintSq=r?r.path[0]:[]}
 function pbLvStart(i){BAS.tok++;const t=BP.k,L=pbLevel(t,i),T="w"+t.toUpperCase();
   BP.v="game";BP.g="l";BP.li=i;BP.fin=null;BP.lv=L;BP.B={[L.start]:T};L.blk.forEach(x=>BP.B[x]="wP");L.tg.forEach(x=>{if(x.cap)BP.B[x.sq]="bP"});
-  BP.sq=L.start;BP.stars=L.tg.filter(x=>!x.cap).map(x=>x.sq);BP.caps=L.tg.filter(x=>x.cap).map(x=>x.sq);BP.moves=0;BP.hist=[];BP.sel=false;BP.lock=false;BP.msg="";BP.bad="";BP.hintSq=[];BP.anim=null;BP.gone=null;BP.pop="";render()}
+  BP.sq=L.start;BP.stars=L.tg.filter(x=>!x.cap).map(x=>x.sq);BP.caps=L.tg.filter(x=>x.cap).map(x=>x.sq);BP.moves=0;BP.hist=[];BP.sel=false;BP.lock=false;BP.msg="";BP.bad="";BP.hintSq=[];BP.anim=null;BP.gone=null;BP.pop="";pbLvGuide();render()}
 function pbLTap(s){const t=BP.k,T="w"+t.toUpperCase(),n=NAMES[t];if(BP.lock||BP.fin)return;
-  if(s===BP.sq){BP.sel=!BP.sel;BP.hintSq=[];BP.msg="";BP.bad="";render();return}
+  if(s===BP.sq){BP.sel=!BP.sel;BP.hintSq=[];BP.msg="";BP.bad="";pbLvGuide();render();return}
   if(!BP.sel)return;
   const r=pbMoves(t,"w",BP.sq,BP.B),cap=r.cp.includes(s);
   if(!r.mv.includes(s)&&!cap){BP.bad=s;BP.msg=BP.lv.blk.includes(s)?"Your own pawn is in the way.":`The ${n} can not go there.`;sfx("wrong");render();return}
@@ -3293,20 +3270,20 @@ function pbLTap(s){const t=BP.k,T="w"+t.toUpperCase(),n=NAMES[t];if(BP.lock||BP.
   if(cap)BP.caps=BP.caps.filter(x=>x!==s);
   pbAnimFrom(before);sfx(cap?"capture":"move");
   if(!BP.stars.length&&!BP.caps.length){BP.lock=true;BP.msg="Level cleared!";render();
-    basLater(()=>{const par=BP.lv.par,m=BP.moves,st=m<=par?3:m<=Math.ceil(par*1.3)+1?2:1,e=pbE(t);e.lv=e.lv||[0,0,0,0,0];if(st>(e.lv[BP.li]||0))e.lv[BP.li]=st;save();BP.fin={lv:true,stars:st,moves:m,par};render()},800);return}
-  render()}
+    basLater(()=>{const par=BP.lv.par,m=BP.moves,st=m<=par?3:m-par<=Math.max(1,Math.floor(par/8))?2:1,e=pbE(t);e.lv=e.lv||[];if(st>(e.lv[BP.li]||0))e.lv[BP.li]=st;save();BP.fin={lv:true,stars:st,moves:m,par};render()},800);return}
+  pbLvGuide();render()}
 function pbLvView(){const x=pbPD(BP.k),n=x.name.toLowerCase(),m=BP.sel?pbMoves(BP.k,"w",BP.sq,BP.B):{mv:[],cp:[]},left=BP.stars.length+BP.caps.length;
-  return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>Level ${BP.li+1} of 5</span><span>Moves ${BP.moves}</span></div>
+  return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>Level ${BP.li+1} of ${pbLvN(BP.k)}</span><span>Moves ${BP.moves}</span></div>
     <div class="bar"><i style="width:${(1-left/BP.lv.tg.length)*100}%"></i></div><h2 class="bas-target">${BP.k==="p"?"Grab the stars and capture the pawns!":"Grab all the stars!"}</h2>
     ${pbBoard({B:BP.B,sel:BP.sel?BP.sq:"",dots:m.mv,caps:m.cp,hi:BP.hintSq,stars:BP.stars,bad:BP.bad,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop})}
-    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(BP.sel?"Now tap where it goes.":`Tap the ${n}. ${left} left to grab.`)}</div>
+    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(BP.sel?"Now tap where it goes.":BP.li===0&&BP.hintSq.length?`Follow the glowing squares. ${left} left to grab.`:`Tap the ${n}. ${left} left to grab.`)}</div>
     <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-p="lvundo" ${BP.hist.length&&!BP.lock?"":"disabled"}>Undo</button><button class="btn ghost" data-p="lvhint" ${BP.lock?"disabled":""}>Hint</button><button class="btn ghost" data-p="lvrestart">Restart</button></div></section>`}
-function pbLvResult(){const f=BP.fin,x=pbPD(BP.k),last=BP.li>=4;
+function pbLvResult(){const f=BP.fin,x=pbPD(BP.k),last=BP.li>=pbLvN(BP.k)-1;
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.stars>=3?"Perfect!":"Level cleared!"}</div>${basStars(f.stars)}
     <p class="li-m">You used ${f.moves} move${f.moves===1?"":"s"}. The best is ${f.par}.${f.stars<3?" Try again to get 3 stars.":""}</p>
     <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-p="again">Try again</button>${last?`<button class="btn" data-p="hub">Done</button>`:`<button class="btn" data-p="lvnext">Next level</button>`}</div></div></section>`}
-const pbLvRow=k=>{const L=(pbGet(k).lv||[0,0,0,0,0]);
-  return `<div class="pb-lvs"><span class="eyebrow">Star levels · easy to hard</span><div class="pb-lvrow">${[0,1,2,3,4].map(i=>`<button class="pb-lv" data-p="lvl" data-i="${i}" aria-label="Level ${i+1}, ${L[i]||0} stars"><b>${i+1}</b>${basStars(L[i]||0)}</button>`).join("")}</div></div>`};
+const pbLvRow=k=>{const L=(pbGet(k).lv||[]);
+  return `<div class="pb-lvs"><span class="eyebrow">Star levels · easy to hard</span><div class="pb-lvrow">${PB_LV[k].map((_,i)=>`<button class="pb-lv" data-p="lvl" data-i="${i}" aria-label="Level ${i+1}, ${L[i]||0} stars"><b>${i+1}</b>${basStars(L[i]||0)}</button>`).join("")}</div></div>`};
 const pbSpl=k=>PB_S.filter(x=>x.rule===k);
 function pbRules(){const p=p0(),rl=p.rules||{},rz=p.rpz||{};
   return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button><div class="eyebrow">Phase 0 · Part B</div><h1>Special rules</h1>
@@ -3323,30 +3300,51 @@ function pbRule(){const R=PB_R.find(r=>r.k===BP.rule),i=PB_R.indexOf(R),f=R.f[BP
     ${pbBoard({B:b,dots:f.dots||[],hi:tap.length?tap:f.hi||[],bad:f.bad||"",coords:true,anim:d.anim,gone:d.gone})}
     ${!tap.length&&!f.choose&&!last?`<button class="btn big" data-p="rnext">Next</button>`:""}
     ${last?`<div class="card bas-tip"><p><b>Remember:</b> ${R.rem}</p></div><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-p="rreplay">Watch again</button><button class="btn ghost" data-p="rpz" data-k="${R.k}">Try puzzles</button><button class="btn" data-p="rdone">Done</button></div>`:""}</section>`}
-/* Special-move puzzles: real positions, real legal moves (chess.js). goal(move,gameAfter) says whether the move solves it. */
+/* Special-move puzzles: 6 per rule, easy to hard. Real positions, real legal moves (chess.js). goal(move,gameAfter) says whether the move solves it.
+   Every position was checked with an engine library (python-chess, Dec 2026): legal, and at least one move meets the goal. */
 const PB_S=[
- {id:"c1",rule:"castle",fen:"4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1",task:"Castle on the kingside (the short side)",hint:"Move the king two squares toward the h-rook.",win:"Castling kingside. The rook jumped over the king!",no:"That is not castling. Move the king two squares.",goal:m=>m.flags.includes("k")},
- {id:"c2",rule:"castle",fen:"4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1",task:"Castle on the queenside (the long side)",hint:"Move the king two squares toward the a-rook.",win:"Castling queenside. King to c1, rook to d1.",no:"Not that one. The king goes two squares toward the a-rook.",goal:m=>m.flags.includes("q")},
- {id:"c3",rule:"castle",fen:"4k3/8/8/8/8/8/5r2/R3K2R w KQ - 0 1",task:"Only one castle is allowed here. Find it!",hint:"The black rook watches f1, so the short side is not allowed.",win:"Yes! You can not castle through a square that is attacked.",no:"Look for the castling move.",goal:m=>m.flags.includes("q")},
- {id:"e1",rule:"enpassant",fen:"4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",task:"Black's pawn just jumped d7 to d5. Capture it en passant!",hint:"Your pawn on e5 captures diagonally, onto d6.",win:"En passant! You took it as if it had moved one step.",no:"Capture the d5 pawn en passant: move your pawn to d6.",goal:m=>m.flags.includes("e")},
- {id:"e2",rule:"enpassant",fen:"4k3/8/8/pP6/8/8/8/4K3 w - a6 0 1",task:"Black's pawn just jumped a7 to a5. Capture it en passant!",hint:"Your pawn on b5 captures diagonally, onto a6.",win:"En passant again!",no:"Capture the a5 pawn en passant: move your pawn to a6.",goal:m=>m.flags.includes("e")},
+ {id:"c1",rule:"castle",fen:"4k3/8/8/8/8/8/PPPP1PPP/R3K2R w KQ - 0 1",task:"Castle on the kingside (the short side)",hint:"Move the king two squares toward the h-rook.",win:"Castled! The king is safe and the rook joins the game.",no:"That is not castling. Move the king two squares to the right.",goal:m=>m.flags.includes("k")},
+ {id:"c2",rule:"castle",fen:"4k3/8/8/8/8/8/PPPP1PPP/R3K2R w KQ - 0 1",task:"Castle on the queenside (the long side)",hint:"Move the king two squares toward the a-rook.",win:"Long castle! King to c1, rook to d1.",no:"Not that one. The king goes two squares toward the a-rook.",goal:m=>m.flags.includes("q")},
+ {id:"c3",rule:"castle",fen:"4k3/8/b7/8/8/8/8/R3K2R w KQ - 0 1",task:"Only one castle is allowed. Find it!",hint:"The bishop on a6 watches f1. The king can not pass through an attacked square.",win:"Right! No castling through an attacked square.",no:"Look again: which side is safe to castle?",goal:m=>m.flags.includes("q")},
+ {id:"c4",rule:"castle",fen:"4k3/8/8/8/8/8/5n2/R3K2R w - - 0 1",task:"This king has already moved, so it can never castle. The knight attacks your rook. Capture it with the king!",hint:"Your king stands right next to the knight on f2.",win:"Good! Once the king moves, castling is gone for the whole game, but the king can still fight.",no:"Use the king to capture the knight.",goal:m=>m.piece==="k"&&m.captured==="n"},
+ {id:"c5",rule:"castle",fen:"4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1",task:"You are in check! Castling is not allowed. Step out of check with the king.",hint:"Castling never gets you out of check. Move the king to a safe square.",win:"Safe! You can not castle while in check.",no:"Move the king out of the rook's line.",goal:m=>m.piece==="k"},
+ {id:"c6",rule:"castle",fen:"4k3/8/8/8/8/8/3n4/R3K2R w KQ - 0 1",task:"The knight attacks b1 and f1. Can you still castle? Find the move!",hint:"Only the king's path matters: e1, d1 and c1. The rook may pass over an attacked square.",win:"Yes! The rook may cross an attacked square. Only the king's path must be safe.",no:"Look at the king's path on each side.",goal:m=>m.flags.includes("q")},
+ {id:"e1",rule:"enpassant",fen:"4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",task:"Black's pawn just jumped d7 to d5. Capture it en passant!",hint:"Your pawn on e5 captures diagonally, onto d6.",win:"En passant! You took it as if it had moved one step.",no:"Move your pawn to d6 to capture en passant.",goal:m=>m.flags.includes("e")},
+ {id:"e2",rule:"enpassant",fen:"4k3/8/8/pP6/8/8/8/4K3 w - a6 0 1",task:"Black's pawn just jumped a7 to a5. Capture it en passant!",hint:"Your pawn on b5 captures onto a6.",win:"En passant on the edge of the board!",no:"Move your pawn to a6 to capture en passant.",goal:m=>m.flags.includes("e")},
+ {id:"e3",rule:"enpassant",fen:"4k3/8/8/2PpP3/8/8/8/4K3 w - d6 0 1",task:"Black's pawn just jumped to d5. Two of your pawns can take it en passant. Pick one!",hint:"Both pawns can land on d6.",win:"Either pawn works. En passant!",no:"Capture en passant: land on d6.",goal:m=>m.flags.includes("e")},
+ {id:"e4",rule:"enpassant",fen:"4k3/8/5n2/3pP3/8/8/8/4K3 w - - 0 1",task:"Black's pawn reached d5 two moves ago, so en passant is gone. Find the best pawn capture!",hint:"En passant only works right away. Your pawn can still take the knight on f6.",win:"Right! Too late for en passant, but the knight was free.",no:"En passant is not allowed any more. Look for a normal capture.",goal:m=>m.captured==="n"},
+ {id:"e5",rule:"enpassant",fen:"8/4k3/8/3pP3/8/8/8/4K3 w - d6 0 1",task:"Capture en passant and give check at the same time!",hint:"After capturing on d6, your pawn attacks e7.",win:"En passant with check!",no:"Capture en passant: land on d6.",goal:(m,c)=>m.flags.includes("e")&&c.in_check()},
+ {id:"e6",rule:"enpassant",fen:"4k3/8/8/3pP3/4K3/8/8/8 w - d6 0 1",task:"Black's pawn jumped to d5 and gives check! Remove it with en passant.",hint:"The pawn on d5 attacks your king. Your e5 pawn can take it on d6.",win:"Check gone, pawn gone. En passant saves the day!",no:"Use en passant to capture the checking pawn.",goal:m=>m.flags.includes("e")},
  {id:"p1",rule:"promotion",fen:"4k3/P7/8/8/8/8/8/4K3 w - - 0 1",task:"Push your pawn to the end and promote it to a queen",hint:"Move the pawn to a8, then pick the queen.",win:"A brand new queen!",no:"Promote to a queen this time.",goal:m=>m.promotion==="q"},
- {id:"p2",rule:"promotion",fen:"8/4P1k1/8/8/8/8/8/4K3 w - - 0 1",task:"Promote to a knight and give check",hint:"A knight on e8 attacks the king on g7.",win:"Knight promotion with check!",no:"Pick the piece that gives check.",goal:(m,c)=>m.promotion==="n"&&c.in_check()},
- {id:"p3",rule:"promotion",fen:"3r1k2/4P3/8/8/8/8/8/4K3 w - - 0 1",task:"Capture the rook and promote at the same time",hint:"Your pawn captures diagonally onto d8.",win:"Captured and promoted in one move!",no:"Capture the rook with the pawn.",goal:m=>!!m.captured&&!!m.promotion},
+ {id:"p2",rule:"promotion",fen:"6k1/P4ppp/8/8/8/8/8/4K3 w - - 0 1",task:"Promote and give checkmate in one move!",hint:"Black's king is stuck behind its pawns. A new piece on a8 attacks the whole back rank.",win:"Promotion with checkmate!",no:"That is not checkmate. Promote on a8 to a piece that attacks the back rank.",goal:(m,c)=>!!m.promotion&&c.in_checkmate()},
+ {id:"p3",rule:"promotion",fen:"3r2k1/4P3/8/8/8/8/8/4K3 w - - 0 1",task:"Capture the rook and promote at the same time",hint:"Your pawn captures diagonally onto d8.",win:"Captured and promoted in one move!",no:"Capture the rook with the pawn.",goal:m=>!!m.captured&&!!m.promotion},
+ {id:"p4",rule:"promotion",fen:"8/4P1k1/8/8/8/8/8/4K3 w - - 0 1",task:"Promote to a knight and give check",hint:"A knight on e8 attacks the king on g7.",win:"Knight promotion with check!",no:"Pick the piece that gives check.",goal:(m,c)=>m.promotion==="n"&&c.in_check()},
+ {id:"p5",rule:"promotion",fen:"8/5P1k/5K2/8/8/8/8/8 w - - 0 1",task:"Promote, but do not stalemate! A new queen here is only a draw.",hint:"A queen on f8 would take every square from the king. A rook leaves it a move.",win:"Smart! A rook keeps the game going, and you will win.",no:"Careful: that piece leaves Black with no move, or can not win. Try a rook.",goal:m=>m.promotion==="r"},
+ {id:"p6",rule:"promotion",fen:"7K/6P1/6pk/6pp/8/8/8/8 w - - 0 1",task:"Checkmate in one! Only one new piece can do it.",hint:"The king on h6 is boxed in by its own pawns. Which piece jumps to attack it from g8?",win:"A knight checkmate! Sometimes the queen is not the best choice.",no:"Not checkmate. Think about how a knight attacks.",goal:(m,c)=>m.promotion==="n"&&c.in_checkmate()},
  {id:"k1",rule:"check",fen:"4k3/8/8/8/8/8/8/4K2r w - - 0 1",task:"Your king is in check! Move it to safety",hint:"Step to a square the rook does not attack.",win:"Safe! You moved out of check.",no:"Move the king.",goal:m=>m.piece==="k"},
- {id:"k2",rule:"check",fen:"7k/8/8/8/8/8/1R6/K6r w - - 0 1",task:"Your king is in check! Block it with your rook",hint:"Put the rook between the black rook and your king.",win:"Blocked! The check is gone.",no:"Use your rook to block.",goal:m=>m.piece==="r"},
- {id:"k3",rule:"check",fen:"4k3/8/8/8/8/3n4/8/3RK3 w - - 0 1",task:"Your king is in check! Capture the attacker",hint:"Your rook can take the knight on d3.",win:"You took the piece that was giving check.",no:"Take the knight that gives check.",goal:m=>m.captured==="n"},
- {id:"m1",rule:"checkmate",fen:"6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1",task:"Checkmate in one move!",hint:"The black king is trapped by its own pawns. Use the rook on the back rank.",win:"Checkmate! The king has nowhere to go.",no:"That is not checkmate. Look for a move that attacks the king with no escape.",goal:(m,c)=>c.in_checkmate()},
- {id:"m2",rule:"checkmate",fen:"7k/8/5K2/8/8/8/8/6Q1 w - - 0 1",task:"Checkmate in one move!",hint:"Your king protects the square next to the black king.",win:"Checkmate with the queen, guarded by the king!",no:"Not checkmate. Try a queen move that your king protects.",goal:(m,c)=>c.in_checkmate()},
- {id:"m3",rule:"checkmate",fen:"5k2/R7/5K2/8/8/8/8/8 w - - 0 1",task:"Checkmate in one move!",hint:"Slide the rook to the back rank.",win:"Checkmate!",no:"Not checkmate. Find the rook move that traps the king.",goal:(m,c)=>c.in_checkmate()},
+ {id:"k2",rule:"check",fen:"4k3/8/8/8/8/8/3q4/4K3 w - - 0 1",task:"Check from the queen! Nobody guards her. Capture her with the king.",hint:"The queen is right next to your king.",win:"You took the queen. The king can capture too!",no:"Capture the queen with your king.",goal:m=>m.piece==="k"&&m.captured==="q"},
+ {id:"k3",rule:"check",fen:"7k/8/8/8/8/8/1R6/K6r w - - 0 1",task:"Your king is in check! Block it with your rook",hint:"Put the rook between the black rook and your king.",win:"Blocked! The check is gone.",no:"Use your rook to block.",goal:m=>m.piece==="r"},
+ {id:"k4",rule:"check",fen:"4k3/8/8/8/8/3n4/8/3RK3 w - - 0 1",task:"Your king is in check! Capture the attacker",hint:"Your rook can take the knight on d3.",win:"You took the piece that was giving check.",no:"Take the knight that gives check.",goal:m=>m.captured==="n"},
+ {id:"k5",rule:"check",fen:"4k3/8/8/8/4N3/8/8/4K3 w - - 0 1",task:"Now you attack! Give check with the knight.",hint:"From d6 or f6 the knight attacks e8.",win:"Check! The black king must answer.",no:"That is not check. Find a knight jump that attacks the king.",goal:(m,c)=>m.piece==="n"&&c.in_check()},
+ {id:"k6",rule:"check",fen:"4k3/8/8/8/4B3/8/8/K3R3 w - - 0 1",task:"Move the bishop to give check from the rook behind it!",hint:"The bishop blocks the rook. Move it off the e-file.",win:"Discovered check! The rook was waiting behind.",no:"Move the bishop so the rook gives check.",goal:(m,c)=>m.piece==="b"&&c.in_check()},
+ {id:"m1",rule:"checkmate",fen:"6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1",task:"Checkmate in one move!",hint:"The black king is trapped by its own pawns. Use the rook on the back rank.",win:"Back-rank checkmate!",no:"That is not checkmate. Look for a move that attacks the king with no escape.",goal:(m,c)=>c.in_checkmate()},
+ {id:"m2",rule:"checkmate",fen:"4k3/8/4K3/8/8/8/8/7Q w - - 0 1",task:"Queen and king: checkmate on the edge!",hint:"Your king guards d7, e7 and f7. Put the queen on the back rank.",win:"Checkmate! King and queen work as a team.",no:"Not checkmate. Your king already guards the 7th rank.",goal:(m,c)=>c.in_checkmate()},
+ {id:"m3",rule:"checkmate",fen:"5k2/R7/5K2/8/8/8/8/8 w - - 0 1",task:"Rook and king: checkmate in one!",hint:"Your king guards the squares in front of the black king. Slide the rook to the back rank.",win:"Checkmate with king and rook!",no:"Not checkmate. Find the rook move that traps the king.",goal:(m,c)=>c.in_checkmate()},
+ {id:"m4",rule:"checkmate",fen:"6k1/1R6/8/8/8/8/8/R5K1 w - - 0 1",task:"Two rooks: checkmate in one!",hint:"One rook guards the 7th rank. The other one finishes on the 8th.",win:"The ladder mate! Two rooks are a great team.",no:"Not checkmate. Keep the rook on b7 and use the other one.",goal:(m,c)=>c.in_checkmate()},
+ {id:"m5",rule:"checkmate",fen:"7k/8/5K2/8/8/8/8/6Q1 w - - 0 1",task:"Checkmate in one move! Watch out for stalemate.",hint:"Your king protects the square next to the black king.",win:"Checkmate with the queen, guarded by the king!",no:"Not checkmate. Try a queen move that your king protects.",goal:(m,c)=>c.in_checkmate()},
+ {id:"m6",rule:"checkmate",fen:"6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1",task:"Checkmate with the knight!",hint:"The black king is surrounded by its own pieces. Which square can the knight check from?",win:"Smothered mate! The king was trapped by its own pieces.",no:"Not checkmate. The knight is the only piece that can do it.",goal:(m,c)=>c.in_checkmate()},
  {id:"s1",rule:"stalemate",fen:"7k/5K2/4Q3/8/8/8/8/8 w - - 0 1",task:"Win the game! Find the checkmate (not a stalemate)",hint:"Check the king on the h-file. Leave it no squares.",win:"Checkmate, not stalemate. You win!",no:"That is not checkmate. Try again.",goal:(m,c)=>c.in_checkmate()},
- {id:"s2",rule:"stalemate",fen:"7k/8/6K1/8/8/8/8/5Q2 w - - 0 1",task:"Now draw on purpose. Find the stalemate!",hint:"The black king must have no safe move, but must not be in check.",win:"Stalemate! The game is a draw.",no:"That is not a stalemate.",goal:(m,c)=>c.in_stalemate()}];
+ {id:"s2",rule:"stalemate",fen:"7k/8/6K1/8/8/8/8/5Q2 w - - 0 1",task:"Learn to spot it: make a stalemate on purpose!",hint:"The black king must have no safe move, but must not be in check.",win:"Stalemate! Black is not in check but can not move. It is a draw.",no:"That is not a stalemate.",goal:(m,c)=>c.in_stalemate()},
+ {id:"s3",rule:"stalemate",fen:"8/8/8/8/8/1QK5/8/k7 w - - 0 1",task:"Checkmate in one. Careful: lots of queen moves here are stalemate!",hint:"The queen goes right next to the black king, guarded by your king.",win:"Checkmate! You dodged all the stalemate traps.",no:"Not that one. Find the check that leaves the king no square.",goal:(m,c)=>c.in_checkmate()},
+ {id:"s4",rule:"stalemate",fen:"8/8/8/8/8/3R4/8/k1K5 w - - 0 1",task:"Rook and king: checkmate in one, not stalemate!",hint:"Your king guards b1 and b2. The rook must check along the a-file.",win:"Checkmate! The rook checks and the king guards the escape squares.",no:"Not checkmate. Give check on the a-file.",goal:(m,c)=>c.in_checkmate()},
+ {id:"s5",rule:"stalemate",fen:"1k6/1P6/8/1K6/8/8/8/8 w - - 0 1",task:"Black wants to take your pawn. Protect it with your king, but do not stalemate!",hint:"Kb6 protects the pawn but leaves Black with no move. Go to a6 or c6.",win:"Pawn safe and Black can still move. You will win!",no:"Careful: that is stalemate, or your pawn can be taken.",goal:(m,c)=>m.piece==="k"&&!c.in_stalemate()&&["a6","c6"].includes(m.to)},
+ {id:"s6",rule:"stalemate",fen:"8/8/8/5Q2/8/K7/8/k7 w - - 0 1",task:"Checkmate in one from far away. Most queen moves are stalemate!",hint:"Look at the first rank. Your king guards a2 and b2.",win:"Long-range checkmate!",no:"Not checkmate. Use the whole board.",goal:(m,c)=>c.in_checkmate()}];
 function pbSpOpen(k){const rz=p0().rpz||{},L=pbSpl(k);BAS.mode="pb";BP.v="sp";BP.rule=k;BP.pi=Math.max(0,L.findIndex(x=>!rz[x.id]));pbSpLoad();render()}
 function pbSpLoad(){const P=pbSpl(BP.rule)[BP.pi];BP.sg=new Chess(P.fen);BP.B=pbFromFen(BP.sg.fen());BP.ss="";BP.spp=null;BP.spDone=false;BP.lock=false;BP.hintSq=[];BP.msg="";BP.anim=null;BP.gone=null}
 function pbSp(){const L=pbSpl(BP.rule),P=L[BP.pi],g=BP.sg,R=PB_R.find(r=>r.k===BP.rule),last=BP.pi===L.length-1;
   const ms=BP.ss?g.moves({square:BP.ss,verbose:true}):[],isCap=m=>m.flags.includes("c")||m.flags.includes("e")||!!m.captured;
   return `<section class="stack view bas"><button class="back" data-p="rules">← Special rules</button><div class="bas-bar"><span>${R.name} puzzle ${BP.pi+1} of ${L.length}</span><span></span></div>
-    <div class="bar"><i style="width:${BP.pi/L.length*100}%"></i></div><h2 class="bas-target">${P.task}</h2>
+    <div class="bar"><i style="width:${(BP.pi+(BP.spDone?1:0))/L.length*100}%"></i></div><h2 class="bas-target">${P.task}</h2>
     ${BP.spp?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(x=>`<button class="chip" data-p="sppick" data-v="${x}" aria-label="${NAMES[x]}"><i class="pc inline w pk-${x}" aria-hidden="true"></i> ${NAMES[x]}</button>`).join("")}</div>`:""}
     ${pbBoard({B:BP.B,sel:BP.ss,dots:ms.filter(m=>!isCap(m)).map(m=>m.to),caps:ms.filter(isCap).map(m=>m.to),hi:BP.hintSq,coords:true,anim:BP.anim,gone:BP.gone})}
     <div class="ds-status pb-st" aria-live="polite">${BP.msg||"Tap a piece, then tap where it goes."}</div>
@@ -3379,15 +3377,15 @@ function pbNameAnswer(v){if(BP.lock)return;BP.lock=true;BP.pick=v;if(v!==BP.cor)
 function pbNameFinish(){const pct=BP.ok*10,p=p0(),old=p.pname||{pct:0};
   if(pct>=old.pct)p.pname={pct,stars:basStarN(pct)};save();
   BP.fin={pct,stars:basStarN(pct),pass:pct>=80};
-  if(old.pct<80&&pct>=80)celebrate("star","Part B passed!","You know all the pieces");render()}
+  if(old.pct<80&&pct>=80)celebrate("star","Great job!","You know every piece and its worth");render()}
 function pbName(){const q=BP.q[BP.i],st=BP.st;
   return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button><div class="bas-bar"><span>${BP.i+1} of 10</span><span>${st==="n"?"Name":"Worth"}</span></div>
-    <div class="bar"><i style="width:${BP.i*10}%"></i></div><h2 class="bas-target">${st==="n"?"What is this piece?":"How much is it worth?"}</h2>
+    <div class="bar"><i style="width:${(BP.i+1)*10}%"></i></div><h2 class="bas-target">${st==="n"?"What is this piece?":"How much is it worth?"}</h2>
     <div class="pb-big"><span class="pc ${q.c} pk-${q.t}"></span></div>
     <div class="bas-opts">${BP.opts.map(o=>`<button class="opt${BP.lock?(o===BP.cor?" right":o===BP.pick?" wrong":""):""}" data-p="nopt" data-v="${esc(o)}" ${BP.lock?"disabled":""}>${esc(o)}</button>`).join("")}</div></section>`}
 function pbNameResult(){const f=BP.fin;
   return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
-    <h2>${f.pass?"Part B passed!":"Almost there"}</h2><p class="li-m">${f.pass?"You know all the pieces.":"Get 80% or more. Try again!"}</p>
+    <h2>${f.pass?"Great job!":"Almost there"}</h2><p class="li-m">${f.pass?"You know all the pieces.":"Get 80% or more. Try again!"}</p>
     <div class="row" style="justify-content:center"><button class="btn ghost" data-p="pname">Try again</button><button class="btn" data-p="menu">Done</button></div></div></section>`}
 function vPB(){const v=BP.v;
   if(v==="hub")return pbHub();if(v==="learn")return pbLearn();
@@ -3429,7 +3427,7 @@ function afterPB(){
     learn:()=>{BP.v="learn";pbDemo();render()},learned:()=>{pbE(BP.k).learn=1;save();BP.v="hub";render()},
     game:b=>pbGameStart(b.dataset.g),again:()=>BP.g==="l"?pbLvStart(BP.li):pbGameStart(BP.g),
     lvl:b=>pbLvStart(+b.dataset.i),lvnext:()=>pbLvStart(BP.li+1),lvrestart:()=>pbLvStart(BP.li),
-    lvundo:()=>{const h=BP.hist.pop();if(h){const before={...BP.B};BP.B=h.B;BP.sq=h.sq;BP.stars=h.stars;BP.caps=h.caps;BP.moves=h.moves;BP.sel=false;BP.hintSq=[];BP.msg="";pbAnimFrom(before);render()}},
+    lvundo:()=>{const h=BP.hist.pop();if(h){const before={...BP.B};BP.B=h.B;BP.sq=h.sq;BP.stars=h.stars;BP.caps=h.caps;BP.moves=h.moves;BP.sel=false;BP.hintSq=[];BP.msg="";pbAnimFrom(before);pbLvGuide();render()}},
     lvhint:()=>{const L=BP.lv,tg=L.tg.filter(x=>BP.stars.includes(x.sq)||BP.caps.includes(x.sq)),r=pbLSolve(BP.k,BP.sq,L.blk,tg,24);BP.hintSq=r?r.path[0]:[];BP.msg=r?"Try this move.":"Press Undo or Restart.";BP.sel=false;render()},
     rules:()=>{BAS.mode="pb";BP.v="rules";render()},rule:b=>{BAS.mode="pb";BP.v="rule";BP.rule=b.dataset.k;BP.fr=0;BP.rp="";BP.fadv=false;render()},
     rnext:()=>{BP.fr++;BP.fadv=true;render()},rreplay:()=>{BP.fr=0;BP.rp="";BP.fadv=false;render()},rpick:b=>{BP.rp=b.dataset.v;BP.fr++;BP.fadv=true;render()},
