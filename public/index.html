@@ -3127,7 +3127,7 @@ function pbMenu(){const p=p0(),rl=p.rules||{},pn=p.pname||{},open=pbOpenB(),afte
     ${item(`data-p="rules"`,ico("bolt"),"Special rules","Castling, en passant, promotion, check, checkmate, stalemate",`<span class="pill${rn===6?" done":""}">${rn} of 6</span>`,after)}
     ${item(`data-p="pname"`,ico("target"),"Name that piece","Pick its name and what it is worth. 10 questions.",basStars(pn.stars||0),after)}</div></div>`}
 function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn;
-  const G=[["m","Move it","Grab 3 stars in any order."],["c","Capture it","Take 2 pieces nobody guards."],["s","Collect the stars","Get every star in the fewest moves."],["d","Challenge: more pieces",x.t==="k"?"Harder: clear 3 pawns around your own pawns.":"Harder: use two pieces to capture 3 pawns."]];
+  const G=[["m","Move it","Grab 3 stars in any order."],["c","Capture it","Take the one piece nobody guards. Gets harder each round."],["s","Collect the stars","Get every star in the fewest moves."],["d","Challenge: more pieces",x.t==="k"?"Harder: clear 3 pawns around your own pawns.":"Harder: use two pieces to capture 3 pawns."]];
   return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button>
     <div class="pb-head"><span class="pb-hero"><span class="pc w pk-${x.t}"></span></span><div class="stack"><h1>${x.name}</h1><span class="li-m">Worth: ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
     ${pbLvRow(x.t)}
@@ -3145,22 +3145,32 @@ function pbLearn(){const x=pbPD(BP.k),m=BP.sel?pbMoves(x.t,"w",BP.sq,BP.B):{mv:[
     <div class="bas-chips"><button class="chip" data-p="learn">Start again</button></div>
     <button class="btn big" data-p="learned">I got it. Practice!</button></section>`}
 /* games: 5 rounds (3 for the stars game). A round counts when it has no mistake. */
-/* Capture it: the board keeps growing. Each step adds black pieces so that exactly ONE capture is safe (the others are guarded). */
-function pbCapStep(t,B0,sq){
-  for(let n=0;n<500;n++){
-    const B={...B0},att=shuffle(pbAtt(t,"w",sq,B)).filter(s=>!B[s]),k=Math.min(3,att.length);
-    if(k<1)continue;
-    att.slice(0,k).forEach(s=>{B[s]="b"+pbBlackType(+s[1]).toUpperCase()});
-    let cp=pbMoves(t,"w",sq,B).cp;if(cp.length<2)continue;
-    const good=cp[pbRI(cp.length)];let fail=false;
-    for(const s of cp){if(s===good)continue;let ok=false;
-      for(let m=0;m<40&&!ok;m++){const g=pbEmpty(B),ty=pbBlackType(+g[1]);
-        if(pbAtt(ty,"b",g,{...B,[g]:"b"+ty.toUpperCase()}).includes(s)){B[g]="b"+ty.toUpperCase();ok=true}}
+/* Capture it: every step is a fresh, tidy board. Your piece can take 2 to 4 black pieces; exactly ONE of them is not guarded.
+   "Guarded" is checked with your piece already gone from its square, so a guard hiding behind it counts too, and the king
+   never starts in check and never captures into check. Rounds get harder: 2, 2, 3, 3, 4 pieces to choose from. */
+const PB_VAL={p:1,n:3,b:3,r:5,q:9};
+function pbGuards(B,s,skip){return Object.keys(B).filter(g=>g!==s&&g!==skip&&B[g][0]==="b"&&pbAtt(B[g][1].toLowerCase(),"b",g,B).includes(s))}
+function pbCapStep(t,sq,want){
+  const W="w"+t.toUpperCase(),pick=(r,noQ)=>{let ty;do{ty="pnbrq"[pbRI(5)]}while((ty==="p"&&(r===1||r===8))||(ty==="q"&&noQ));return ty};
+  for(let n=0;n<800;n++){
+    const B={[sq]:W},att=shuffle(pbAtt(t,"w",sq,B)),k=Math.min(want,att.length);if(k<2)return false;
+    let q=false;const tg=att.slice(0,k);
+    tg.forEach(x=>{const ty=pick(+x[1],q);if(ty==="q")q=true;B[x]="b"+ty.toUpperCase()});
+    const good=tg[pbRI(k)],G={};let fail=false;
+    for(const x of tg){if(x===good)continue;const off={...B};delete off[sq];
+      if(pbGuards(off,x).length){G[x]=pbGuards(off,x);continue}
+      let ok=false;for(let m=0;m<60&&!ok;m++){const g=pbEmpty(B),ty=pick(+g[1],q),T={...B,[g]:"b"+ty.toUpperCase()};delete T[sq];
+        if(pbAtt(ty,"b",g,T).includes(x)){B[g]="b"+ty.toUpperCase();if(ty==="q")q=true;ok=true}}
       if(!ok){fail=true;break}}
     if(fail)continue;
-    cp=pbMoves(t,"w",sq,B).cp;
-    const prot=s=>Object.keys(B).some(g=>g!==s&&B[g][0]==="b"&&pbAtt(B[g][1].toLowerCase(),"b",g,B).includes(s)),ok=cp.filter(s=>!prot(s));
-    if(cp.length>=2&&cp.length<=4&&ok.length===1){BP.born=Object.keys(B).filter(s=>!B0[s]);BP.B=B;BP.sq=sq;BP.caps=cp;BP.good=ok[0];return true}}
+    const off={...B};delete off[sq];
+    const cp=pbMoves(t,"w",sq,B).cp;
+    if(cp.length!==k||!tg.every(x=>cp.includes(x)))continue;            /* only the planned pieces can be taken */
+    if(t==="k"&&pbGuards(off,sq).length)continue;                         /* king may not start in check */
+    const free=cp.filter(x=>!pbGuards(off,x).length);
+    if(free.length!==1||free[0]!==good)continue;
+    cp.forEach(x=>G[x]=pbGuards(off,x));
+    BP.B=B;BP.sq=sq;BP.caps=cp;BP.good=good;BP.cg=G;BP.born=Object.keys(B).filter(x=>x!==sq);BP.ghi=[];BP.sel=false;return true}
   return false}
 function pbStarRound(t){
   for(let n=0;n<400;n++){
@@ -3203,13 +3213,13 @@ function pbDTap(s){const t=BP.k,T="w"+t.toUpperCase(),n=NAMES[t];
   if(!BP.bp.length){BP.lock=true;const dm=BP.moves-BP.par,good=dm<=1;if(good)BP.ok++;
     BP.msg=dm<=0?`Perfect! All pawns in ${BP.moves} moves!`:dm===1?`Good! ${BP.moves} moves. The best is ${BP.par}.`:`${BP.moves} moves. The best is ${BP.par}. Try to beat it next round!`;render();basLater(pbNext,good?900:1900);return}
   BP.msg="";render()}
-function pbRound(){const t=BP.k,W="w"+t.toUpperCase();BP.sel=false;BP.miss=false;BP.hint=false;BP.bad="";BP.okSq="";BP.lock=false;BP.msg="";BP.caps=[];BP.stars=[];BP.good="";BP.tgt="";BP.anim=null;BP.gone=null;BP.pop="";BP.born=null;
+function pbRound(){const t=BP.k,W="w"+t.toUpperCase();BP.sel=false;BP.miss=false;BP.hint=false;BP.bad="";BP.okSq="";BP.lock=false;BP.msg="";BP.caps=[];BP.stars=[];BP.good="";BP.tgt="";BP.anim=null;BP.gone=null;BP.pop="";BP.born=null;BP.ghi=[];
   if(BP.g==="m"){/* Move it: 3 stars in a row, each one a single legal move from the last */
     const sq=pbStart(t),ch=[];let cur=sq;
     for(let i=0;i<3;i++){const mv=pbMoves(t,"w",cur,{}).mv.filter(x=>x!==sq&&!ch.includes(x));if(!mv.length)break;cur=mv[pbRI(mv.length)];ch.push(cur)}
     BP.sq=sq;BP.B={[sq]:W};BP.chain=ch;BP.ci=0;BP.tgt="";BP.par=ch.length;BP.moves=0}
   else if(BP.g==="d"){if(!pbDoubleRound(t))pbDoubleRound(t)}
-  else if(BP.g==="c"){BP.cs=0;BP.clen=2;for(let i=0;i<6;i++){BP.sq=pbStart(t);BP.B={[BP.sq]:W};if(pbCapStep(t,BP.B,BP.sq))break}}
+  else if(BP.g==="c"){BP.cs=0;BP.clen=2;BP.cw=[2,2,3,3,4][BP.r]||3;for(let i=0;i<30;i++){if(pbCapStep(t,pbStart(t),BP.cw))break}}
   else pbStarRound(t)}
 function pbGameStart(g){BAS.tok++;BP.v="game";BP.g=g;BP.n=5;BP.r=0;BP.ok=0;BP.fin=null;pbRound();render()}
 function pbNext(){if(BP.r<BP.n-1){BP.r++;pbRound();render()}else pbFinish()}
@@ -3225,8 +3235,8 @@ function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,D=g==="d",ssq
   const dots=g==="s"||D?m.mv:(g==="m"&&BP.hint?m.mv:[]),caps=g==="c"||D?m.cp:[];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${side}</span></div>
     <div class="bar"><i style="width:${(BP.r+1)/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
-    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:[],stars:g==="s"?BP.stars:g==="m"?BP.chain:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
-    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king. Your pawns can not move.":`You have two ${n}s. Use both! Your pawns can not move.`):`Tap the ${n}.`)}</div></section>`}
+    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:g==="c"?BP.ghi||[]:[],stars:g==="s"?BP.stars:g==="m"?BP.chain:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
+    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(g==="c"?(sel?"Red rings show what you can take. Which one has no guard?":`Tap your ${n}. ${BP.cw||2} black pieces are in reach. Only one is safe to take.`):sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king. Your pawns can not move.":`You have two ${n}s. Use both! Your pawns can not move.`):`Tap the ${n}.`)}</div></section>`}
 function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pct>=80?"Great job!":"Almost there"}</h2>
@@ -3413,10 +3423,14 @@ function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
     BP.msg="";render();return}
   if(BP.g==="c"){
     if(BP.caps.includes(s)){
-      if(s===BP.good){const fin=()=>{if(!BP.miss)BP.ok++;pbNext()};go();sfx("capture");BP.lock=true;BP.bad="";BP.caps=[];const last=BP.cs>=BP.clen-1;BP.msg=last?(BP.miss?"That one was free!":"Yes! Nobody guarded it."):"Yes! One more.";render();
-        basLater(()=>{if(last)return fin();BP.cs++;BP.anim=null;BP.gone=null;if(pbCapStep(t,BP.B,BP.sq)||pbCapStep(t,{[BP.sq]:W},BP.sq)){BP.lock=false;BP.msg="";render()}else fin()},last?800:650);return}
-      BP.miss=true;BP.bad=s;sfx("wrong");BP.msg="Guarded! They would take your piece back.";render();return}
-    BP.miss=true;sfx("wrong");BP.msg=`Tap a black piece your ${n} can capture.`;render();return}
+      if(s===BP.good){const fin=()=>{if(!BP.miss)BP.ok++;pbNext()};go();sfx("capture");BP.lock=true;BP.bad="";BP.ghi=[];BP.caps=[];BP.okSq=s;const last=BP.cs>=BP.clen-1;
+        BP.msg=last?(BP.miss?"Got it. Next time look for guards first.":"Yes! Nobody guarded it."):"Yes! Nobody guarded it. One more.";render();
+        basLater(()=>{if(last)return fin();BP.cs++;BP.anim=null;BP.gone=null;BP.okSq="";let ok=false;for(let i=0;i<30&&!ok;i++)ok=pbCapStep(t,BP.sq,BP.cw);if(ok){BP.lock=false;BP.msg="";render()}else fin()},last?900:900);return}
+      const g=(BP.cg[s]||[])[0],gn=g?NAMES[BP.B[g][1].toLowerCase()]:"",vn=NAMES[BP.B[s][1].toLowerCase()];
+      BP.miss=true;BP.bad=s;BP.ghi=BP.cg[s]||[];sfx("wrong");
+      BP.msg=t==="k"?`Not allowed! The ${gn} on ${g} guards that ${vn}. A king can never move into check.`:`Guarded! The ${gn} on ${g} would take your ${n} back.`+(PB_VAL[t]>(PB_VAL[BP.B[s][1].toLowerCase()]||0)?` You would lose ${PB_VAL[t]} points for ${PB_VAL[BP.B[s][1].toLowerCase()]}.`:"");
+      render();return}
+    BP.miss=true;sfx("wrong");BP.bad=s;BP.msg=BP.B[s]?`Your ${n} can not reach that piece. Look for the red rings.`:`Pick a black piece to capture. Red rings show which ones you can reach.`;render();return}
   const mv=pbMoves(t,"w",BP.sq,{}).mv;
   if(!mv.includes(s)){BP.msg=`The ${n} can not go there.`;render();return}
   BP.moves++;go();sfx("move");const k=BP.stars.indexOf(s);if(k>=0){BP.stars.splice(k,1);BP.pop=s}
