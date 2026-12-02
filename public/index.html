@@ -3180,7 +3180,7 @@ function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn,n=x.name.toLowerC
       <div class="pbh-path">${G.map(row).join("")}</div></div>
     <div class="pbh-sec"><div class="pbh-h"><h2>Star levels</h2><span class="li-m">Easy → hard</span></div>
       <div class="pbh-lvs" style="--n:${PB_LV[x.t].length};--m:${PB_LV[x.t].length%3?2:3}">${PB_LV[x.t].map((_,i)=>{const st=L[i]||0;return `<button class="pbh-lv${st===3?" full":""}${i===lvNext?" cur":""}" data-p="lvl" data-i="${i}" aria-label="Level ${i+1}, ${st} stars"><small>Level</small><b>${i+1}</b>${basStars(st)}<span class="pbh-diff">${"●".repeat(Math.min(3,1+Math.floor(i*3/PB_LV[x.t].length)))}</span></button>`}).join("")}</div></div>
-    <button class="pbh-bonus" data-p="game" data-g="d"><span class="pbh-node">${ico("bolt")}</span><span class="stack"><span class="eyebrow">Bonus</span><b>Challenge: more pieces</b><span class="li-m">${x.t==="k"?"Clear 3 pawns around your own pawns.":"Use two "+n+"s to capture 3 pawns."}</span></span>${ds?`<span class="pbh-sc">${ds}%</span>`:`<span class="pbh-go">Try it →</span>`}</button>
+    <button class="pbh-bonus" data-p="game" data-g="d"><span class="pbh-node">${ico("bolt")}</span><span class="stack"><span class="eyebrow">Bonus</span><b>Challenge: more pieces</b><span class="li-m">${x.t==="k"?"Capture 3 pawns in as few moves as you can.":"Use two "+n+"s to capture 3 pawns."}</span></span>${ds?`<span class="pbh-sc">${ds}%</span>`:`<span class="pbh-go">Try it →</span>`}</button>
   </section>`}
 function pbDemo(){const x=pbPD(BP.k),T=x.t.toUpperCase();BP.B={[x.start]:"w"+T};if(x.t==="p")BP.B.d3="bP";BP.sq=x.start;BP.sel=false;BP.msg=`Tap the ${x.name.toLowerCase()} to see where it can go.`}
 function pbLearn(){const x=pbPD(BP.k),m=BP.sel?pbMoves(x.t,"w",BP.sq,BP.B):{mv:[],cp:[]};
@@ -3230,16 +3230,16 @@ function pbStarRound(t){
     let par=1e9;perm(st).forEach(o=>{let c=0,at=sq;for(const s of o){c+=D[at][s]===undefined?1e9:D[at][s];at=s}if(c<par)par=c});
     if(par<=6&&par>=st.length){BP.B={[sq]:"w"+t.toUpperCase()};BP.sq=sq;BP.stars=st;BP.par=par;BP.moves=0;return true}}
   return false}
-/* Challenge: harder level with MORE than one piece. You get two of the piece (the king gets two blockers instead),
-   some of your own pawns stand in the way, and you must capture all 3 black pawns. The solver below finds the best move count. */
-function pbDSolve(t,wp,blk,bp,limit){const T="w"+t.toUpperCase(),key=(p,m)=>[...p].sort().join(".")+"|"+m,seen=new Set([key(wp,7)]);let q=[[wp,7]],d=0;
+/* Challenge: harder level with MORE than one piece. You get two of the piece (the king plays alone),
+   you must capture all 3 black pawns. No white pawns are on the board. The solver below finds the best move count. */
+function pbDSolve(t,wp,blk,bp,limit){const T="w"+t.toUpperCase(),key=(p,m)=>[...p].sort().join(".")+"|"+m,M0=(1<<bp.length)-1,seen=new Set([key(wp,M0)]);if(!M0)return 0;let q=[[wp,M0]],d=0;
   while(q.length&&d<limit){d++;const nq=[];
     for(const [P,m] of q)for(let i=0;i<P.length;i++){const B={};blk.forEach(x=>B[x]="wP");bp.forEach((x,j)=>{if(m>>j&1)B[x]="bP"});P.forEach(x=>{B[x]=T});
       const r=pbMoves(t,"w",P[i],B);
       for(const x of r.mv.concat(r.cp)){let m2=m;if(r.cp.includes(x))m2=m&~(1<<bp.indexOf(x));const P2=P.slice();P2[i]=x;if(!m2)return d;const k=key(P2,m2);if(!seen.has(k)){seen.add(k);nq.push([P2,m2])}}}
     q=nq}
   return -1}
-function pbDoubleRound(t){const T="w"+t.toUpperCase(),nb={k:2,q:1,r:1,b:1,n:0,p:0}[t];
+function pbDoubleRound(t){const T="w"+t.toUpperCase(),nb=0;
   for(let n=0;n<80;n++){const B={},rs=(lo,hi)=>{let x;do{x=BF[pbRI(8)]+(lo+pbRI(hi-lo+1))}while(B[x]);return x};
     const wp=[],blk=[],bp=[];
     for(let i=0;i<(t==="k"?1:2);i++){const x=t==="p"?rs(2,5):rs(1,8);B[x]=T;wp.push(x)}
@@ -3249,14 +3249,17 @@ function pbDoubleRound(t){const T="w"+t.toUpperCase(),nb={k:2,q:1,r:1,b:1,n:0,p:
       shuffle(cand).slice(0,3).forEach(x=>{B[x]="bP";bp.push(x)});if(bp.length<3)continue}
     else for(let i=0;i<3;i++){const x=rs(2,7);B[x]="bP";bp.push(x)}
     const par=pbDSolve(t,wp,blk,bp,7);
-    if(par>=3&&par<=7){BP.B=B;BP.dw=wp;BP.blk=blk;BP.bp=bp;BP.par=par;BP.moves=0;BP.ds="";return true}}
+    if(par>=3&&par<=7){BP.B=B;BP.dw=wp;BP.blk=blk;BP.bp=bp;BP.par=par;BP.moves=0;BP.ds="";BP.dh=[];BP.dhint=[];BP.d0={B:{...B},dw:wp.slice(),bp:bp.slice()};return true}}
   return false}
+function pbDHint(){const t=BP.k;let best=null;
+  BP.dw.forEach((w,i)=>{const r=pbMoves(t,"w",w,BP.B);r.mv.concat(r.cp).forEach(x=>{const P=BP.dw.slice();P[i]=x;const bp=BP.bp.filter(y=>y!==x),d=pbDSolve(t,P,[],bp,7);if(d>=0&&(!best||d<best.d))best={d,m:[w,x]}})});
+  return best?best.m:[]}
 function pbDTap(s){const t=BP.k,T="w"+t.toUpperCase(),n=NAMES[t];
   if(BP.dw.includes(s)){BP.ds=BP.ds===s?"":s;BP.msg="";BP.bad="";render();return}
   if(!BP.ds)return;
   const r=pbMoves(t,"w",BP.ds,BP.B),cap=r.cp.includes(s);
   if(!r.mv.includes(s)&&!cap){BP.bad=s;BP.msg=BP.B[s]==="wP"&&BP.blk.includes(s)?"Your own pawn is in the way.":`The ${n} can not go there.`;sfx("wrong");render();return}
-  const before={...BP.B};delete BP.B[BP.ds];BP.B[s]=T;BP.dw=BP.dw.map(x=>x===BP.ds?s:x);if(cap)BP.bp=BP.bp.filter(x=>x!==s);
+  BP.dh.push({B:{...BP.B},dw:BP.dw.slice(),bp:BP.bp.slice(),moves:BP.moves});BP.dhint=[];const before={...BP.B};delete BP.B[BP.ds];BP.B[s]=T;BP.dw=BP.dw.map(x=>x===BP.ds?s:x);if(cap)BP.bp=BP.bp.filter(x=>x!==s);
   BP.ds="";BP.bad="";BP.moves++;pbAnimFrom(before);sfx(cap?"capture":"move");
   if(!BP.bp.length){BP.lock=true;const dm=BP.moves-BP.par,good=dm<=1;if(good)BP.ok++;
     BP.msg=dm<=0?`Perfect! All pawns in ${BP.moves} moves!`:dm===1?`Good! ${BP.moves} moves. The best is ${BP.par}.`:`${BP.moves} moves. The best is ${BP.par}. Try to beat it next round!`;render();basLater(pbNext,good?900:1900);return}
@@ -3278,13 +3281,14 @@ function pbFinish(){const pct=Math.round(BP.ok/BP.n*100),e=pbE(BP.k),old=e.pct||
   if(old<80&&e.pct>=80)celebrate("star","Lesson passed!",PB_P[i+1]?"Next: "+PB_P[i+1].name:"Next: Special rules");
   render()}
 function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,D=g==="d",ssq=D?BP.ds:(BP.sel?BP.sq:""),sel=!!ssq,m=ssq?pbMoves(BP.k,"w",ssq,BP.B):{mv:[],cp:[]};
-  const title=D?`Capture all 3 pawns. Best: ${BP.par} moves`:g==="m"?`Grab all the stars with the ${n}`:g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
-  const side=g==="s"||D?"Moves "+BP.moves:g==="m"?`Moves ${BP.moves} · ${BP.chain.length} left`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
+  const title=D?(BP.k==="k"?"Capture all 3 pawns":`Capture all 3 pawns with your two ${n}s`):g==="m"?`Grab all the stars with the ${n}`:g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
+  const side=D?`Moves ${BP.moves} · Best ${BP.par}`:g==="s"?"Moves "+BP.moves:g==="m"?`Moves ${BP.moves} · ${BP.chain.length} left`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
   const dots=g==="s"||D?m.mv:(g==="m"&&BP.hint?m.mv:[]),caps=g==="c"||D?m.cp:[];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${side}</span></div>
     <div class="bar"><i style="width:${(BP.r+1)/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
-    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:g==="c"?BP.ghi||[]:[],stars:g==="s"?BP.stars:g==="m"?BP.chain:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
-    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(g==="c"?(sel?"Red rings show what you can take. Which one has no guard?":`Tap your ${n}. ${BP.cw||2} black pieces are in reach. Only one is safe to take.`):sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king. Your pawns can not move.":`You have two ${n}s. Use both! Your pawns can not move.`):`Tap the ${n}.`)}</div></section>`}
+    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:g==="c"?BP.ghi||[]:D?BP.dhint||[]:[],stars:g==="s"?BP.stars:g==="m"?BP.chain:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
+    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(D&&sel?"Tap a pawn to capture it, or a dot to move.":g==="c"?(sel?"Red rings show what you can take. Which one has no guard?":`Tap your ${n}. ${BP.cw||2} black pieces are in reach. Only one is safe to take.`):sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king to start.":`Tap one of your ${n}s. Use both to save moves.`):`Tap the ${n}.`)}</div>
+    ${D?`<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-p="dundo" ${BP.dh&&BP.dh.length&&!BP.lock?"":"disabled"}>Undo</button><button class="btn ghost" data-p="dhint" ${BP.lock?"disabled":""}>Hint</button><button class="btn ghost" data-p="drestart" ${BP.lock?"disabled":""}>Restart</button></div>`:""}</section>`}
 function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pct>=80?"Great job!":"Almost there"}</h2>
@@ -3293,13 +3297,13 @@ function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
 /* ---- Star levels (like Lichess "Grab all the stars!"): 5 fixed levels per piece, easy to hard. Collect every star in any order;
    passing over a star does not count, you must land on it. The pawn also captures black pawns. 3 stars = the best possible moves. ---- */
 /* Star levels: fixed levels (like Lichess "Learn"), easy to hard. Level 1 shows the route. Best scores (par) come from the solver below.
-   Later levels need detours (par is more than the number of stars) and add your own pawns as blockers. */
+   Later levels need detours (par is more than the number of stars). No white pawns as blockers. */
 const PB_LV={
  k:[{start:"d7",blk:[],tg:[{sq:"f4",cap:false}],par:3},{start:"h6",blk:[],tg:[{sq:"e4",cap:false},{sq:"g6",cap:false},{sq:"h5",cap:false},{sq:"f5",cap:false}],par:4},{start:"a7",blk:[],tg:[{sq:"a4",cap:false},{sq:"c4",cap:false},{sq:"b5",cap:false},{sq:"b7",cap:false},{sq:"c6",cap:false}],par:6},{start:"b4",blk:[],tg:[{sq:"c4",cap:false},{sq:"e4",cap:false},{sq:"c2",cap:false},{sq:"e2",cap:false},{sq:"d4",cap:false},{sq:"e1",cap:false}],par:8}],
- q:[{start:"e8",blk:[],tg:[{sq:"a8",cap:false},{sq:"h1",cap:false}],par:2},{start:"f4",blk:[],tg:[{sq:"f6",cap:false},{sq:"c5",cap:false},{sq:"f8",cap:false},{sq:"h4",cap:false}],par:4},{start:"a4",blk:["d3"],tg:[{sq:"d5",cap:false},{sq:"h6",cap:false},{sq:"d1",cap:false},{sq:"e6",cap:false},{sq:"f6",cap:false}],par:6},{start:"b6",blk:["c3", "f2"],tg:[{sq:"d3",cap:false},{sq:"a5",cap:false},{sq:"d2",cap:false},{sq:"d4",cap:false},{sq:"h7",cap:false},{sq:"h2",cap:false}],par:7},{start:"g5",blk:["d5", "f6", "h4"],tg:[{sq:"g2",cap:false},{sq:"f1",cap:false},{sq:"b7",cap:false},{sq:"a3",cap:false},{sq:"c7",cap:false},{sq:"h1",cap:false},{sq:"f5",cap:false}],par:9},{start:"f5",blk:["a7", "e3", "f7", "g7"],tg:[{sq:"f4",cap:false},{sq:"h6",cap:false},{sq:"g5",cap:false},{sq:"g8",cap:false},{sq:"a2",cap:false},{sq:"d5",cap:false},{sq:"d7",cap:false},{sq:"f8",cap:false}],par:10}],
- r:[{start:"f5",blk:[],tg:[{sq:"h8",cap:false},{sq:"h5",cap:false}],par:2},{start:"h7",blk:[],tg:[{sq:"f5",cap:false},{sq:"f7",cap:false},{sq:"h5",cap:false}],par:3},{start:"d6",blk:[],tg:[{sq:"f5",cap:false},{sq:"f7",cap:false},{sq:"a5",cap:false},{sq:"e5",cap:false},{sq:"d2",cap:false}],par:6},{start:"h3",blk:["g7"],tg:[{sq:"c6",cap:false},{sq:"d3",cap:false},{sq:"e3",cap:false},{sq:"g3",cap:false},{sq:"g6",cap:false},{sq:"g8",cap:false}],par:7},{start:"a2",blk:["a6", "b3"],tg:[{sq:"c3",cap:false},{sq:"a3",cap:false},{sq:"c7",cap:false},{sq:"b2",cap:false},{sq:"b1",cap:false},{sq:"f7",cap:false},{sq:"e7",cap:false}],par:9},{start:"e7",blk:["a7", "f3", "g6"],tg:[{sq:"h3",cap:false},{sq:"e2",cap:false},{sq:"e3",cap:false},{sq:"f1",cap:false},{sq:"c6",cap:false},{sq:"e1",cap:false},{sq:"h4",cap:false},{sq:"f6",cap:false}],par:10}],
- b:[{start:"b2",blk:[],tg:[{sq:"e5",cap:false},{sq:"h2",cap:false}],par:2},{start:"f2",blk:[],tg:[{sq:"c7",cap:false},{sq:"f4",cap:false},{sq:"d2",cap:false},{sq:"e3",cap:false}],par:4},{start:"e7",blk:[],tg:[{sq:"h8",cap:false},{sq:"g7",cap:false},{sq:"b4",cap:false},{sq:"b2",cap:false},{sq:"c1",cap:false}],par:6},{start:"f2",blk:["b6"],tg:[{sq:"g7",cap:false},{sq:"a7",cap:false},{sq:"c1",cap:false},{sq:"d4",cap:false},{sq:"b2",cap:false},{sq:"f4",cap:false}],par:7},{start:"f3",blk:["f7", "h2"],tg:[{sq:"d1",cap:false},{sq:"b5",cap:false},{sq:"e8",cap:false},{sq:"e4",cap:false},{sq:"c4",cap:false},{sq:"h1",cap:false},{sq:"g6",cap:false}],par:9},{start:"e8",blk:["c6", "e5"],tg:[{sq:"g8",cap:false},{sq:"a8",cap:false},{sq:"g2",cap:false},{sq:"b7",cap:false},{sq:"d1",cap:false},{sq:"g6",cap:false},{sq:"a6",cap:false},{sq:"d5",cap:false}],par:11}],
- n:[{start:"b5",blk:[],tg:[{sq:"e2",cap:false},{sq:"d4",cap:false}],par:2},{start:"b8",blk:[],tg:[{sq:"a6",cap:false},{sq:"c3",cap:false},{sq:"e4",cap:false}],par:4},{start:"c5",blk:[],tg:[{sq:"d4",cap:false},{sq:"f3",cap:false},{sq:"d2",cap:false},{sq:"f1",cap:false},{sq:"e4",cap:false}],par:6},{start:"g2",blk:["b2"],tg:[{sq:"d4",cap:false},{sq:"f5",cap:false},{sq:"g6",cap:false},{sq:"b5",cap:false},{sq:"c7",cap:false},{sq:"e3",cap:false}],par:8},{start:"g7",blk:["c7", "h4"],tg:[{sq:"d2",cap:false},{sq:"c4",cap:false},{sq:"g4",cap:false},{sq:"b3",cap:false},{sq:"f8",cap:false},{sq:"e5",cap:false},{sq:"e6",cap:false}],par:9},{start:"a2",blk:["b5", "e7", "f3"],tg:[{sq:"e6",cap:false},{sq:"e3",cap:false},{sq:"c3",cap:false},{sq:"b3",cap:false},{sq:"a5",cap:false},{sq:"d4",cap:false},{sq:"b4",cap:false},{sq:"a4",cap:false}],par:11}],
+ q:[{start:"e8",blk:[],tg:[{sq:"a8",cap:false},{sq:"h1",cap:false}],par:2},{start:"f4",blk:[],tg:[{sq:"f6",cap:false},{sq:"c5",cap:false},{sq:"f8",cap:false},{sq:"h4",cap:false}],par:4},{start:"a4",blk:[],tg:[{sq:"d5",cap:false},{sq:"h6",cap:false},{sq:"d1",cap:false},{sq:"e6",cap:false},{sq:"f6",cap:false}],par:5},{start:"b6",blk:[],tg:[{sq:"d3",cap:false},{sq:"a5",cap:false},{sq:"d2",cap:false},{sq:"d4",cap:false},{sq:"h7",cap:false},{sq:"h2",cap:false}],par:6},{start:"g5",blk:[],tg:[{sq:"g2",cap:false},{sq:"f1",cap:false},{sq:"b7",cap:false},{sq:"a3",cap:false},{sq:"c7",cap:false},{sq:"h1",cap:false},{sq:"f5",cap:false}],par:8},{start:"f5",blk:[],tg:[{sq:"f4",cap:false},{sq:"h6",cap:false},{sq:"g5",cap:false},{sq:"g8",cap:false},{sq:"a2",cap:false},{sq:"d5",cap:false},{sq:"d7",cap:false},{sq:"f8",cap:false}],par:8}],
+ r:[{start:"f5",blk:[],tg:[{sq:"h8",cap:false},{sq:"h5",cap:false}],par:2},{start:"h7",blk:[],tg:[{sq:"f5",cap:false},{sq:"f7",cap:false},{sq:"h5",cap:false}],par:3},{start:"d6",blk:[],tg:[{sq:"f5",cap:false},{sq:"f7",cap:false},{sq:"a5",cap:false},{sq:"e5",cap:false},{sq:"d2",cap:false}],par:6},{start:"h3",blk:[],tg:[{sq:"c6",cap:false},{sq:"d3",cap:false},{sq:"e3",cap:false},{sq:"g3",cap:false},{sq:"g6",cap:false},{sq:"g8",cap:false}],par:6},{start:"a2",blk:[],tg:[{sq:"c3",cap:false},{sq:"a3",cap:false},{sq:"c7",cap:false},{sq:"b2",cap:false},{sq:"b1",cap:false},{sq:"f7",cap:false},{sq:"e7",cap:false}],par:8},{start:"e7",blk:[],tg:[{sq:"h3",cap:false},{sq:"e2",cap:false},{sq:"e3",cap:false},{sq:"f1",cap:false},{sq:"c6",cap:false},{sq:"e1",cap:false},{sq:"h4",cap:false},{sq:"f6",cap:false}],par:9}],
+ b:[{start:"b2",blk:[],tg:[{sq:"e5",cap:false},{sq:"h2",cap:false}],par:2},{start:"f2",blk:[],tg:[{sq:"c7",cap:false},{sq:"f4",cap:false},{sq:"d2",cap:false},{sq:"e3",cap:false}],par:4},{start:"e7",blk:[],tg:[{sq:"h8",cap:false},{sq:"g7",cap:false},{sq:"b4",cap:false},{sq:"b2",cap:false},{sq:"c1",cap:false}],par:6},{start:"f2",blk:[],tg:[{sq:"g7",cap:false},{sq:"a7",cap:false},{sq:"c1",cap:false},{sq:"d4",cap:false},{sq:"b2",cap:false},{sq:"f4",cap:false}],par:6},{start:"f3",blk:[],tg:[{sq:"d1",cap:false},{sq:"b5",cap:false},{sq:"e8",cap:false},{sq:"e4",cap:false},{sq:"c4",cap:false},{sq:"h1",cap:false},{sq:"g6",cap:false}],par:8},{start:"e8",blk:[],tg:[{sq:"g8",cap:false},{sq:"a8",cap:false},{sq:"g2",cap:false},{sq:"b7",cap:false},{sq:"d1",cap:false},{sq:"g6",cap:false},{sq:"a6",cap:false},{sq:"d5",cap:false}],par:10}],
+ n:[{start:"b5",blk:[],tg:[{sq:"e2",cap:false},{sq:"d4",cap:false}],par:2},{start:"b8",blk:[],tg:[{sq:"a6",cap:false},{sq:"c3",cap:false},{sq:"e4",cap:false}],par:4},{start:"c5",blk:[],tg:[{sq:"d4",cap:false},{sq:"f3",cap:false},{sq:"d2",cap:false},{sq:"f1",cap:false},{sq:"e4",cap:false}],par:6},{start:"g2",blk:[],tg:[{sq:"d4",cap:false},{sq:"f5",cap:false},{sq:"g6",cap:false},{sq:"b5",cap:false},{sq:"c7",cap:false},{sq:"e3",cap:false}],par:8},{start:"g7",blk:[],tg:[{sq:"d2",cap:false},{sq:"c4",cap:false},{sq:"g4",cap:false},{sq:"b3",cap:false},{sq:"f8",cap:false},{sq:"e5",cap:false},{sq:"e6",cap:false}],par:9},{start:"a2",blk:[],tg:[{sq:"e6",cap:false},{sq:"e3",cap:false},{sq:"c3",cap:false},{sq:"b3",cap:false},{sq:"a5",cap:false},{sq:"d4",cap:false},{sq:"b4",cap:false},{sq:"a4",cap:false}],par:11}],
  p:[{start:"e2",blk:[],tg:[{sq:"e3",cap:false},{sq:"e4",cap:false}],par:2},{start:"f2",blk:[],tg:[{sq:"g3",cap:true},{sq:"g4",cap:false},{sq:"g5",cap:false}],par:3},{start:"e2",blk:[],tg:[{sq:"d3",cap:true},{sq:"d4",cap:false},{sq:"d5",cap:false},{sq:"d7",cap:false}],par:5},{start:"c2",blk:[],tg:[{sq:"b3",cap:true},{sq:"b4",cap:false},{sq:"c5",cap:true},{sq:"c7",cap:false}],par:5},{start:"c2",blk:[],tg:[{sq:"b3",cap:true},{sq:"a4",cap:true},{sq:"a5",cap:false},{sq:"a6",cap:false},{sq:"a7",cap:false}],par:5},{start:"c2",blk:[],tg:[{sq:"b3",cap:true},{sq:"c4",cap:true},{sq:"d5",cap:true},{sq:"d6",cap:false},{sq:"d7",cap:false}],par:5}]};
 const pbLvN=k=>PB_LV[k].length;
 function pbLSolve(t,start,blk,tg,limit){const T="w"+t.toUpperCase(),full=(1<<tg.length)-1,idx={};tg.forEach((x,j)=>idx[x.sq]=j);
@@ -3490,6 +3494,9 @@ function afterPB(){
     game:b=>pbGameStart(b.dataset.g),again:()=>BP.g==="l"?pbLvStart(BP.li):pbGameStart(BP.g),
     lvl:b=>pbLvStart(+b.dataset.i),lvnext:()=>pbLvStart(BP.li+1),lvrestart:()=>pbLvStart(BP.li),
     lvundo:()=>{const h=BP.hist.pop();if(h){const before={...BP.B};BP.B=h.B;BP.sq=h.sq;BP.stars=h.stars;BP.caps=h.caps;BP.moves=h.moves;BP.sel=false;BP.hintSq=[];BP.msg="";pbAnimFrom(before);pbLvGuide();render()}},
+    dundo:()=>{const h=BP.dh.pop();if(h){const before={...BP.B};BP.B=h.B;BP.dw=h.dw;BP.bp=h.bp;BP.moves=h.moves;BP.ds="";BP.dhint=[];BP.msg="";BP.bad="";pbAnimFrom(before);render()}},
+    dhint:()=>{BP.dhint=pbDHint();BP.ds="";BP.msg=BP.dhint.length?`Try this: move the ${NAMES[BP.k]} on ${BP.dhint[0]} to ${BP.dhint[1]}.`:"Press Restart.";render()},
+    drestart:()=>{const d=BP.d0,before={...BP.B};BP.B={...d.B};BP.dw=d.dw.slice();BP.bp=d.bp.slice();BP.moves=0;BP.dh=[];BP.ds="";BP.dhint=[];BP.msg="";BP.bad="";pbAnimFrom(before);render()},
     lvhint:()=>{const L=BP.lv,tg=L.tg.filter(x=>BP.stars.includes(x.sq)||BP.caps.includes(x.sq)),r=pbLSolve(BP.k,BP.sq,L.blk,tg,24);BP.hintSq=r?r.path[0]:[];BP.msg=r?"Try this move.":"Press Undo or Restart.";BP.sel=false;render()},
     rules:()=>{BAS.mode="pb";BP.v="rules";render()},rule:b=>{BAS.mode="pb";BP.v="rule";BP.rule=b.dataset.k;BP.fr=0;BP.rp="";BP.fadv=false;render()},
     rnext:()=>{BP.fr++;BP.fadv=true;render()},rreplay:()=>{BP.fr=0;BP.rp="";BP.fadv=false;render()},rpick:b=>{BP.rp=b.dataset.v;BP.fr++;BP.fadv=true;render()},
