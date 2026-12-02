@@ -53,6 +53,20 @@ assert.equal((await call("password", { method: "POST", auth: S, body: { oldPassw
 assert.equal((await login(stu.username, stu.password)).status, 401); assert.equal((await login(stu.username, "newpass99")).status, 200);
 const rs = await call("users", { method: "POST", auth: T, body: { action: "reset", username: stu.username } });
 assert.equal((await login(stu.username, rs.password)).status, 200);
+// teacher can type a password for a student (6-40 characters) or leave it empty to get a random one
+{ const k = await call("users", { method: "POST", auth: T, body: { name: "Kabir Mehta", batch: "Beginners Saturday", password: "kabir-2026" } });
+  assert.equal(k.status, 200); assert.equal(k.accounts[0].password, "kabir-2026"); assert.equal((await login(k.accounts[0].username, "kabir-2026")).status, 200);
+  assert.ok(!db.get("u:" + k.accounts[0].username).includes("kabir-2026"), "chosen password is stored hashed too");
+  assert.equal((await call("users", { method: "POST", auth: T, body: { name: "Short Pw", batch: "B", password: "abc" } })).status, 400);
+  assert.equal((await call("users", { method: "POST", auth: T, body: { name: "Long Pw", batch: "B", password: "x".repeat(41) } })).status, 400);
+  assert.equal((await call("users", { method: "POST", auth: S, body: { name: "x", batch: "y", password: "abcdef" } })).status, 403, "students can not set passwords for others");
+  const r1 = await call("users", { method: "POST", auth: T, body: { action: "reset", username: stu.username, password: "my-own-pass" } });
+  assert.equal(r1.status, 200); assert.equal(r1.password, "my-own-pass"); assert.equal((await login(stu.username, "my-own-pass")).status, 200); assert.equal((await login(stu.username, rs.password)).status, 401);
+  assert.equal((await call("users", { method: "POST", auth: T, body: { action: "reset", username: stu.username, password: "123" } })).status, 400);
+  assert.equal((await login(stu.username, "my-own-pass")).status, 200, "a refused reset leaves the old password working");
+  const r2 = await call("users", { method: "POST", auth: T, body: { action: "reset", username: stu.username } });   // empty = random again
+  assert.equal(r2.status, 200); assert.ok(r2.password.length >= 6); assert.equal((await login(stu.username, r2.password)).status, 200);
+  await call("users", { method: "DELETE", auth: T, query: { username: k.accounts[0].username } }); }
 
 // --- classes ---
 const mk = (batch, at = "2026-11-20T11:00:00Z") => call("classes", { method: "POST", auth: T, body: { title: "Knight forks", batch, startsAt: at, durationMin: 60 } });
@@ -100,6 +114,7 @@ assert.equal((await call("progress", { auth: S })).progress, null);   // nothing
 const saved = await call("progress", { method: "POST", auth: S, body: {
   state: { lv: { unlocked: 3, done: { 1: { stars: 3 } } }, practice: { a: true }, liveToken: "must-not-be-stored", hack: 1 },
   summary: { xp: 75, rank: "Pawn", puzzlesSolved: 12, puzzleLevel: 3, levelsDone: 1, lastTest: { score: 7, total: 10, tier: "Beginner" }, evil: "<script>",
+    lvs: [[1, "3"], [2, "oso--"], [3, "<b>"], "junk", [0, "o"]], bs: { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 9, 2, 1, 0, 3, 3], lv: 12, rules: 4, rpz: 99, pname: 2, evil: 1 },
     insight: { first: [6, 3, 1, 1], themes: [["fork", 4, 1], ["<b>pin", 3, 3], "junk"], misses: [[2, 4, "s", "2026-11-15"], [1, 0, "<x>", "<img>"]], extra: 1 } } } });
 assert.equal(saved.status, 200); assert.ok(saved.at);
 const mine = (await call("progress", { auth: S })).progress;
@@ -109,6 +124,8 @@ const row = board.students.find((x) => x.username === stu.username);
 assert.deepEqual(row.summary.insight.first, [6, 3, 1, 1]); assert.deepEqual(row.summary.insight.themes, [["fork", 4, 1], ["bpin", 3, 3]]);
 assert.deepEqual(row.summary.insight.misses, [[2, 4, "s", "2026-11-15"], [1, 0, "w", ""]]); assert.equal(row.summary.insight.extra, undefined);
 assert.equal(row.summary.puzzlesSolved, 12); assert.equal(row.summary.lastTest.score, 7); assert.equal(row.summary.evil, undefined);
+assert.deepEqual(row.summary.lvs, [[1, "3"], [2, "oso--"]], "level puzzle list is cleaned");
+assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 3, 2, 1, 0, 3], lv: 12, rules: 4, rpz: 16, pname: 2 }, "chess basics summary is cleaned and limited");
 assert.equal(board.students.some((x) => x.role === "parent"), false, "parents are not listed");
 assert.equal(board.students.find((x) => x.username !== stu.username).summary, null);   // never synced
 // "last opened": set when a student signs in or the app calls /me; null for a student who never signed in

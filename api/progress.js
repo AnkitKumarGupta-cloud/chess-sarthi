@@ -15,6 +15,7 @@ const STATE_KEYS = ["puzzles", "tests", "practice", "days", "lv", "pr", "pm", "s
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 const num = (v, max = 1e7) => (Number.isFinite(+v) ? Math.max(0, Math.min(max, Math.round(+v))) : 0);
 const str = (v, n = 40) => (typeof v === "string" ? v.slice(0, n) : "");
+const arr = (v) => (Array.isArray(v) ? v : []);
 
 // What the student gets wrong: first-try counts, per-theme counts and their latest missed puzzles.
 function cleanInsight(x) {
@@ -27,6 +28,16 @@ function cleanInsight(x) {
   };
 }
 
+// Which level puzzles were solved: [[level, "3"]] = finished with 3 stars; [[level, "oso--"]] = in progress (o first try, s with help, - not yet).
+function cleanLvs(a) {
+  return arr(a).slice(0, 130).filter(Array.isArray).map((x) => [num(x[0], 999), str(x[1], 24).replace(/[^0-9osx-]/g, "")]).filter((x) => x[0] > 0 && x[1]);
+}
+// Chess basics (Phase 0): stars and counts only.
+function cleanBs(x) {
+  if (!x || typeof x !== "object") return null;
+  return { learn: num(x.learn, 1), name: num(x.name, 3), find: num(x.find, 3), timed: num(x.timed, 999), pieces: arr(x.pieces).slice(0, 6).map((v) => num(v, 3)),
+    lv: num(x.lv, 90), rules: num(x.rules, 6), rpz: num(x.rpz, 16), pname: num(x.pname, 3) };
+}
 function cleanSummary(s = {}) {
   const lt = s.lastTest && typeof s.lastTest === "object" ? s.lastTest : null;
   return {
@@ -41,6 +52,7 @@ function cleanSummary(s = {}) {
     daysActive: num(s.daysActive, 99999),
     puzzleRating: s.puzzleRating == null ? null : num(s.puzzleRating, 4000), ratedPuzzles: num(s.ratedPuzzles, 99999),
     insight: cleanInsight(s.insight),
+    lvs: cleanLvs(s.lvs), bs: cleanBs(s.bs),
   };
 }
 
