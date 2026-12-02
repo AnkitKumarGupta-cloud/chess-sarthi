@@ -3127,7 +3127,7 @@ function pbMenu(){const p=p0(),rl=p.rules||{},pn=p.pname||{},open=pbOpenB(),afte
     ${item(`data-p="rules"`,ico("bolt"),"Special rules","Castling, en passant, promotion, check, checkmate, stalemate",`<span class="pill${rn===6?" done":""}">${rn} of 6</span>`,after)}
     ${item(`data-p="pname"`,ico("target"),"Name that piece","Pick its name and what it is worth. 10 questions.",basStars(pn.stars||0),after)}</div></div>`}
 function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn;
-  const G=[["m","Move it","Chase the stars. Glowing one first."],["c","Capture it","Take 2 pieces nobody guards."],["s","Collect the stars","Get every star in the fewest moves."],["d","Challenge: more pieces",x.t==="k"?"Harder: clear 3 pawns around your own pawns.":"Harder: use two pieces to capture 3 pawns."]];
+  const G=[["m","Move it","Grab 3 stars in any order."],["c","Capture it","Take 2 pieces nobody guards."],["s","Collect the stars","Get every star in the fewest moves."],["d","Challenge: more pieces",x.t==="k"?"Harder: clear 3 pawns around your own pawns.":"Harder: use two pieces to capture 3 pawns."]];
   return `<section class="stack view bas"><button class="back" data-p="menu">← The pieces</button>
     <div class="pb-head"><span class="pb-hero"><span class="pc w pk-${x.t}"></span></span><div class="stack"><h1>${x.name}</h1><span class="li-m">Worth: ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
     ${pbLvRow(x.t)}
@@ -3207,7 +3207,7 @@ function pbRound(){const t=BP.k,W="w"+t.toUpperCase();BP.sel=false;BP.miss=false
   if(BP.g==="m"){/* Move it: 3 stars in a row, each one a single legal move from the last */
     const sq=pbStart(t),ch=[];let cur=sq;
     for(let i=0;i<3;i++){const mv=pbMoves(t,"w",cur,{}).mv.filter(x=>x!==sq&&!ch.includes(x));if(!mv.length)break;cur=mv[pbRI(mv.length)];ch.push(cur)}
-    BP.sq=sq;BP.B={[sq]:W};BP.chain=ch;BP.ci=0;BP.tgt=ch[0]}
+    BP.sq=sq;BP.B={[sq]:W};BP.chain=ch;BP.ci=0;BP.tgt="";BP.par=ch.length;BP.moves=0}
   else if(BP.g==="d"){if(!pbDoubleRound(t))pbDoubleRound(t)}
   else if(BP.g==="c"){BP.cs=0;BP.clen=2;for(let i=0;i<6;i++){BP.sq=pbStart(t);BP.B={[BP.sq]:W};if(pbCapStep(t,BP.B,BP.sq))break}}
   else pbStarRound(t)}
@@ -3220,12 +3220,12 @@ function pbFinish(){const pct=Math.round(BP.ok/BP.n*100),e=pbE(BP.k),old=e.pct||
   if(old<80&&e.pct>=80)celebrate("star","Lesson passed!",PB_P[i+1]?"Next: "+PB_P[i+1].name:"Special rules are open");
   render()}
 function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,D=g==="d",ssq=D?BP.ds:(BP.sel?BP.sq:""),sel=!!ssq,m=ssq?pbMoves(BP.k,"w",ssq,BP.B):{mv:[],cp:[]};
-  const title=D?`Capture all 3 pawns. Best: ${BP.par} moves`:g==="m"?`Chase the stars with the ${n}`:g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
-  const side=g==="s"||D?"Moves "+BP.moves:g==="m"?`Star ${Math.min(BP.ci+1,BP.chain.length)} of ${BP.chain.length}`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
+  const title=D?`Capture all 3 pawns. Best: ${BP.par} moves`:g==="m"?`Grab all the stars with the ${n}`:g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
+  const side=g==="s"||D?"Moves "+BP.moves:g==="m"?`Moves ${BP.moves} · ${BP.chain.length} left`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
   const dots=g==="s"||D?m.mv:(g==="m"&&BP.hint?m.mv:[]),caps=g==="c"||D?m.cp:[];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${side}</span></div>
     <div class="bar"><i style="width:${BP.r/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
-    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:g==="m"&&BP.tgt?[BP.tgt]:[],stars:g==="s"?BP.stars:g==="m"?BP.chain.slice(BP.ci):[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
+    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:[],stars:g==="s"?BP.stars:g==="m"?BP.chain:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
     <div class="ds-status pb-st" aria-live="polite">${BP.msg||(sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king. Your pawns can not move.":`You have two ${n}s. Use both! Your pawns can not move.`):`Tap the ${n}.`)}</div></section>`}
 function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
@@ -3406,10 +3406,13 @@ function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
   if(!BP.sel){if(s===BP.sq){BP.sel=true;render()}return}
   if(s===BP.sq){BP.sel=false;render();return}
   const n=NAMES[t],W="w"+T,before={...BP.B},go=()=>{delete BP.B[BP.sq];BP.B[s]=W;BP.sq=s;BP.sel=false;pbAnimFrom(before)};
-  if(BP.g==="m"){
-    if(s===BP.tgt){const last=BP.ci>=BP.chain.length-1;go();BP.pop=s;sfx("move");BP.lock=true;BP.hint=false;BP.bad="";BP.msg=last?(BP.miss?"You did it!":"Perfect!"):"Yes! Next star.";render();
-      basLater(()=>{if(last){if(!BP.miss)BP.ok++;pbNext()}else{BP.ci++;BP.tgt=BP.chain[BP.ci];BP.lock=false;BP.msg="";render()}},last?800:420);return}
-    BP.miss=true;BP.hint=true;BP.bad=s;sfx("wrong");BP.msg=`The ${n} can not go there. Follow the dots.`;render();return}
+  if(BP.g==="m"){/* all the stars are on the board; any legal move is allowed and landing on a star collects it, in any order */
+    const mv=pbMoves(t,"w",BP.sq,BP.B).mv;
+    if(!mv.includes(s)){BP.miss=true;BP.hint=true;BP.bad=s;sfx("wrong");BP.msg=`The ${n} can not go there. Follow the dots.`;render();return}
+    go();sfx("move");BP.moves++;BP.hint=false;BP.bad="";const k=BP.chain.indexOf(s);if(k>=0){BP.chain.splice(k,1);BP.pop=s}
+    if(!BP.chain.length){BP.lock=true;const dm=BP.moves-BP.par,good=dm<=1;if(good)BP.ok++;
+      BP.msg=dm<=0?`Perfect! All stars in ${BP.moves} moves!`:dm===1?`Good! ${BP.moves} moves. The best is ${BP.par}.`:`${BP.moves} moves. The best is ${BP.par}. Try to beat it next round!`;render();basLater(pbNext,good?900:1900);return}
+    BP.msg="";render();return}
   if(BP.g==="c"){
     if(BP.caps.includes(s)){
       if(s===BP.good){const fin=()=>{if(!BP.miss)BP.ok++;pbNext()};go();sfx("capture");BP.lock=true;BP.bad="";BP.caps=[];const last=BP.cs>=BP.clen-1;BP.msg=last?(BP.miss?"That one was free!":"Yes! Nobody guarded it."):"Yes! One more.";render();
