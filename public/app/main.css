@@ -911,7 +911,23 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .pb-row{display:flex;flex-direction:column;gap:2px}
 .pb-row p{font-size:1.12rem;line-height:1.45;margin:0}
 .pb-worth{font-size:1.8rem;font-weight:800;line-height:1.1}
-.pb-star{position:absolute;inset:0;display:grid;place-items:center;font-size:max(18px,7cqw);line-height:1;color:#f5b83a;text-shadow:0 0 2px rgba(0,0,0,.6);z-index:3;pointer-events:none}
+.pb-star {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  pointer-events: none;
+}
+.pb-star .ic {
+  width: 78%;
+  height: 78%;
+  fill: #ffcf4d;
+  stroke: #754010;
+  stroke-width: 1.15;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 0 #fff2c2) drop-shadow(0 2px 2px #44250760);
+}
 .pb-board .sq.dz{box-shadow:inset 0 0 0 100vmax rgba(214,40,40,.30)}
 .sq.capd::before{content:"";position:absolute;inset:5%;border-radius:50%;border:3px solid rgba(0,0,0,.4);z-index:2;box-sizing:border-box}
 .pb-board .sq{cursor:pointer}
@@ -965,7 +981,7 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 /* Part B motion: slide, fade, pop */
 @keyframes pbSlide{from{transform:translate(calc(var(--dx)*100%),calc(var(--dy)*100%))}to{transform:none}}
 @keyframes pbGhost{0%{opacity:1;transform:none}100%{opacity:0;transform:scale(.55)}}
-@keyframes pbPop{0%{transform:scale(1);opacity:1}100%{transform:scale(2.4);opacity:0}}
+@keyframes pbPop{0%{transform:scale(1);opacity:1}100%{transform:scale(1.4);opacity:0}}
 @keyframes pbIn{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:none}}
 @keyframes pbShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @keyframes pbDot{from{transform:scale(0)}to{transform:none}}
@@ -979,7 +995,7 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .pb-board .sq.sel .pc{transform:scale(1.12);filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
 .pb-board .sq.bad .pc{animation:pbShake .3s}
 .pb-board .sq.dot::before{animation:pbDot .18s ease-out}
-@media (prefers-reduced-motion:reduce){.pb-board .pc,.pb-star,.pb-board .sq.dot::before{animation:none!important;transition:none}}
+@media (prefers-reduced-motion:reduce){.pb-board .pc,.pb-star,.pb-board .sq.dot::before{animation:none!important;transition:none}.pb-star.pop{visibility:hidden}}
 .tp-wide{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}
 .tp-lvs{display:flex;flex-wrap:wrap;gap:6px}
 .tp-lv{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--surface-2);font-size:.82rem}
