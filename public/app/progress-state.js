@@ -23,6 +23,34 @@ function mergeBasics(a,b){
   }
   return merged;
 }
+function addMistakeCounts(target, source, group=Math.max){
+  for(const [type,counts] of Object.entries(source||{})){
+    if(!/^(hung|allowedMate|missedMate|missedCapture|lostMaterial|bigMistake)$/.test(type)||!Array.isArray(counts))continue;
+    const values=target[type]||[0,0,0];
+    target[type]=values.map((count,i)=>group(count,Math.max(0,Math.min(99999,Math.trunc(+counts[i]||0)))));
+  }
+  return target;
+}
+function mergeMistakes(a,b){
+  const base={},devices={},recent=new Map();
+  for(const snapshot of [a,b]){
+    if(!snapshot)continue;
+    addMistakeCounts(base,snapshot.base||(!snapshot.devices?snapshot.c:null));
+    for(const [id,tallies] of Object.entries(snapshot.devices||{})){
+      if(/^[0-9a-f-]{36}$/.test(id))addMistakeCounts(devices[id]||={},tallies);
+    }
+    for(const row of Array.isArray(snapshot.r)?snapshot.r:[]){
+      if(!Array.isArray(row)||row.length<3)continue;
+      const key=row[3]||row.slice(0,3).join("|");
+      recent.set(key,row);
+    }
+  }
+  const c=addMistakeCounts({},base);
+  for(const counts of Object.values(devices))addMistakeCounts(c,counts,(x,y)=>x+y);
+  const r=[...recent.values()].sort((x,y)=>String(x[2]).localeCompare(String(y[2]))||String(x[3]||"").localeCompare(String(y[3]||""))).slice(-30);
+  return {base,devices,c,r};
+}
+
 // Combine two copies of progress without losing anything either has.
 function mergeProgress(a,b,levels){a=a||{};b=b||{};const o={};
   ["puzzles","practice"].forEach(k=>{o[k]=Object.assign({},a[k]||{},b[k]||{})});
@@ -39,6 +67,7 @@ function mergeProgress(a,b,levels){a=a||{};b=b||{};const o={};
     }
   }
   if(a.p0||b.p0)o.p0=mergeBasics(a.p0||{},b.p0||{});
+  if(a.mk||b.mk)o.mk=mergeMistakes(a.mk,b.mk);
   if(a.sc||b.sc){const x=a.sc||{},y=b.sc||{},latest=(x.updated||0)>(y.updated||0)?x:b.sc||x;o.sc={...latest,n:Math.max(x.n||0,y.n||0)}}
   const pa=a.pr,pb=b.pr;
   if(pa||pb){

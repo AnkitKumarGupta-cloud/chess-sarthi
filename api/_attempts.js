@@ -53,7 +53,7 @@ export default handler(async ({ req, body, query }) => {
     student: { username: child.username, name: child.name, batchName: child.batchName || null },
     stats: weakStats(parseRecord(at), String(query.today || "")),
     // Only the safe, small summary the parent needs (no puzzle-by-puzzle history beyond the stats above)
-    summary: s ? { xp: s.xp, rank: s.rank, streak: s.streak, puzzlesSolved: s.puzzlesSolved, puzzleRating: s.puzzleRating, lastActive: s.lastActive, week: s.week, bestTest: s.bestTest, tests: s.tests } : null,
+    summary: s ? { xp: s.xp, rank: s.rank, streak: s.streak, puzzlesSolved: s.puzzlesSolved, puzzleRating: s.puzzleRating, lastActive: s.lastActive, week: s.week, bestTest: s.bestTest, tests: s.tests, mk: s.mk || null } : null,
     at: sum ? sum.at : null,
     games: (parse(gs) || { list: [] }).list.length,
     attendance: weeklyAttendance(attendance),

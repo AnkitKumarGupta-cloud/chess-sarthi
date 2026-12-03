@@ -13,7 +13,7 @@ import assignments from "./_assignments.js";
 //         seen = when the student last opened the app (ms), or null if they never signed in
 // Redis keys: p:<username> = full state, ps:<username> = small summary for the teacher's table.
 const MAX_STATE = 200_000; // bytes of JSON; a very active student is well under this
-const STATE_KEYS = ["puzzles", "tests", "practice", "days", "lv", "pr", "pm", "sc", "p0"];   // sc = Sathi Check settings (Phase 4); p0 = beginner basics (Phase 0)
+const STATE_KEYS = ["puzzles", "tests", "practice", "days", "lv", "pr", "pm", "sc", "p0", "mk"];   // sc = Sathi Check settings (Phase 4); p0 = beginner basics (Phase 0); mk = mistake types
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 const num = (v, max = 1e7) => (Number.isFinite(+v) ? Math.max(0, Math.min(max, Math.round(+v))) : 0);
 const str = (v, n = 40) => (typeof v === "string" ? v.slice(0, n) : "");
@@ -40,6 +40,15 @@ function cleanBs(x) {
   return { learn: num(x.learn, 1), name: num(x.name, 3), find: num(x.find, 3), timed: num(x.timed, 999), pieces: arr(x.pieces).slice(0, 6).map((v) => num(v, 3)),
     lv: num(x.lv, 108), rules: num(x.rules, 6), rpz: num(x.rpz, 42), pname: num(x.pname, 3) };
 }
+// Why points are lost: counts per mistake type, split by where it happened [puzzles, practice, tests], plus the latest ones.
+const MK_TYPES = ["hung", "allowedMate", "missedMate", "missedCapture", "lostMaterial", "bigMistake"], MK_SRC = ["pz", "pr", "ts"];
+export function cleanMk(x) {
+  if (!x || typeof x !== "object") return null;
+  const c = {}; for (const t of MK_TYPES) { const v = x.c && x.c[t]; if (Array.isArray(v)) c[t] = [0, 1, 2].map((i) => num(v[i], 99999)); }
+  const r = arr(x.r).slice(-30).filter(Array.isArray).filter((m) => MK_TYPES.includes(m[0]))
+    .map((m) => [m[0], MK_SRC.includes(m[1]) ? m[1] : "pz", str(m[2], 10).replace(/[^0-9-]/g, "")]);
+  return { c, r };
+}
 function cleanSummary(s = {}) {
   const lt = s.lastTest && typeof s.lastTest === "object" ? s.lastTest : null;
   return {
@@ -54,7 +63,7 @@ function cleanSummary(s = {}) {
     daysActive: num(s.daysActive, 99999),
     puzzleRating: s.puzzleRating == null ? null : num(s.puzzleRating, 4000), ratedPuzzles: num(s.ratedPuzzles, 99999),
     insight: cleanInsight(s.insight),
-    lvs: cleanLvs(s.lvs), bs: cleanBs(s.bs),
+    lvs: cleanLvs(s.lvs), bs: cleanBs(s.bs), mk: cleanMk(s.mk),
   };
 }
 

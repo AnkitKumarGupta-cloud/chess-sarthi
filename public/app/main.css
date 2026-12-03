@@ -533,10 +533,12 @@ main:has(>.pmap){padding-bottom:0!important}
 .pz>.stack{width:min(100%,calc(100svh - 24px),1100px)}
 @media (max-width:720px){main:has(>.drill){padding-inline:6px!important;padding-top:6px!important}.drill.view{--bw:min(100%,calc(100svh - 290px))}.drill.view .drill-board .board{min-width:240px}}
 main:has(>.drill){padding-top:12px!important}
+/* Board screens use the full width beside the sidebar, so the board + panel never spill off the right edge. */
+@media (min-width:900px){main:has(>.drill),main:has(>.ana){max-width:none}}
 @media (max-width:720px){main:has(>.drill){padding-top:6px!important}}
 :root{--sidew:0px;--topgap:90px}
 @media (min-width:1100px){:root{--sidew:var(--side);--topgap:24px}}
-@media (min-width:900px){.drill.view,.pz{justify-content:center;align-items:start}.drill.view{--panel:340px;--bw:min(calc(100svh - var(--topgap)),calc(100vw - var(--sidew) - var(--panel) - 72px));display:grid!important;grid-template-columns:var(--bw) var(--panel);gap:20px!important;width:auto}.drill.view .drill-board{grid-column:1;grid-row:1;width:var(--bw)}.drill.view .drill-side{display:flex;flex-direction:column;gap:10px;grid-column:2;grid-row:1;width:var(--panel);max-width:none;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;position:sticky;top:12px}.drill.view .drill-side>*{width:auto;max-width:none}.drill.view .ds-head{order:1;margin-top:0}.drill.view .lvdots{order:2}.drill.view .ds-goal{order:3}.drill.view .ds-status{order:4}.drill.view .ds-next{order:5}.drill.view .ds-tools{order:6}.drill.view .ds-about{order:7}.drill.view .ds-dots{order:8}.pz{grid-template-columns:min(calc(100svh - var(--topgap) - 190px),calc(100vw - var(--sidew) - 412px)) 340px!important;justify-items:stretch}.pz>.stack,.pz>div:first-child{width:auto}}
+@media (min-width:900px){.drill.view,.pz{justify-content:center;align-items:start}.drill.view{--panel:340px;--bw:min(calc(100svh - var(--topgap)),calc(100vw - var(--sidew) - var(--panel) - 104px));display:grid!important;grid-template-columns:var(--bw) var(--panel);gap:20px!important;width:auto}.drill.view .drill-board{grid-column:1;grid-row:1;width:var(--bw)}.drill.view .drill-side{display:flex;flex-direction:column;gap:10px;grid-column:2;grid-row:1;width:var(--panel);max-width:none;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;position:sticky;top:12px}.drill.view .drill-side>*{width:auto;max-width:none}.drill.view .ds-head{order:1;margin-top:0}.drill.view .lvdots{order:2}.drill.view .ds-goal{order:3}.drill.view .ds-status{order:4}.drill.view .ds-next{order:5}.drill.view .ds-tools{order:6}.drill.view .ds-about{order:7}.drill.view .ds-dots{order:8}.pz{grid-template-columns:min(calc(100svh - var(--topgap) - 190px),calc(100vw - var(--sidew) - 412px)) 340px!important;justify-items:stretch}.pz>.stack,.pz>div:first-child{width:auto}}
 .ds-goal b.ds-pos{font-size:1.3rem;line-height:1.25;font-weight:800}
 .ds-goal span.ds-goal-t{display:block;font-size:.95rem;color:var(--ink);margin-top:2px}
 @media (max-width:600px){.ds-goal b.ds-pos{font-size:1.1rem}.ds-goal span.ds-goal-t{font-size:.86rem}}
@@ -731,8 +733,15 @@ html{scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent
 .op-intro dt{font-weight:600;color:var(--muted);font-size:.88rem}
 .op-intro dd{margin:0;line-height:1.45}
 @media (max-width:640px){.op-intro dl{grid-template-columns:1fr}.op-intro dd{margin-bottom:6px}}
-/* Sathi coach card (puzzle levels) */
-.coach{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;background:var(--surface-2)}
+/* Sathi coach card (puzzle levels, Practice, Tests) */
+.coach{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line)}
+.coach-h{display:flex;align-items:center;gap:8px}
+.coach-av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent,#d93a43);color:#fff;font-weight:800;font-size:.8rem;flex:none}
+.tcol .coach{margin-top:4px}
+.mkc .mk-tip{margin:0;padding:10px 12px;border-radius:12px;background:#fff4d6;color:#5c3d00}
+.mk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.mk-list li{display:flex;flex-direction:column;gap:4px}
+.mk-r{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .coach-m{margin:0;line-height:1.45;font-weight:500;min-height:2.9em}
 .coach-b{display:flex;align-items:center;gap:8px;font-size:.85rem}
 .coach-f{display:flex;gap:8px}
@@ -857,10 +866,13 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .pb-promo-st{background:#fff4d6;color:#7a5200}
 /* Wide screens: text on the left, a big board on the right, sized to the window height */
 @media (min-width:1000px){
-  .bas:has(> .board){max-width:1240px;display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);grid-template-rows:repeat(14,min-content) 1fr;column-gap:36px;row-gap:14px;align-items:start}
-  main:has(> .bas > .board){max-width:1360px}
+  /* The text column and the board sit side by side as one centred group: no dead space between them. */
+  .bas:has(> .board){max-width:none;display:grid;grid-template-columns:minmax(320px,420px) minmax(0,calc(100vh - 64px));justify-content:center;grid-template-rows:repeat(14,min-content) 1fr;column-gap:28px;row-gap:12px;align-items:start}
+  main:has(> .bas > .board){max-width:none;padding-top:20px!important;padding-bottom:24px!important}
   .bas:has(> .board)>*{grid-column:1;min-width:0}
-  .bas:has(> .board)>.board{grid-column:2;grid-row:1/-1;width:min(100%,calc(100vh - 110px));justify-self:center;align-self:start;position:sticky;top:16px}
+  .bas:has(> .board)>.board{grid-column:2;grid-row:1/-1;width:100%;justify-self:start;align-self:start;position:sticky;top:20px}
+  .bas:has(> .board)>.bas-target,.bas:has(> .board)>h1,.bas:has(> .board)>h2{text-align:left}
+  .bas:has(> .board)>.row{justify-content:flex-start!important}
 }
 .bas-board .sq{cursor:pointer}
 .bas-board .sq.hi::after{opacity:.95}
@@ -984,6 +996,7 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .tbtn:disabled{opacity:.45}
 @media (max-width:899px){.ana-side{display:contents}.ana .ds-head{order:1}.ana-board{order:2}.ana .st1{order:3}.ana .ds-tools{order:4}.ana #anaAsk{order:5}.ana .st2{order:6}.ana-moves{order:7}}
 .ana-moves p{margin:6px 0 0;line-height:1.7;font-weight:600;word-break:break-word}
-@media (min-width:900px){.ana{--panel:340px;--bw:min(calc(100svh - var(--topgap)),calc(100vw - var(--sidew) - var(--panel) - 72px));display:grid;grid-template-columns:var(--bw) var(--panel);gap:20px;align-items:start;justify-content:center}
+@media (min-width:900px){.ana{--panel:340px;--bw:min(calc(100svh - var(--topgap)),calc(100vw - var(--sidew) - var(--panel) - 104px));display:grid;grid-template-columns:var(--bw) var(--panel);gap:20px;align-items:start;justify-content:center}
 .ana-board{position:sticky;top:12px}.ana-board .board{max-width:none;width:var(--bw)}
 .ana-side{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;position:sticky;top:12px}}
+.drill.view .ds-status.prs.idle{display:none}

@@ -377,6 +377,7 @@ function vDrill(){
     <div class="ds-goal${st==="ok"?" ok":""}"><span class="ds-goal-i" aria-hidden="true">${st==="ok"?"✓":ICON("target")}</span>
       <div><b class="ds-pos">${esc(c.name)}</b><span class="ds-goal-t">${esc(goalText(c,PRS.color))}</span></div></div>
     <div class="ds-status prs ${scls}${stat?"":" idle"}" role="status">${stat}</div>
+    <div class="coach" id="lvCoach">${coachHtml()}</div>
     <div class="ds-tools lv-tools">
       <button class="tbtn" id="prHint" ${st==="idle"||st==="no"?"":"disabled"} title="Show a hint"><svg viewBox="0 0 24 24"><path d="M9 21h6M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5v1h6v-1c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Hint${PRS.hn?` ${PRS.hn}/2`:""}</span></button>
       <button class="tbtn" id="prUndo" ${PRS.hist.length&&st!=="think"?"":"disabled"} title="Take back your last move"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Take back</span></button>
@@ -392,6 +393,8 @@ function prSolved(){const t=prTopic(PRS.tid),k=prKey(t,PRS.i);PRS.state="ok";set
   if(t===FIRST_GAME){p0().firstGame=1;save();render();return}
   S.practice=S.practice||{};if(!S.practice[k]){S.practice[k]=true;PRS.fresh=true;save();award(10);
     if(t.chapters.every((_,i)=>S.practice[prKey(t,i)]))celebrate("target","Topic complete!",`You finished every position in ${t.title}.`)}render()}
+// The fen before the student's last move is the newest entry in PRS.hist.
+function prCoachLater(mv){const tok=PRS,f=PRS.hist[PRS.hist.length-1];setTimeout(()=>{if(PRS===tok)prCoach(f,mv)},0)}
 function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render()}
 function prPlay(m){const mv=PRS.g.move(m);if(!mv)return null;moveSound(mv,PRS.g);PRS.anim=[mv.from,mv.to];PRS.last=[mv.from,mv.to];return mv}
 function prAuto(){const t=prTopic(PRS.tid),c=t.chapters[PRS.i];const u=c.line[PRS.ply];if(!u)return;
@@ -410,6 +413,9 @@ function prFeedback(base,after,fenBefore,me,mv){
 async function prBestSan(fenBefore){
   try{const r=await sfAsk(fenBefore,{depth:12,movetime:600});if(!r.best||r.best==="(none)")return "";
     const m=new Chess(fenBefore).move({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});return m?m.san:""}catch(e){return ""}}
+// Sathi on a practice mistake. pre = facts already worked out from the engine results, so no extra thinking is needed.
+function prCoach(fenBefore,mv,pre){if(!PRS||!fenBefore||!mv)return;const t=prTopic(PRS.tid),c=t.chapters[PRS.i],seen=PRS.mkSeen=PRS.mkSeen||{};
+  if(route()==="drill")coachMistake(fenBefore,mv.from+mv.to+(mv.promotion||""),{src:"pr",where:"practice",goal:goalText(c,PRS.color),themes:[t.title],hl:PRS.hn||0,record:true,shouldRecord:()=>!seen[fenBefore],onRecord:()=>{seen[fenBefore]=1}},pre)}
 const prEnd=g=>g.in_checkmate()||g.in_draw()||g.in_stalemate()||g.insufficient_material()||g.in_threefold_repetition();
 async function prAfterUser(mv){
   const t=prTopic(PRS.tid),c=t.chapters[PRS.i],g=PRS.g,goal=c.goal,me=PRS.color,tok=PRS;
@@ -433,16 +439,16 @@ async function prAfterUser(mv){
   // Guided line: must match the next move of the line.
   if(!goal&&c.line.length){const want=c.line[PRS.ply];
     if(want&&mv.from+mv.to===want.slice(0,4)&&(!want[4]||mv.promotion===want[4])){PRS.ply++;if(PRS.ply>=c.line.length)return prSolved();PRS.state="idle";render();return prAuto()}
-    g.undo();PRS.hist.pop();PRS.moves--;PRS.state="no";PRS.bad=[mv.from,mv.to];PRS.last=[];sfx("wrong");return render()}
+    g.undo();const fb0=PRS.hist.pop();PRS.moves--;PRS.state="no";PRS.bad=[mv.from,mv.to];PRS.last=[];sfx("wrong");render();return prCoach(fb0,mv)}
   const type=goal?goal.type:"mate";
   if(g.in_checkmate())return prSolved();   // you delivered mate: always a win
   if(prEnd(g))return (type==="draw"||type==="equalize")?prSolved():prFail("That ended in a draw, but this one needs a win. Press Restart and keep more pressure on.");
   const meets=w=>me==="w"?w>=goal.cp:w<=goal.cp;
   PRS.state="think";PRS.msg="Checking your move…";render();
   try{
-    if(type==="eval"&&PRS.moves>=goal.n){const r=await sfAsk(g.fen(),{depth:13});if(PRS!==tok)return;if(meets(r.white))return prSolved();const b=await prBestSan(PRS.hist[PRS.hist.length-1]);if(PRS!==tok)return;return prFail(b?`That move didn't win enough. The strongest move here was ${b}. Press Take back to undo and try it.`:"That move didn't win enough. Press Take back and look for a check, capture or threat.")}
+    if(type==="eval"&&PRS.moves>=goal.n){const r=await sfAsk(g.fen(),{depth:13});if(PRS!==tok)return;if(meets(r.white))return prSolved();const b=await prBestSan(PRS.hist[PRS.hist.length-1]);if(PRS!==tok)return;prCoachLater(mv);return prFail(b?`That move didn't win enough. The strongest move here was ${b}. Press Take back to undo and try it.`:"That move didn't win enough. Press Take back and look for a check, capture or threat.")}
     if(type==="promote"&&mv.promotion){const r=await sfAsk(g.fen(),{depth:13});if(PRS!==tok)return;if(meets(r.white))return prSolved();const b=await prBestSan(PRS.hist[PRS.hist.length-1]);if(PRS!==tok)return;return prFail(`You promoted, but the position still isn't winning, because the new piece can be lost or the game drawn.${b?" The strongest move here was "+b+".":""} Press Take back and try again.`)}
-    if(type==="mate"&&goal&&goal.n<99&&PRS.moves>=goal.n)return prFail(`That was not checkmate in ${goal.n}. Press Take back and look for a faster way to trap the king.`);
+    if(type==="mate"&&goal&&goal.n<99&&PRS.moves>=goal.n){prCoachLater(mv);return prFail(`That was not checkmate in ${goal.n}. Press Take back and look for a faster way to trap the king.`)}
     if((type==="draw"||type==="equalize")&&PRS.moves>=goal.n){const r=await sfAsk(g.fen(),{depth:12});if(PRS!==tok)return;const mine=me==="w"?r.white:-r.white;return mine>-150?prSolved():prFail("You held on for a while, but the position slipped and you are worse now. Press Take back and look for a safer move.")}
     // How good was YOUR move? Compare the engine score before it with the score after it (from your side).
     const fenBefore=PRS.hist[PRS.hist.length-1];let base=null;
@@ -451,12 +457,14 @@ async function prAfterUser(mv){
     PRS.msg="The computer is thinking…";render();
     const r=await sfAsk(g.fen(),{depth:type==="mate"?14:12,movetime:type==="mate"?undefined:700});if(PRS!==tok)return;
     PRS.fb=prFeedback(base,r,fenBefore,me,mv);
+    const facts=PRS.fb&&PRS.fb.cls==="no"?moveFacts(fenBefore,mv.from+mv.to+(mv.promotion||""),base,r):null;
     if(!r.best||r.best==="(none)")return prFail("The computer has no legal moves and it is not checkmate. That is stalemate, a draw. Press Take back and leave the king a move.");
     prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});
+    if(facts)setTimeout(()=>{if(PRS===tok)prCoach(fenBefore,mv,facts)},0);
     if(g.in_checkmate())return prFail("You were checkmated. Press Take back and look for a safer move.");
     if(prEnd(g))return (type==="draw"||type==="equalize")?prSolved():prFail("That ended in a draw, but this one needs a win. Press Restart and keep more pressure on.");
     if(type==="mate"&&goal&&goal.n<99){const left=goal.n-PRS.moves;if(left>0){const e=await sfAsk(g.fen(),{depth:Math.min(20,left*2+8)});if(PRS!==tok)return;
-      const mateFor=me==="w"?e.mate:(e.mate==null?null:-e.mate);if(!(mateFor>0&&mateFor<=left))return prFail(`That lets the king slip away, so checkmate in ${goal.n} is no longer possible. Press Take back and try another move.`)}}
+      const mateFor=me==="w"?e.mate:(e.mate==null?null:-e.mate);if(!(mateFor>0&&mateFor<=left)){if(!facts)prCoachLater(mv);return prFail(`That lets the king slip away, so checkmate in ${goal.n} is no longer possible. Press Take back and try another move.`)}}}
     PRS.state="idle";PRS.msg="";render();
   }catch(e){PRS.state="fail";PRS.msg="The chess engine couldn't start on this device. Try reloading the page.";render()}
 }
@@ -473,7 +481,7 @@ function afterDrill(){sfWarm();
       const cand=g.moves({square:PRS.sel,verbose:true}).filter(m=>m.to===sq);if(!cand.length){PRS.sel=null;return render()}
       if(cand.some(m=>m.promotion)){PRS.promo={from:PRS.sel,to:sq};PRS.sel=null;return render()}
       prMove({from:PRS.sel,to:sq})}:null});
-  function prMove(m){PRS.hist.push(g.fen());const mv=prPlay(m);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
+  function prMove(m){if(PRS.coach){PRS.coach.msg="";PRS.coach.seq++;PRS.coach.busy=false}PRS.hist.push(g.fen());const mv=prPlay(m);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=PRS.promo;PRS.promo=null;prMove({...p,promotion:b.dataset.promo})});
   // Hint, step by step: click 1 = which piece to move (glows), click 2 = the best move itself (arrow squares + move name)
   const hintShow=u=>{PRS.hint=u;PRS.hn=1;render()};
@@ -490,7 +498,7 @@ function afterDrill(){sfWarm();
   $("#prReset").onclick=()=>{prOpen(t,PRS.i);render()};
   $("#prNext").onclick=()=>{if(PRS.i<t.chapters.length-1){prOpen(t,PRS.i+1);render();window.scrollTo(0,0)}else{const nt=t===FIRST_GAME?null:PR.topics[PR.topics.indexOf(t)+1];PRS=null;location.hash=t===FIRST_GAME?"basics":nt?"drill?t="+nt.id:"practice"}};
   document.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{prOpen(t,+b.dataset.ch);render()});
-  sfStart().catch(()=>{});
+  coachBind();sfStart().catch(()=>{});
 }
 
 
@@ -637,11 +645,18 @@ const HINT1={mateIn1:"There is a checkmate in one move. Which of your pieces can
   zugzwang:"Every move they make can make things worse. Can you wait with a useful move?",xRayAttack:"Look along the line, through the first piece. What is behind it?"};
 const HINT_GENERIC="Before you move, look at all checks, captures and threats, for you and for your opponent. What is your opponent trying to do?";
 let AI_OFF=false;
-const cs=()=>LVS.coach||(LVS.coach={msg:"",busy:false,log:[],seq:0,last:null});
-function coachHtml(){const c=cs(),def="Play your move. If you get stuck, press Hint or ask me a question.";
-  return `<div class="coach-h"><span class="eyebrow">Sathi, your coach</span></div>
+/* The coach works on three screens: puzzle levels (LVS), Practice (PRS) and Tests (TT, one chat per question). */
+const coNew=()=>({msg:"",busy:false,log:[],seq:0,last:null});
+function coachHost(){const r=route();return r==="drill"?PRS:r==="tests"?TT:LVS}
+const cs=()=>{const H=coachHost();if(!H)return coNew();if(H===TT){if(!H.coach||H.coach.q!==tq)H.coach={...coNew(),q:tq};return H.coach}return H.coach||(H.coach=coNew())};
+function coachCanAsk(){if(AI_OFF)return false;if(route()!=="tests")return true;const q=TT&&TT.qs[tq];return !!q&&q.kind==="pz"&&tAns[tq]!=null}
+function coachHtml(){const c=cs(),r=route();
+  const def=r==="drill"?"Play your move. If a move goes wrong, I'll tell you why. You can also ask me about this position."
+    :r==="tests"?(tAns[tq]!=null?(tGood[tq]?"Nice, that's right. Ask me anything about this position.":"Let me look at that move…"):"Pick your answer. If you miss it, I'll explain what went wrong.")
+    :"Play your move. If you get stuck, press Hint or ask me a question.";
+  return `<div class="coach-h"><span class="coach-av" aria-hidden="true">S</span><span class="eyebrow">Sathi, your coach</span></div>
   <p class="coach-m" aria-live="polite">${esc(c.msg||def)}</p>${c.busy?`<span class="coach-b li-m"><span class="spin sm" aria-hidden="true"></span> Sathi is thinking…</span>`:""}
-  ${AI_OFF?"":`<form class="coach-f" id="lvAsk" autocomplete="off"><input id="lvQ" maxlength="160" placeholder="Ask Sathi a question" aria-label="Ask Sathi a question"><button class="btn ghost" type="submit"${c.busy?" disabled":""}>Ask</button></form>`}`}
+  ${coachCanAsk()?`<form class="coach-f" id="lvAsk" autocomplete="off"><input id="lvQ" maxlength="160" placeholder="Ask Sathi a question" aria-label="Ask Sathi a question"><button class="btn ghost" type="submit"${c.busy?" disabled":""}>Ask</button></form>`:""}`}
 function coachPaint(){const el=$("#lvCoach");if(!el)return;el.innerHTML=coachHtml();coachBind()}
 function coachSay(msg,busy){const c=cs();c.msg=msg;c.busy=!!busy;coachPaint()}
 function coachBind(){const f=$("#lvAsk");if(f)f.onsubmit=e=>{e.preventDefault();const q=$("#lvQ").value;if(q.trim())coachAsk(q)}}
@@ -649,53 +664,130 @@ async function coachCall(body){if(AI_OFF)return null;
   try{return await liveApi("/coach",{method:"POST",body})}
   catch(e){if(e&&(e.code==="setup"||e.code==="role"||e.status===404))AI_OFF=true;
     if(e&&(e.code==="limit"||e.code==="busy"))return {error:e.message,limit:true};return null}}
-// Stockfish check of one move: { san, cpLoss, hangs, reply:{san,captures,check,mate}, pieceMoved, to }
-async function lvAnalyse(fenBefore,uci){
+// Stockfish check of one move: { san, cpLoss, hangs, reply:{san,captures,check,mate}, pieceMoved, to, mateIn, afterMate, best:{captures,check,mate} }
+//   a = engine result for the position BEFORE the move, b = for the position AFTER it (both from sfAsk).
+function moveFacts(fenBefore,uci,a,b){
   const g=new Chess(fenBefore),mover=g.turn(),mv=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||undefined});if(!mv)return null;
-  const fenAfter=g.fen(),sign=mover==="w"?1:-1,cp=x=>Math.max(-1500,Math.min(1500,x.white*sign));
-  const a=await sfAsk(fenBefore,{depth:12});
-  if(g.game_over())return {san:mv.san,cpLoss:0,after:g.in_checkmate()?1500:0,hangs:false,reply:null,pieceMoved:PIECE_N[mv.piece],to:mv.to};
-  const b=await sfAsk(fenAfter,{depth:12});
+  const sign=mover==="w"?1:-1,cp=x=>Math.max(-1500,Math.min(1500,x.white*sign));
+  const mateIn=a&&a.mate!=null&&a.mate*sign>0?a.mate*sign:0;
+  let best=null;if(a&&a.best&&a.best!=="(none)"&&a.best!==mv.from+mv.to+(mv.promotion||"")){const bm=new Chess(fenBefore).move({from:a.best.slice(0,2),to:a.best.slice(2,4),promotion:a.best[4]||undefined});
+    if(bm)best={captures:bm.captured?PIECE_N[bm.captured]:"",check:/[+#]/.test(bm.san),mate:/#/.test(bm.san)}}
+  if(g.game_over()||!b){
+    const mate=g.in_checkmate(),after=mate?1500:0;
+    return {san:mv.san,cpLoss:a&&g.game_over()?Math.max(0,Math.min(1000,Math.round(cp(a)-after))):0,
+      after,hangs:false,reply:null,pieceMoved:PIECE_N[mv.piece],to:mv.to,mateIn,best,afterMate:mate?1:null};
+  }
   let reply=null,hangs=false;
   if(b.best&&b.best!=="(none)"){const rm=g.move({from:b.best.slice(0,2),to:b.best.slice(2,4),promotion:b.best[4]||undefined});
     if(rm){reply={san:rm.san,captures:rm.captured?PIECE_N[rm.captured]:"",check:/\+/.test(rm.san),mate:/#/.test(rm.san)};hangs=!!rm.captured&&rm.to===mv.to}}
-  return {san:mv.san,cpLoss:Math.max(0,Math.min(1000,Math.round(cp(a)-cp(b)))),after:cp(b),hangs,reply,pieceMoved:PIECE_N[mv.piece],to:mv.to}}
-function coachLocal(m,opp){const r=m.reply;
+  return {san:mv.san,cpLoss:a?Math.max(0,Math.min(1000,Math.round(cp(a)-cp(b)))):0,after:cp(b),hangs,reply,pieceMoved:PIECE_N[mv.piece],to:mv.to,
+    mateIn,best,afterMate:b.mate!=null?b.mate*sign:null}}
+async function lvAnalyse(fenBefore,uci){
+  const g=new Chess(fenBefore),mv=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||undefined});if(!mv)return null;
+  const a=await sfAsk(fenBefore,{depth:12});
+  return moveFacts(fenBefore,uci,a,g.game_over()?null:await sfAsk(g.fen(),{depth:12}))}
+/* ---------- Mistake types ----------
+   Every clear mistake (in puzzles, Practice and Tests) gets one of these names. They are saved in S.mk and synced, so the
+   parent and the teacher can see WHY points are lost, not just how many. */
+const MK={
+  hung:{n:"Hung a piece",why:"Moves a piece where the opponent can capture it and gain an advantage.",tip:"Before every move, ask: can my piece be captured on its new square?"},
+  allowedMate:{n:"Missed a mate threat",why:"Makes a move that lets the opponent give checkmate.",tip:"Before moving, look at every check your opponent could give next."},
+  missedMate:{n:"Missed a checkmate",why:"Had a checkmate on the board but played something else.",tip:"Look at all your checks first. One of them might be mate."},
+  missedCapture:{n:"Missed a strong capture",why:"A capture would have kept more of the advantage.",tip:"Consider checks, then compare your captures."},
+  lostMaterial:{n:"Left a piece unprotected",why:"After the move, the opponent can win one of the other pieces.",tip:"After choosing a move, check that all your pieces are still guarded."},
+  bigMistake:{n:"Missed a tactic",why:"Plays a move that throws away a big part of the advantage.",tip:"Slow down when the position is sharp: checks, captures and threats first."},
+};
+const MK_SRC={pz:"puzzles",pr:"practice",ts:"tests"},MK_I={pz:0,pr:1,ts:2};
+function mkType(m){if(!m)return "";const L=m.cpLoss||0;
+  if((m.reply&&m.reply.mate)||(m.afterMate!=null&&m.afterMate<0&&m.afterMate>=-3&&L>=200))return "allowedMate";
+  if(m.mateIn>0&&m.mateIn<=4&&!(m.afterMate>0))return "missedMate";
+  if(m.hangs&&L>=150)return "hung";
+  if(m.best&&["knight","bishop","rook","queen"].includes(m.best.captures)&&L>=150&&!(m.reply&&m.reply.captures))return "missedCapture";
+  if(m.reply&&m.reply.captures&&m.reply.captures!=="pawn"&&L>=150)return "lostMaterial";
+  return L>=200?"bigMistake":""}
+let mistakeDevice=null;
+function mkRecord(t,src){
+  if(!Object.hasOwn(MK,t)||!Object.hasOwn(MK_SRC,src))return;
+  if(!mistakeDevice){
+    try{mistakeDevice=localStorage.getItem("cs.mistake-device")}catch(e){}
+    if(!/^[0-9a-f-]{36}$/.test(mistakeDevice||"")){
+      mistakeDevice=crypto.randomUUID();
+      try{localStorage.setItem("cs.mistake-device",mistakeDevice)}catch(e){}
+    }
+  }
+  const state=mergeMistakes(S.mk),counts=state.devices[mistakeDevice]||={};
+  (counts[t]||=[0,0,0])[MK_I[src]]++;
+  (state.c[t]||=[0,0,0])[MK_I[src]]++;
+  state.r.push([t,src,dayKey(),Date.now().toString(36)+"-"+crypto.randomUUID()]);
+  state.r=state.r.slice(-30);
+  S.mk=state;save();
+}
+// Rows sorted by count: [type, [puzzles, practice, tests], total]
+const mkRows=mk=>Object.entries((mk&&mk.c)||{}).filter(([t,v])=>Object.hasOwn(MK,t)&&Array.isArray(v)).map(([t,v])=>[t,v,v.reduce((a,b)=>a+(+b||0),0)]).filter(x=>x[2]>0).sort((a,b)=>b[2]-a[2]);
+function mkCard(mk,who,you){const rows=mkRows(mk),tot=rows.reduce((a,x)=>a+x[2],0);
+  const head=`<h2 class="par-h">${you?"Your mistake patterns":"Why points are lost"}</h2>`;
+  if(!rows.length)return `<article class="card stack mkc">${head}<p class="li-m">${you?"Nothing yet. When a move goes wrong in puzzles, practice or tests, Sathi notes what kind of mistake it was and shows it here.":`Nothing yet. When ${who} makes a mistake in puzzles, practice or tests, Sathi notes what kind it was (like leaving a piece unprotected or missing a checkmate) and shows it here.`}</p></article>`;
+  const top=MK[rows[0][0]],pct=Math.round(rows[0][2]/tot*100),since=new Date(Date.now()-14*864e5).toISOString().slice(0,10),recent=((mk&&mk.r)||[]).filter(x=>x[2]>=since).length;
+  return `<article class="card stack mkc">${head}
+    <p>${you?"Your":`${esc(who)}'s`} most common mistake is <b>${esc(top.n.toLowerCase())}</b> (${pct}% of ${tot} mistake${tot>1?"s":""}).</p>
+    <p class="mk-tip"><b>Tip:</b> ${esc(top.tip)}</p>
+    <ul class="mk-list">${rows.map(([t,v,n])=>`<li><div class="mk-r"><b>${esc(MK[t].n)}</b><span class="li-m">${n}×</span></div><div class="par-bar"><i style="width:${Math.round(n/rows[0][2]*100)}%"></i></div>
+      <span class="li-m">${esc(MK[t].why)} ${["pz","pr","ts"].map((k,i)=>+v[i]>0?`${+v[i]} in ${MK_SRC[k]}`:"").filter(Boolean).join(" · ")}</span></li>`).join("")}</ul>
+    <p class="li-m">${recent} of the most recent 30 were in the last 14 days.</p></article>`}
+function coachLocal(m,opp,mk){const r=m.reply;
   if(r&&r.mate)return `After ${m.san}, ${opp} can play ${r.san}. That is checkmate.`;
+  if(mk==="missedMate")return `You had a checkmate here${m.mateIn>1?` in ${m.mateIn} moves`:""}. Look at every check you have first.`;
+  if(mk==="missedCapture")return `A stronger move captured a ${m.best.captures}. Compare your captures before you move.`;
   if(m.hangs&&r)return `Your ${m.pieceMoved} on ${m.to} can be captured by ${r.san}. Always check that the square you move to is safe.`;
   if(r&&r.captures&&m.cpLoss>=150)return `That lets ${opp} play ${r.san} and take your ${r.captures}.`;
   if(m.cpLoss>=300)return `That move gives ${opp} a big advantage. Check what ${opp} is threatening before you move.`;
   if(m.cpLoss>=100)return `That helps ${opp}. There is a stronger move here.`;
   return "That is not the move this puzzle wants, but it is not a blunder. Look for a more forcing move: a check, a capture or a threat."}
-async function coachMistake(fenBefore,uci,p,pre){
-  const tok=LVS,c=cs(),my=++c.seq,opp=LVS.color==="w"?"Black":"White";
+// x = {src:"pz"|"pr"|"ts", where, goal, themes, hl, winning, record, onRecord}
+async function coachMistake(fenBefore,uci,x,pre){
+  const H=coachHost(),c=cs(),my=++c.seq,opp=fenBefore.split(" ")[1]==="w"?"Black":"White";
+  const token=S.liveToken,reset=S.resetAck,screen=route(),current=()=>!!token&&S.liveToken===token&&S.resetAck===reset;
+  const alive=()=>current()&&route()===screen&&coachHost()===H&&cs()===c&&c.seq===my;
   coachSay("Checking your move…",true);
   let m=pre||null;if(!m)try{m=await lvAnalyse(fenBefore,uci)}catch(e){}
-  if(LVS!==tok||c.seq!==my)return;
+  const mk=mkType(m);
+  if(current()&&isStudent()&&S.owner===AUTH.user.username&&x.record&&mk&&(!x.shouldRecord||x.shouldRecord())){
+    mkRecord(mk,x.src);if(x.onRecord)x.onRecord(mk)
+  }
+  if(!alive())return;
   if(!m){coachSay("Not quite. Try another move!");return}
   c.last={fen:fenBefore,played:m};
-  coachSay(coachLocal(m,opp),!AI_OFF);
+  coachSay(coachLocal(m,opp,mk),!AI_OFF);
   if(AI_OFF)return;
-  const r=await coachCall({kind:"mistake",fen:fenBefore,themes:themesOf(p).map(themeName),hintLevel:LVS.hl||0,played:m});
-  if(LVS!==tok||c.seq!==my)return;
+  const r=await coachCall({kind:"mistake",fen:fenBefore,where:x.where||"puzzle",goal:x.goal||"",mk,themes:x.themes||[],hintLevel:x.hl||0,played:m,winning:x.winning||[]});
+  if(!alive())return;
   coachSay(r&&r.text?r.text:c.msg,false)}
 function coachFindMove(q,fen){const toks=q.match(/\b(?:O-O-O|O-O|[KQRBNkqrbn]?[a-hA-H]?[1-8]?x?[a-hA-H][1-8](?:=[QRBNqrbn])?[+#]?)\b/g)||[];
   for(let t of toks){const tries=[t,t[0]&&/[a-h]/.test(t[0])&&/[a-h]/.test(t[1]||"")?t:t[0].toUpperCase()+t.slice(1)];
     for(const x of tries){const g=new Chess(fen),m=g.move(x,{sloppy:true});if(m)return m.from+m.to+(m.promotion||"")}}return null}
-async function coachAsk(q){
-  const tok=LVS,c=cs();q=q.trim().slice(0,160);if(!q||c.busy)return;
-  if(LVS.state==="think"){coachSay("Wait for your opponent's move, then ask me.");return}
-  const my=++c.seq,p=lvList(LVS.l)[LVS.k],over=LVS.state==="ok"||LVS.shown;
-  coachSay("",true);
-  let fen=LVS.g.fen(),winning=[],asked=null;
+// What the coach may see on the current screen when the student asks a question.
+function coachCtx(){const r=route();
+  if(r==="drill"){if(!PRS)return null;const t=prTopic(PRS.tid),ch=t.chapters[PRS.i];
+    if(PRS.state==="think"||PRS.g.turn()!==PRS.color)return {wait:"Wait for the computer's move, then ask me."};
+    return {fen:PRS.g.fen(),themes:[t.title],hl:PRS.hn||0,winning:[],where:"practice",goal:goalText(ch,PRS.color)}}
+  if(r==="tests"){const q=TT&&TT.qs[tq];if(!q||q.kind!=="pz"||tAns[tq]==null)return {wait:"Answer the question first, then ask me about it."};
+    return {fen:q.fen,themes:[],hl:0,winning:[q.o[q.a]],where:"test"}}
+  if(!LVS)return null;if(LVS.state==="think")return {wait:"Wait for your opponent's move, then ask me."};
+  const p=lvList(LVS.l)[LVS.k],over=LVS.state==="ok"||LVS.shown;let fen=LVS.g.fen(),winning=[];
   if(over){const g=new Chess(p[1]),mv=p[2].split(" ");g.move({from:mv[0].slice(0,2),to:mv[0].slice(2,4),promotion:mv[0][4]});fen=g.fen();
     for(const u of mv.slice(1)){const m=g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(m)winning.push(m.san)}}
-  else{const u=coachFindMove(q,fen);if(u){try{asked=await lvAnalyse(fen,u)}catch(e){}}}
-  if(LVS!==tok||c.seq!==my)return;
+  return {fen,themes:themesOf(p).map(themeName),hl:LVS.hl||0,winning,where:"puzzle"}}
+async function coachAsk(q){
+  const H=coachHost(),c=cs();q=q.trim().slice(0,160);if(!q||c.busy)return;
+  const x=coachCtx();if(!x)return;if(x.wait){coachSay(x.wait);return}
+  const my=++c.seq,alive=()=>coachHost()===H&&cs()===c&&c.seq===my;
+  coachSay("",true);
+  let asked=null;if(!x.winning.length){const u=coachFindMove(q,x.fen);if(u){try{asked=await lvAnalyse(x.fen,u)}catch(e){}}}
+  if(!alive())return;
   const hist=c.log.filter(h=>h.a).slice(-3);
-  const r=await coachCall({kind:"chat",fen,themes:themesOf(p).map(themeName),hintLevel:LVS.hl||0,question:q,history:hist,winning,asked,
-    played:c.last&&c.last.fen===fen?c.last.played:null});
-  if(LVS!==tok||c.seq!==my)return;
+  const r=await coachCall({kind:"chat",fen:x.fen,where:x.where,goal:x.goal||"",themes:x.themes,hintLevel:x.hl,question:q,history:hist,winning:x.winning,asked,
+    played:c.last&&c.last.fen===x.fen?c.last.played:null});
+  if(!alive())return;
   if(r&&r.text){c.log.push({q,a:r.text});coachSay(r.text,false)}
   else coachSay(r&&r.limit?r.error:"I could not answer that right now. Try the Hint button.",false)}
 function coachHint(p){const l=LVS.hl=Math.min(2,(LVS.hl||0)+1),mv=LVS.moves[LVS.ply],from=mv.slice(0,2),to=mv.slice(2,4),pc=LVS.g.get(from),th=themesOf(p),c=cs();c.seq++;
@@ -988,6 +1080,7 @@ function vProgressParent(){
     <article class="card stack"><h2 class="par-h">Needs practice</h2>
       ${st.weak.length?`<ul class="par-weak">${st.weak.map(x=>`<li><div><b>${esc(nm(x.id))}</b><span class="li-m">missed ${x.fails} of ${x.tries}</span></div><div class="par-bar"><i style="width:${Math.round(x.rate*100)}%"></i></div></li>`).join("")}</ul><p class="li-m">${first} sees these on the Home screen with a short lesson and 5 practice puzzles. You don't need to set anything up.</p>`
         :`<p class="li-m">${st.total>=8?"No weak spots right now. Nice work!":`Nothing to show yet. After ${first} has tried a theme 4 times, we can tell what to practise.`}</p>`}</article>
+    ${mkCard(sm.mk,d.student.name.split(" ")[0],false)}
     ${st.recent.length?`<article class="card stack"><h2 class="par-h">Recent puzzles</h2><ul class="par-rec">${st.recent.map(x=>`<li><span class="par-ok ${x.ok?"yes":"no"}">${x.ok?"First try":"Missed"}</span><span>${esc(nm(x.themes[0]))}</span><span class="li-m">${x.secs}s</span></li>`).join("")}</ul></article>`:""}
     ${d.games?`<article class="card stack"><h2 class="par-h">Game doctor</h2><p class="li-m">${first} has checked ${d.games} game${d.games>1?"s":""}. The mistakes found are part of the practice above.</p></article>`:""}
     <article class="card stack"><h2 class="par-h">Privacy</h2><p class="li-m">Only you and the teacher can see ${first}'s progress. Nothing is shared publicly.</p>
@@ -1338,7 +1431,7 @@ function afterPlevel(){
     // Not the stored move. A different move that STILL CLEARLY WINS is accepted too (Stockfish checks: at most 1 pawn worse than the best move, and a winning position after it).
     // The stored line no longer applies after a different move, so the puzzle counts as solved right there.
     const uci=mv.from+mv.to+(mv.promotion||""),tok=LVS;LVS.state="think";LVS.checking=1;render();
-    const wrong=a=>{g.undo();LVS.checking=0;LVS.miss=true;LVS.wrongs=(LVS.wrongs||0)+1;LVS.state="no";LVS.bad=[mv.from,mv.to];LVS.last=[];sfx("wrong");lvRefute(fenBefore,uci,a,tok);render();coachMistake(fenBefore,uci,list[LVS.k],a)};
+    const wrong=a=>{g.undo();LVS.checking=0;LVS.miss=true;LVS.wrongs=(LVS.wrongs||0)+1;LVS.state="no";LVS.bad=[mv.from,mv.to];LVS.last=[];sfx("wrong");lvRefute(fenBefore,uci,a,tok);render();const pz=list[LVS.k];if(["plevel","wdrill"].includes(route()))coachMistake(fenBefore,uci,{src:"pz",where:"puzzle",themes:themesOf(pz).map(themeName),hl:LVS.hl||0,record:!tok.replay,shouldRecord:()=>!tok.mkDone,onRecord:()=>{tok.mkDone=true}},a)};
     lvAnalyse(fenBefore,uci).then(a=>{if(LVS!==tok)return;
       if(a&&a.cpLoss<=100&&a.after>=300){LVS.checking=0;moveSound(mv,g);LVS.anim=[mv.from,mv.to];LVS.last=[mv.from,mv.to];LVS.bad=[];LVS.ply=LVS.moves.length;
         coachSay("That is not the move I had in mind, but it wins too. Well done!",false);return lvSolved()}
@@ -1468,6 +1561,7 @@ function vTests(){
     return `<section class="card stack view tcol" style="max-width:680px">
       <div class="eyebrow">${tierName} test · result</div><div class="tres">${ring(sc/n*100,84,8)}<div><div class="score">${sc}<small>/${n}</small></div><span class="li-m">correct answers</span></div></div>
       <p>${sc===n?"Perfect! Solve more puzzle levels to unlock a harder test.":sc>=7?"Great job! Look at the ones you missed below.":"Nice try! Solve a few more puzzle levels and you'll do even better next time."}</p>
+      ${(TT.mk||[]).length?(()=>{const n0={};TT.mk.forEach(k=>n0[k]=(n0[k]||0)+1);const top=Object.entries(n0).sort((a,b)=>b[1]-a[1]);return `<div class="coach"><div class="coach-h"><span class="coach-av" aria-hidden="true">S</span><span class="eyebrow">Sathi noticed</span></div><p class="coach-m">${top.map(([k,c])=>`${esc(MK[k].n)}${c>1?` (${c}×)`:""}`).join(", ")}. ${esc(MK[top[0][0]].tip)}</p></div>`})():""}
       <div style="overflow-x:auto"><table><thead><tr><th>Question</th><th>Your answer</th></tr></thead><tbody>
       ${Q.map((q,i)=>`<tr><td>${q.kind==="pz"?`Best move · difficulty ${q.rating}${!tGood[i]?` <button class="btn ghost" data-test-review="${i}">Replay position</button>`:""}`:esc(q.q)}</td><td class="tans ${tGood[i]?"ok":"no"}">${ico(tGood[i]?"check":"cross")}${esc(q.o[tAns[i]])}${!tGood[i]?`<br><span class="li-m">Answer: ${esc(q.o[q.a])}</span>`:""}</td></tr>`).join("")}
       </tbody></table></div>
@@ -1476,10 +1570,11 @@ function vTests(){
   return `<section class="stack view tcol" style="max-width:640px"><div class="eyebrow">${tierName} test</div><h1>Question ${tq+1} of ${n}</h1>
     <div class="bar"><i style="width:${tq/n*100}%"></i></div></section>
   <section class="card q view tcol" style="max-width:640px">
-    ${q.kind==="pz"?`<h2 style="font-family:var(--f-body);font-size:1.15rem">${q.color==="w"?"White":"Black"} to move. Find the best move.</h2><div class="board" id="tBoard" style="max-width:360px;margin:4px auto 8px"></div>`
+    ${q.kind==="pz"?`<h2 style="font-family:var(--f-body);font-size:1.15rem">${q.color==="w"?"White":"Black"} to move. Find the best move.</h2><div class="board" id="tBoard" style="max-width:440px;margin:4px auto 8px"></div>`
       :`<h2 style="font-family:var(--f-body);font-size:1.15rem">${esc(q.q)}</h2>`}
     ${q.o.map((o,i)=>`<button class="opt ${ans!=null?(i===q.a||i===ans&&tGood[tq]?"right":i===ans?"wrong":""):""}" data-opt="${i}" ${ans!=null||tChecking?"disabled":""}><span class="opt-k">${String.fromCharCode(65+i)}</span>${esc(o)}</button>`).join("")}
     <p role="status">${tChecking?"Checking that move…":esc(tMessage)}</p>
+    ${q.kind==="pz"?`<div class="coach" id="lvCoach">${coachHtml()}</div>`:""}
     <div class="row" style="justify-content:flex-end"><button class="btn" id="tnext" ${ans==null?"disabled":""}>${tq===n-1?"See result":"Next question"}</button></div>
   </section>`;
 }
@@ -1517,8 +1612,12 @@ function afterTests(){
       }
     }
     if(TT!==test||tq!==index)return;
-    tChecking=false;tAns[index]=answer;tGood[index]=correct;sfx(correct?"right":"wrong");if(route()==="tests")render()
+    tChecking=false;tAns[index]=answer;tGood[index]=correct;sfx(correct?"right":"wrong");if(route()==="tests")render();
+    // Sathi explains a missed position at once (the right answer is already on screen, so the coach may use it)
+    if(!correct&&q.kind==="pz"&&route()==="tests"){const m=new Chess(q.fen).move(q.o[answer]);
+      if(m)coachMistake(q.fen,m.from+m.to+(m.promotion||""),{src:"ts",where:"test",winning:[q.o[q.a]],record:true,onRecord:mk=>{(test.mk=test.mk||[]).push(mk)}})}
   });
+  coachBind();
   $("#tnext").onclick=()=>{tMessage="";if(tq<Q.length-1){tq++}else{tDone=true;const sc=tGood.filter(Boolean).length;S.tests.push({score:sc,total:Q.length,tier:TT.tier,level:TT.level,at:new Date().toISOString()});save();award(sc*5);if(sc>=7)celebrate(sc===Q.length?"star":"trophy",sc===Q.length?"Perfect score!":"Test passed!",`${sc} out of ${Q.length} correct`)}render();window.scrollTo(0,0)};
 }
 
@@ -1580,7 +1679,9 @@ function seenText(ms){if(!ms)return "";const d=new Date(ms),t=dayKey(),y=new Dat
   if(k===t)return "Today, "+tm;if(k===dayKey(y))return "Yesterday, "+tm;const n=Math.round((new Date(t)-new Date(k))/864e5);return n<30?n+" days ago":d.toLocaleDateString([], {day:"numeric",month:"short"})}
 function tpInsight(u){const s=u.summary.insight,ins=pmInsight(s),miss=(s&&s.misses||[]).slice().reverse();
   const pz=(l,k)=>LVD&&LVD[l-1]&&LVD[l-1][k];
+  const mr=mkRows(u.summary.mk);
   return `<div class="tp-ins"><h3>${ico("target")} What ${esc(u.name.split(" ")[0])} needs to improve</h3>
+    ${mr.length?`<p class="li-m"><b>Mistake types:</b> ${mr.map(([t,,n])=>`${esc(MK[t].n)} ${n}×`).join(" · ")}. ${esc(MK[mr[0][0]].tip)}</p>`:""}
     ${ins.ready?`<ul>${ins.lines.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="li-m">Not enough puzzles yet. The insight appears after 5 puzzles (${ins.tries} so far). Only puzzles solved after this update are counted.</p>`}
     ${miss.length?`<h3>Puzzles they got wrong or needed help with <span class="li-m">latest ${miss.length}</span></h3>
     <ul class="tp-miss">${miss.map(([l,k,how,day],i)=>{const p=pz(l,k),open=TPROG.pz===u.username+"|"+i;return `<li><button class="tp-mb" data-tpz="${esc(u.username)}|${i}" aria-expanded="${open}">
@@ -1643,6 +1744,7 @@ function vProgress(){
       ${PR_SEC_ORDER.map(sid=>{const ts=PR.topics.filter(t=>t.section===sid);return `<tr><td>${esc(PR.sections[sid].title)}</td><td class="num">${ts.reduce((a,t)=>a+prDone(t),0)}/${ts.reduce((a,t)=>a+t.chapters.length,0)}</td></tr>`}).join("")}
       </tbody></table></div>`:""}
   </section>
+  <section class="view">${mkCard(S.mk,"",true)}</section>
   ${S.tests.length?`<section class="card view" style="overflow-x:auto"><h2 style="margin-bottom:8px">Test history</h2><table><thead><tr><th>Date</th><th style="text-align:right">Score</th></tr></thead><tbody>
     ${S.tests.slice().reverse().map(t=>`<tr><td>${new Date(t.at).toLocaleString()}</td><td class="num">${t.score}/${testTotal(t)}${t.tier!=null?` · ${TIERS[t.tier]}`:""}</td></tr>`).join("")}</tbody></table></section>`:""}
   <section class="row view" style="justify-content:flex-end"><button class="btn ghost sm" id="resetAll">Reset all progress</button></section>`;
@@ -1701,7 +1803,7 @@ async function authCheck(){
 /* ---------- Progress sync (students) ----------
    Progress lives in this browser (S) and is copied to the server a few seconds after any change,
    so the teacher can see it and it follows the student to another phone or computer. */
-const PROG_KEYS=["puzzles","tests","practice","days","lv","pr","pm","sc","p0"];
+const PROG_KEYS=["puzzles","tests","practice","days","lv","pr","pm","sc","p0","mk"];
 let progT=null,progBusy=false,progRevision=null,progLoaded=false;
 const isStudent=()=>AUTH&&AUTH.state==="in"&&AUTH.user&&AUTH.user.role==="student";
 function progQueue(){if(!isStudent()||S.owner!==AUTH.user.username)return;clearTimeout(progT);progT=setTimeout(progPush,3000)}
@@ -1719,7 +1821,7 @@ function progSummary(){const xp=totalXP(),st=lvState(),done=Object.values(st.don
   const days=Object.keys(S.days||{}).filter(k=>S.days[k]>0).sort();
   return {xp,rank:rankOf(xp).cur.n,streak:streak(),todayXP:todayXP(),week:week().map(w=>w.xp),
     puzzlesSolved:lvSolvedCount(),puzzleLevel:st.unlocked,levelsDone:done.length,levelsTotal:LVD?LVD.length:115,stars:done.reduce((a,d)=>a+(d.stars||0),0),
-    classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:pmSummary(),lvs:lvSummary(),bs:basicsSummary(),
+    classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:pmSummary(),lvs:lvSummary(),bs:basicsSummary(),mk:S.mk||null,
     practiceSolved:Object.keys(S.practice||{}).length,practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,
     tests:S.tests.length,bestTest:bestTest(),lastTest:last?{score:last.score,total:testTotal(last),tier:last.tier!=null?TIERS[last.tier]:"",at:last.at||""}:null,
     lastActive:days[days.length-1]||"",daysActive:days.length,puzzleRating:prState().r,ratedPuzzles:prState().n}}

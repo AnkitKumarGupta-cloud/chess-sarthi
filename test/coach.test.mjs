@@ -96,4 +96,16 @@ delete process.env.AI_GLOBAL_LIMIT;
 delete process.env.GROQ_API_KEY; delete process.env.CEREBRAS_API_KEY;
 const off = await call("coach", { auth: S, body: { kind: "chat", fen: FEN, question: "hi" } });
 assert.equal(off.status, 503); assert.equal(off.code, "setup");
+
+// mistake types, practice/test context and the "better move" idea (never its name) reach the prompt
+{
+  const { clean, buildPrompt, tidy } = await import("../api/coach.js");
+  const pr = buildPrompt(clean(mistake({ where: "practice", goal: "Win a piece in 2 moves.", mk: "hung", played: { san: "Nc6", cpLoss: 320, hangs: true, mateIn: 2, best: { captures: "queen", check: true }, reply: { san: "Bb5", captures: "knight" } } })));
+  assert.match(pr, /practice position/); assert.match(pr, /Win a piece in 2 moves/); assert.match(pr, /Mistake type: hung a piece/);
+  assert.match(pr, /forced checkmate in 2/); assert.match(pr, /better move that captures a queen \(do not name it\)/);
+  assert.ok(!/Mistake type/.test(buildPrompt(clean(mistake({ mk: "made-up" })))), "unknown mistake types are dropped");
+  assert.match(buildPrompt(clean(mistake({ where: "test", winning: ["e5"] }))), /test question[\s\S]*Winning line \(already shown to the student\): e5[\s\S]*why the winning line is better/);
+  assert.equal(tidy("One. Two! Three? Four."), "One. Two! Three?");
+  assert.equal(tidy("The move cost 2.5 pawns. Look for a check. Try again! Extra."), "The move cost 2.5 pawns. Look for a check. Try again!");
+}
 console.log("Coach checks passed.");

@@ -23,13 +23,14 @@ with sync_playwright() as playwright:
 
     teacher = login("teacher", "demo-teacher")
     batch = "Browser " + uuid4().hex[:8]
-    response = api.post("/api/users", headers=auth(teacher), data={"name": "Browser Regression", "batch": batch})
-    student_password = response.json()["accounts"][0]
+    response = api.post("/api/users", headers=auth(teacher), data={"name": "Browser Regression", "batch": batch, "withParent": True})
+    student_password, parent_password = response.json()["accounts"]
     student = login(student_password["username"], student_password["password"])
+    parent = login(parent_password["username"], parent_password["password"])
 
     response = api.post("/api/progress", headers=auth(student), data={
         "revision": None,
-        "state": {"p0": {"learn": 1}, "sc": {"on": 1, "used": 1},
+        "state": {"p0": {"learn": 1}, "sc": {"on": 1, "used": 1}, "mk": {"c": {"hung": [1, 0, 0]}, "r": []},
                   "lv": {"unlocked": 1, "done": {}, "part": {"1": ["ok", "ok"] + [None] * 8}}},
         "summary": {"bs": {"rpz": 42, "lv": 108}},
     })
@@ -48,6 +49,12 @@ with sync_playwright() as playwright:
     page.goto("/")
     expect(page.get_by_text("First game homework")).to_be_visible()
     page.wait_for_function("p0().learn && scOn()")
+    assert page.evaluate("S.mk.c.hung[0]") == 1
+    assert page.evaluate("""() => {
+      const a=crypto.randomUUID(),b=crypto.randomUUID();
+      const x={devices:{[a]:{hung:[2,0,0]}}},y={devices:{[a]:{hung:[1,0,0]},[b]:{hung:[0,3,0]}}};
+      return mergeProgress({mk:x},{mk:y}).mk.c.hung;
+    }""") == [2, 3, 0]
     assert page.evaluate("async () => { await lvLoad(); return lvPart(1).filter(x=>x==='ok').length; }") == 2
 
     page.goto("/#basics?step=p")
@@ -91,8 +98,40 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Try again").click()
     expect(page.get_by_role("heading", name="Question 1 of 10")).to_be_visible()
 
+    coach_requests = []
+    def mock_coach(route):
+        coach_requests.append(route.request.post_data_json)
+        route.fulfill(json={"text": "Check what your opponent can do next."})
+
+    page.route("**/api/coach", mock_coach)
+    page.evaluate("""() => {
+      TT={tier:0, level:1, qs:[{kind:'pz',fen:new Chess().fen(),color:'w',rating:500,o:['e4','a3','h3','f3'],a:0}]};
+      tq=0;tAns=[];tGood=[];tDone=false;tChecking=false;AI_OFF=false;
+      const stockfish=sfAsk;
+      window.originalTestEngine=stockfish;
+      sfAsk=async fen => {
+        const game=new Chess(fen);
+        return game.turn()==='w'?{white:450,best:'e2e4',mate:null}:
+          {white:game.get('e4')?450:-300,best:'e7e5',mate:null};
+      };
+      render();
+    }""")
+    expect(page.get_by_role("textbox", name="Ask Sathi a question")).to_have_count(0)
+    assert coach_requests == []
+    page.locator('[data-opt="1"]').click()
+    expect(page.get_by_text("Check what your opponent can do next.")).to_be_visible()
+    assert len(coach_requests) == 1
+    assert coach_requests[0]["where"] == "test" and coach_requests[0]["winning"] == ["e4"]
+    page.get_by_role("button", name="See result").click()
+    expect(page.get_by_text("Sathi noticed")).to_be_visible()
+    page.evaluate("() => { sfAsk=window.originalTestEngine; }")
+    page.wait_for_function("progLoaded && !progBusy && !progT")
+    parent_report = api.get("/api/attempts", headers=auth(parent)).json()["summary"]["mk"]
+    assert parent_report["c"]["bigMistake"] == [0, 0, 1] and len(parent_report["r"][0]) == 3
+
     page.goto("/#drill?t=first-game")
     expect(page.get_by_role("heading", name="Your first full game")).to_be_visible()
+    expect(page.get_by_role("textbox", name="Ask Sathi a question")).to_be_visible()
     page.evaluate("""() => { PRS.g=new Chess('7k/8/5KQ1/8/8/8/8/8 w - - 0 1'); render(); }""")
     page.locator('#prBoard [data-s="g6"]').click()
     page.locator('#prBoard [data-s="g7"]').click()

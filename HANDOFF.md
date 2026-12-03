@@ -271,3 +271,9 @@ Code: `src/pip.jsx`, used from `src/class.jsx`; styles are the `.pip…` and `.p
 - Move it: rounds ramp from star trails (3, 4) to scattered stars needing detours, then 1 and 2 guards. Pawn keeps trails.
 - Star levels: 6 per piece (king now 6). Levels 3-6 have guards that force a longer route; every par re-checked by `pbLSolve`.
 - Special rules: 7th "Guard round" puzzle per rule (c7, e7, p7, k7, m7, s7), checked with python-chess and chess.js.
+
+## Sathi everywhere + mistake types (Dec 2026)
+- The Sathi coach card (`#lvCoach`) now works on Puzzles, Practice (`#drill`) and Tests. `coachHost()` picks the screen's state (LVS / PRS / TT); Tests get one chat per question and only after the answer is given.
+- Every clear mistake gets a type from `mkType()` (hung, allowedMate, missedMate, missedCapture, lostMaterial, bigMistake), saved in `S.mk` (synced; `mk` in PROG_KEYS / STATE_KEYS; `cleanMk` in api/progress.js). Parent view shows "Why points are lost", students see "Your mistake patterns", teachers get a one-line summary in the insight box.
+- `/api/coach` accepts `where`, `goal`, `mk`, `played.mateIn` and `played.best` (what the better move does, never its name) and trims answers to 3 sentences.
+- Basics board screens: text column + board are one centred group (no dead gap); drill/analysis screens use the full width so the side panel never spills off-screen.
