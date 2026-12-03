@@ -57,6 +57,33 @@ with sync_playwright() as playwright:
     }""") == [2, 3, 0]
     assert page.evaluate("async () => { await lvLoad(); return lvPart(1).filter(x=>x==='ok').length; }") == 2
 
+    assert page.evaluate("""() => {
+      const play=(board,u)=>board.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||undefined});
+      return BASICS_PRACTICE.chapters.length===9 && BASICS_PRACTICE.chapters.every(c=>{
+        const original=LVD.flat().find(p=>p[0]===c.source);
+        const [setup,...line]=original[2].split(" ");
+        const board=new Chess(original[1]);
+        return play(board,setup)&&board.fen()===c.fen&&line.join()===c.line.join()&&
+          c.line.every(u=>play(board,u))&&(!c.goal||board.in_checkmate());
+      });
+    }""")
+    page.goto("/#basics")
+    page.get_by_role("link", name="Play Basics puzzles").click()
+    expect(page.get_by_role("heading", name="Chess Basics puzzles")).to_be_visible()
+    expect(page.get_by_role("link", name="Learn", exact=True)).to_have_attribute("aria-current", "page")
+    expect(page.locator("#prBoard")).to_be_visible()
+    page.locator('#prBoard [data-s="c3"]').click()
+    page.locator('#prBoard [data-s="c1"]').click()
+    expect(page.get_by_role("status").filter(has_text="Goal reached")).to_be_visible()
+    page.get_by_role("link", name="Chess Basics", exact=False).click()
+    expect(page.get_by_text("1 / 9 solved", exact=True)).to_be_visible()
+    page.get_by_role("link", name="Play Basics puzzles").click()
+    expect(page.get_by_text("Rook mate for White", exact=True).first).to_be_visible()
+    page.reload()
+    expect(page.get_by_text("Rook mate for White", exact=True).first).to_be_visible()
+    page.goto("/#practice")
+    expect(page.get_by_role("link", name="Chess Basics puzzles", exact=False)).to_contain_text("1/9")
+
     page.goto("/#basics?step=p")
     page.get_by_role("button", name="Start: How it moves").click()
     for start, end in zip(["e2", "e4", "e5", "e6", "e7"], ["e4", "e5", "e6", "e7", "e8"]):
