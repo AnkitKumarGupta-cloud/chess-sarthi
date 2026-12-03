@@ -15,6 +15,7 @@ export async function sendMail({ to, subject, text, idempotencyKey }) {
       method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json",
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
       body: JSON.stringify({ from: process.env.MAIL_FROM || "Chess Sathi <onboarding@resend.dev>", to: [to], subject, text }),
+      signal: AbortSignal.timeout(8000),
     });
     return r.ok ? { ok: true } : { ok: false, reason: "status " + r.status };
   } catch { return { ok: false, reason: "network" }; }

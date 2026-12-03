@@ -86,6 +86,7 @@ with sync_playwright() as playwright:
     page.route("**/levels.json*", lambda route: route.fulfill(status=503, body="fixture outage"))
     page.goto("/?test=retry#tests")
     expect(page.get_by_role("button", name="Try again")).to_be_visible()
+    page.wait_for_function("progLoaded")
     page.unroute("**/levels.json*")
     page.get_by_role("button", name="Try again").click()
     expect(page.get_by_role("heading", name="Question 1 of 10")).to_be_visible()
@@ -107,6 +108,12 @@ with sync_playwright() as playwright:
     page.locator("#opGuess").get_by_role("button", name="Check", exact=True).click()
     expect(page.locator("#opFeedback")).to_have_text("Correct.")
     expect(page.locator("#opPos")).to_contain_text("Move 1 of")
+    page.evaluate("pmState().miss.push([1, 0, 'h', dayKey()])")
+    page.goto("/#review")
+    expect(page.get_by_role("heading", name="Daily review")).to_be_visible()
+    expect(page.get_by_text("1 puzzle ready from past mistakes or hints.")).to_be_visible()
+    expect(page.get_by_role("link", name="Recall the line")).to_have_attribute("href", "#opening?id=scholars&recall=1")
+    assert page.evaluate("nextPuzzleReview({run:1}, '2026-12-03', true).due") == "2026-12-07"
 
     offline = browser.new_context(base_url=BASE)
     offline.add_init_script(f"if(!localStorage.getItem('targetchess.v2'))localStorage.setItem('targetchess.v2',{json.dumps(payload)})")
@@ -116,8 +123,41 @@ with sync_playwright() as playwright:
     expect(offline_page.locator("#dlPracticeStatus")).to_have_text("Practice is ready for offline use.", timeout=30_000)
     offline.set_offline(True)
     offline_page.goto("/#practice")
+    offline_page.reload()
     expect(offline_page.get_by_role("heading", name="Practice makes perfect")).to_be_visible()
     offline.close()
+
+    staff = browser.new_context(base_url=BASE, service_workers="block")
+    staff_payload = json.dumps({"liveToken": teacher["token"], "liveUser": teacher["user"]})
+    staff.add_init_script(f"if(!localStorage.getItem('targetchess.v2'))localStorage.setItem('targetchess.v2',{json.dumps(staff_payload)})")
+    staff.add_init_script("localStorage.setItem('cs.av', JSON.stringify({cam:false,mic:false}))")
+    staff_page = staff.new_page()
+    room_errors = []
+    staff_page.on("pageerror", lambda e: room_errors.append(str(e)))
+    staff_page.route_web_socket("wss://**", lambda websocket: None)
+    staff_page.goto("/#live")
+    form = staff_page.locator("#lvNew")
+    title = "Weekly " + batch
+    form.locator("#lvTitle").fill(title)
+    form.locator("#lvBatch").fill(batch)
+    form.locator("#lvRepeat").select_option("3")
+    form.get_by_role("button", name="Add class").click()
+    heading = staff_page.get_by_role("heading", name=title, exact=True)
+    expect(heading).to_have_count(3)
+    cards = staff_page.locator(".classcard").filter(has=heading)
+    expect(cards.get_by_text("Week 3 of 3", exact=True)).to_be_visible()
+    room_link = cards.first.get_by_role("link", name="Start class")
+    assets = []
+    staff_page.on("request", lambda request: assets.append(request.url))
+    landing_url = room_link.get_attribute("href")
+    staff_page.goto(landing_url)
+    expect(staff_page.get_by_role("heading", name="Ready to join?")).to_be_visible()
+    assert not any("/assets/classroom-" in url for url in assets), assets
+    with staff_page.expect_request(lambda request: "/assets/classroom-" in request.url and request.url.endswith(".js")):
+        staff_page.get_by_role("button", name="Join now").click()
+    expect(staff_page.locator("[data-lk-theme=default]")).to_be_visible()
+    assert not room_errors, room_errors
+    staff.close()
 
     assert not errors, errors
     print("Learning browser checks passed.")

@@ -83,7 +83,7 @@ const progressHandler = handler(async ({ req, body }) => {
       return { students };
     }
     // reset = when a parent or the teacher erased this child's data (ms). The phone clears its own copy when it sees a newer one.
-    const [p, reset] = await Promise.all([kv("GET", "p:" + me.id), kv("GET", "reset:" + me.id)]);
+    const [p, reset] = await kv("MGET", "p:" + me.id, "reset:" + me.id);
     return { progress: parse(p), reset: +reset > 0 ? +reset : null };
   }
   if (req.method !== "POST") throw new HttpError(405, "Use GET or POST.");

@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
-import { handler, HttpError, kv, kvPipe, getUser, listUsers } from "./_lib.js";
+import { handler, HttpError, kv, getUser, listUsers } from "./_lib.js";
 import { refreshList } from "./_tournaments.js";
 import { dueReminder, reminderMail, todayIST } from "./_tourney.js";
 import { sendMail } from "./_mail.js";
+import { updateRecords } from "./_storage.js";
 
 // The daily job (Vercel Cron, see vercel.json). It does two things, once a day, around 8 AM in Bangalore:
 //  1. refreshes the shared Karnataka tournament list from the AICF site;
@@ -24,13 +25,18 @@ export async function sendDue({ today, send = sendMail, appUrl = "" } = {}) {
   for (let i = 0; i < kids.length; i++) {
     let rec; try { rec = vals[i] ? JSON.parse(vals[i]) : null; } catch { rec = null; }
     if (!rec || !Array.isArray(rec.list)) continue;
-    let changed = false;
+    const child = kids[i].username, recordKey = "t:" + child, deliveries = [];
+    const resetAck = await kv("GET", "reset:" + child);
     for (const t of rec.list) {
       const due = dueReminder(t, today); out.checked++;
       if (!due) continue;
       const to = await addressesFor(kids[i].username);
       if (!to.length) { out.noEmail++; continue; }                 // stays unsent: an address added later can still get it
-      const mail = reminderMail(t, due.left, appUrl);
+      // Recheck just before contacting the provider. The family may have removed the plan since the scan.
+      const fresh = JSON.parse(await kv("GET", recordKey))?.list?.find(item => item.id === t.id);
+      if (fresh?.start !== t.start || dueReminder(fresh, today)?.day !== due.day) continue;
+      const mail = reminderMail(fresh, due.left, appUrl);
+      t.delivered = fresh.delivered;
       const delivered = t.delivered ||= {};
       for (const a of to) {
         const key = crypto.createHash("sha256").update(a).digest("hex");
@@ -40,15 +46,35 @@ export async function sendDue({ today, send = sendMail, appUrl = "" } = {}) {
         if (r.ok) {
           out.sent++;
           delivered[key] = [...new Set([...(delivered[key] || []), ...due.mark])];
-          changed = true;
         } else if (r.reason === "not-configured") out.notConfigured++;
         else out.failed++;
       }
       if (to.every(a => delivered[crypto.createHash("sha256").update(a).digest("hex")]?.includes(due.day))) {
-        t.sent = [...new Set([...(t.sent || []), ...due.mark])]; changed = true;
+        t.sent = [...new Set([...(fresh.sent || []), ...due.mark])];
+      }
+      deliveries.push(t);
+    }
+    if (deliveries.length) {
+      try {
+        await updateRecords([recordKey], ([raw]) => {
+          const current = JSON.parse(raw);
+          if (!Array.isArray(current?.list)) return { writes: [] };
+          for (const item of current.list) {
+            const sent = deliveries.find(t => t.id === item.id && t.start === item.start);
+            if (!sent) continue;
+            const marks = new Set(item.rem || []);
+            item.sent = [...new Set([...(item.sent || []), ...(sent.sent || [])])].filter(day => marks.has(day));
+            item.delivered ||= {};
+            for (const [key,days] of Object.entries(sent.delivered || {})) {
+              item.delivered[key] = [...new Set([...(item.delivered[key] || []), ...days])].filter(day => marks.has(day));
+            }
+          }
+          return { writes: [[recordKey, JSON.stringify(current)]] };
+        }, { student: child, resetAck });
+      } catch (e) {
+        if (!["reset", "signin"].includes(e.code)) throw e;
       }
     }
-    if (changed) await kv("SET", "t:" + kids[i].username, JSON.stringify(rec));
   }
   return out;
 }

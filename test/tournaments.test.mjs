@@ -108,6 +108,27 @@ r = await call("reminders", { auth: "cron-secret" }); assert.equal(r.mail.sent, 
 await post(RP, { action: "update", id: ownId, start: "2026-11-20", status: "maybe" });
 assert.equal((await call("reminders", { auth: "cron-secret" })).mail.sent, 0);
 
+// A successful recipient is skipped when a different parent needs a retry.
+const secondParent = (await call("users", { method: "POST", auth: T, body: { action: "addParent", username: rohan.username } })).accounts[0];
+const secondAuth = await login(secondParent.username, secondParent.password);
+await post(secondAuth, { action: "email", email: "second@example.com" });
+const sameDay = (await post(RP, { action: "add", name: "Recipient retry", start: TODAY })).tournament;
+const { sendDue } = await import("../api/_reminders.js");
+const sentTo = [];
+await sendDue({ today: TODAY, send: async ({to, subject}) => {
+  if (!subject.includes("Recipient retry")) return { ok: false, reason: "not-configured" };
+  sentTo.push(to);
+  return { ok: to !== "second@example.com" };
+} });
+assert.deepEqual(sentTo.sort(), ["parent@example.com", "second@example.com"]);
+sentTo.length = 0;
+await sendDue({ today: TODAY, send: async ({to, subject}) => {
+  if (!subject.includes("Recipient retry")) return { ok: false, reason: "not-configured" };
+  sentTo.push(to); return { ok: true };
+} });
+assert.deepEqual(sentTo, ["second@example.com"]);
+await call("tournaments", { method: "DELETE", auth: RP, query: { id: sameDay.id } });
+
 // the AICF page is down or has changed: the old list stays, the teacher is told why
 const before = (await get(RP)).events.length; aicf.status = 503;
 r = await call("reminders", { auth: "cron-secret" }); assert.equal(r.list.ok, false); assert.match(r.list.error, /503/);

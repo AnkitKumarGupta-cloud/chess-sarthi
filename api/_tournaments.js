@@ -1,7 +1,8 @@
-import { handler, HttpError, whoIs, kv, kvPipe, getUser, putUser, mustBeTeacher } from "./_lib.js";
+import { handler, HttpError, whoIs, kv, getUser } from "./_lib.js";
 import { fetchKarnataka } from "./_aicf.js";
 import { MAX_TOURNAMENTS, cleanEvent, mergeEvents, makeTournament, updateTournament, todayIST, emailOk } from "./_tourney.js";
 import { mailReady } from "./_mail.js";
+import { updateRecords } from "./_storage.js";
 
 // Tournament planner.
 //  GET     (parent / student / teacher)  -> { today, events, updated, mine?, email?, emailReady, ... }
@@ -17,21 +18,26 @@ import { mailReady } from "./_mail.js";
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 export const KEY_LIST = "tl:ka", KEY_MOD = "tl:mod";
 
-const loadMod = async () => { const m = parse(await kv("GET", KEY_MOD)); return { hidden: Array.isArray(m && m.hidden) ? m.hidden : [], extra: Array.isArray(m && m.extra) ? m.extra : [] }; };
-const loadAuto = async () => { const r = parse(await kv("GET", KEY_LIST)); return r && Array.isArray(r.list) ? r : { v: 1, at: 0, total: 0, list: [] }; };
+const readMod = raw => { const m = parse(raw); return { hidden: Array.isArray(m?.hidden) ? m.hidden : [], extra: Array.isArray(m?.extra) ? m.extra : [] }; };
+const readAuto = raw => { const r = parse(raw); return r && Array.isArray(r.list) ? r : { v: 1, at: 0, total: 0, list: [] }; };
+const loadMod = async () => readMod(await kv("GET", KEY_MOD));
+const loadAuto = async () => readAuto(await kv("GET", KEY_LIST));
 
 // Read the AICF page and store the Karnataka events. If it fails, the last good list is kept and the reason is remembered.
 // Used by the daily job and by the teacher's "Refresh now" button.
 export async function refreshList({ now = Date.now(), fetchFn } = {}) {
-  const old = await loadAuto();
+  let update;
   try {
     const r = await fetchKarnataka({ today: todayIST(now), fetchFn });
-    await kv("SET", KEY_LIST, JSON.stringify({ v: 1, at: now, total: r.total, list: r.list }));
-    return { ok: true, count: r.list.length, total: r.total };
+    update = { data: { v: 1, at: now, total: r.total, list: r.list }, result: { ok: true, count: r.list.length, total: r.total } };
   } catch (e) {
-    await kv("SET", KEY_LIST, JSON.stringify({ ...old, err: e.message, errAt: now }));
-    return { ok: false, error: e.message };
+    update = { result: { ok: false, error: e.message } };
   }
+  return updateRecords([KEY_LIST], ([raw]) => {
+    const current = readAuto(raw);
+    const data = update.data || { ...current, err: update.result.error, errAt: now };
+    return { writes: Math.max(current.at || 0, current.errAt || 0) > now ? [] : [[KEY_LIST, JSON.stringify(data)]], result: update.result };
+  });
 }
 
 // Which child is this call about? A parent: their own child (and can change things). A student: themselves, read only.
@@ -43,8 +49,8 @@ async function childOf(me) {
   if (!rec || rec.role !== "student") throw new HttpError(404, "That student was not found.");
   return rec.username;
 }
-const loadMine = async (child) => { const r = parse(await kv("GET", "t:" + child)); return { v: 1, list: r && Array.isArray(r.list) ? r.list : [] }; };
-const save = (child, rec) => kv("SET", "t:" + child, JSON.stringify(rec));
+const readMine = raw => { const r = parse(raw); return { v: 1, list: Array.isArray(r?.list) ? r.list : [] }; };
+const loadMine = async child => readMine(await kv("GET", "t:" + child));
 const byStart = (a, b) => a.start.localeCompare(b.start);
 
 export default handler(async ({ req, body, query }) => {
@@ -55,20 +61,23 @@ export default handler(async ({ req, body, query }) => {
   /* ----- teacher: looks after the shared list only ----- */
   if (me.role === "teacher") {
     if (req.method === "POST") {
-      const mod = await loadMod();
       if (body.action === "refresh") return await refreshList();
-      if (body.action === "hide") {
-        const id = String(body.id || "").slice(0, 16);
-        mod.hidden = mod.hidden.filter((x) => x !== id); if (body.hidden !== false) mod.hidden.push(id);
-        await kv("SET", KEY_MOD, JSON.stringify(mod)); return { ok: true };
-      }
-      if (body.action === "addEvent") {
-        const e = cleanEvent(body); if (!e) throw new HttpError(400, "Please enter a name and a real start date.");
-        mod.extra = [...mod.extra.filter((x) => x.id !== e.id), e].slice(-100);
-        await kv("SET", KEY_MOD, JSON.stringify(mod)); return { ok: true, event: e };
-      }
-      if (body.action === "removeEvent") { mod.extra = mod.extra.filter((x) => x.id !== body.id); await kv("SET", KEY_MOD, JSON.stringify(mod)); return { ok: true }; }
-      throw new HttpError(400, "Unknown action.");
+      return updateRecords([KEY_MOD], ([raw]) => {
+        const mod = readMod(raw), result = { ok: true };
+        if (body.action === "hide") {
+          const id = String(body.id || "").slice(0, 16);
+          mod.hidden = mod.hidden.filter(x => x !== id);
+          if (body.hidden !== false) mod.hidden.push(id);
+        } else if (body.action === "addEvent") {
+          const event = cleanEvent(body);
+          if (!event) throw new HttpError(400, "Please enter a name and a real start date.");
+          mod.extra = [...mod.extra.filter(x => x.id !== event.id), event].slice(-100);
+          result.event = event;
+        } else if (body.action === "removeEvent") {
+          mod.extra = mod.extra.filter(x => x.id !== body.id);
+        } else throw new HttpError(400, "Unknown action.");
+        return { writes: [[KEY_MOD, JSON.stringify(mod)]], result };
+      });
     }
     if (req.method !== "GET") throw new HttpError(405, "Use GET or POST.");
     const [auto, mod] = await Promise.all([loadAuto(), loadMod()]);
@@ -86,43 +95,56 @@ export default handler(async ({ req, body, query }) => {
     };
   }
   if (!parent) throw new HttpError(403, "Ask your parent to change the tournament plan.");
+  const key = "t:" + child;
+  const guard = { student: child, resetAck: await kv("GET", "reset:" + child) };
 
   if (req.method === "DELETE") {
     const id = String(query.id || "");
-    if (!id) { await kv("DEL", "t:" + child); return { ok: true }; }
-    const rec = await loadMine(child); rec.list = rec.list.filter((t) => t.id !== id); await save(child, rec);
-    return { ok: true };
+    return updateRecords([key], ([raw]) => {
+      const rec = readMine(raw);
+      rec.list = rec.list.filter(t => t.id !== id);
+      return { writes: [[key, id ? JSON.stringify(rec) : null]], result: { ok: true } };
+    }, guard);
   }
   if (req.method !== "POST") throw new HttpError(405, "Use GET, POST or DELETE.");
 
   if (body.action === "email") {
     const raw = String(body.email || "").trim(), e = raw ? emailOk(raw) : "";
     if (raw && !e) throw new HttpError(400, "That email address does not look right.");
-    const rec = await getUser(me.id); if (e) rec.email = e; else delete rec.email;
-    await putUser(rec);
-    return { email: e || "" };
+    const account = "u:" + me.id;
+    return updateRecords([account], ([stored]) => {
+      const rec = parse(stored);
+      if (!rec) throw new HttpError(401, "This account is no longer active.", "signin");
+      if (e) rec.email = e; else delete rec.email;
+      return { writes: [[account, JSON.stringify(rec)]], result: { email: e || "" } };
+    });
   }
-  const rec = await loadMine(child);
   if (body.action === "add") {
     let from = null;
     if (body.eventId) {
       const [auto, mod] = await Promise.all([loadAuto(), loadMod()]);
       from = mergeEvents(auto.list, mod, "0000-01-01").find((e) => e.id === body.eventId) || null;
       if (!from) throw new HttpError(404, "That tournament is not on the list any more.");
-      const have = rec.list.find((t) => t.ref === from.id);
-      if (have) { Object.assign(have, updateTournament(have, { status: body.status })); await save(child, rec); return { tournament: have, existed: true }; }
     }
-    if (rec.list.length >= MAX_TOURNAMENTS) throw new HttpError(400, "That is a lot of tournaments. Please remove some old ones first.");
     const t = makeTournament(body, from);
     if (!t) throw new HttpError(400, "Please enter a name and a real start date.");
-    rec.list.push(t); await save(child, rec);
-    return { tournament: t };
+    return updateRecords([key], ([raw]) => {
+      const rec = readMine(raw), have = from && rec.list.find(item => item.ref === from.id);
+      if (have) Object.assign(have, updateTournament(have, { status: body.status }));
+      else {
+        if (rec.list.length >= MAX_TOURNAMENTS) throw new HttpError(400, "Remove an old tournament before adding another.");
+        rec.list.push(t);
+      }
+      return { writes: [[key, JSON.stringify(rec)]], result: have ? { tournament: have, existed: true } : { tournament: t } };
+    }, guard);
   }
   if (body.action === "update") {
-    const i = rec.list.findIndex((t) => t.id === body.id);
-    if (i < 0) throw new HttpError(404, "That tournament was not found.");
-    rec.list[i] = updateTournament(rec.list[i], body); await save(child, rec);
-    return { tournament: rec.list[i] };
+    return updateRecords([key], ([raw]) => {
+      const rec = readMine(raw), i = rec.list.findIndex(t => t.id === body.id);
+      if (i < 0) throw new HttpError(404, "That tournament was not found.");
+      rec.list[i] = updateTournament(rec.list[i], body);
+      return { writes: [[key, JSON.stringify(rec)]], result: { tournament: rec.list[i] } };
+    }, guard);
   }
   throw new HttpError(400, "Unknown action.");
 }, { needs: ["base", "db"] });

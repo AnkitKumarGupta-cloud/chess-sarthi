@@ -27,7 +27,7 @@ assert.equal(made.status, 200); assert.equal(made.accounts.length, 1, "no parent
 assert.equal(stu.username, "rohangupta");
 // older parent accounts (made before parent logins were removed) keep working for recordings
 const lib = await import("../api/_lib.js"); const par = { username: "rohangupta-parent", password: "parentpw1" };
-await lib.putUser({ username: par.username, name: "Rohan Gupta", role: "parent", batch: "beginners-saturday", batchName: "Beginners Saturday", pw: lib.hashPassword(par.password), createdAt: Date.now() }); assert.match(stu.password, /^[a-z2-9]{8}$/);
+await lib.putUser({ username: par.username, name: "Rohan Gupta", role: "parent", child: stu.username, batch: "beginners-saturday", batchName: "Beginners Saturday", pw: lib.hashPassword(par.password), createdAt: Date.now() }); assert.match(stu.password, /^[a-z2-9]{8}$/);
 const stored = db.get("u:rohangupta"); assert.ok(!stored.includes(stu.password), "password must be stored hashed");
 let S = (await login(stu.username, stu.password)).token;
 const P = (await login(par.username, par.password)).token;
@@ -90,6 +90,7 @@ assert.equal(js.serverUrl, "wss://demo.livekit.cloud"); assert.equal(js.isTeache
 const sg = decodeLk(js.token); assert.equal(sg.video.room, c1.roomName); assert.equal(sg.video.roomAdmin, undefined); assert.deepEqual(sg.video.canPublishSources, ["camera", "microphone", "screen_share", "screen_share_audio"]); assert.equal(sg.sub, "rohangupta");
 const jt = await call("join", { method: "POST", auth: T, body: { classId: c1.id } });
 const tg = decodeLk(jt.token); assert.equal(tg.video.roomAdmin, true); assert.equal(tg.video.canPublishSources, undefined); assert.equal(jt.isTeacher, true);
+assert.equal((await call("join", { method: "POST", auth: S, body: { classId: c1.id, stage: "lobby" } })).token, undefined);
 
 // --- live status + recording ---
 lk.rooms[c1.roomName] = 3;
@@ -152,7 +153,7 @@ assert.ok(row.seen > 0); assert.equal(board.students.find((x) => x.username !== 
 process.env.DEMO_PASSWORD = "retired-test-login";
 assert.equal((await login("demo", process.env.DEMO_PASSWORD)).status, 401);
 assert.equal((await call("users", { auth: T })).demo, undefined);
-const trial = (await mk("Beginners Saturday", new Date(Date.now() + 3600000).toISOString())).class;
+const trial = (await mk("Beginners Saturday", new Date(Date.now() + 10 * 60000).toISOString())).class;
 const { invite } = await call("classes", { method: "POST", auth: T, body: { action: "invite", classId: trial.id } });
 assert.ok(invite);
 const guest = (id, name) => call("join", { method: "POST", body: { invite, classId: id, name } });
@@ -164,13 +165,16 @@ assert.equal(j1.status, 200); assert.equal(j1.userName, "Riya Shah (demo)"); ass
 assert.notEqual(decodeLk(j1.token).sub, decodeLk(j2.token).sub, "two visitors on the demo login get different identities");
 assert.equal((await call("me", { auth: invite })).status, 401);
 const edited = await call("classes", { method: "POST", auth: T, body: { action: "edit", classId: trial.id,
-  title: "Rescheduled trial", batch: trial.batchName, startsAt: new Date(Date.now() + 7200000).toISOString(), durationMin: 45 } });
+  title: "Rescheduled trial", batch: trial.batchName, startsAt: new Date(Date.now() + 20 * 60000).toISOString(), durationMin: 45 } });
 assert.equal(edited.class.id, trial.id);
 assert.equal((await guest(trial.id, "Kabir")).status, 403, "rescheduling revokes old invitations");
 const invite2 = (await call("classes", { method: "POST", auth: T, body: { action: "invite", classId: trial.id } })).invite;
 lk.rooms[trial.roomName] = 2;
+lk.participants[trial.roomName] = [stu.username];
+const priorRemovals = lk.calls.filter(name => name === "RoomService/RemoveParticipant").length;
 assert.equal((await call("classes", { method: "POST", auth: T, body: { action: "end", classId: trial.id } })).status, 200);
 assert.equal(lk.rooms[trial.roomName], undefined);
+assert.equal(lk.calls.filter(name => name === "RoomService/RemoveParticipant").length - priorRemovals, 3, "connected students and previously issued guest tickets are revoked");
 assert.equal((await call("join", { method: "POST", body: { invite: invite2, classId: trial.id, name: "Kabir" } })).code, "class-ended");
 assert.equal((await call("join", { method: "POST", auth: S, body: { classId: trial.id } })).code, "class-ended");
 await call("classes", { method: "DELETE", auth: T, query: { id: trial.id } });
@@ -184,6 +188,40 @@ assert.equal(assignment.status, 200);
 assert.equal((await call("progress", { query: { x: "assignments" }, auth: S })).assignments[0].status, "done");
 assert.equal((await call("progress", { query: { x: "assignments" }, auth: T })).assignments[0].students.find(s => s.name === stu.name).status, "done");
 assert.equal((await call("progress", { method: "DELETE", query: { x: "assignments", id: assignment.assignment.id }, auth: S })).status, 403);
+assert.equal((await call("progress", { query: { x: "assignments" }, auth: P })).assignments[0].status, "done");
+assert.equal((await call("progress", { query: { x: "assignments", student: "elsewhere" }, auth: P })).status, 403);
+
+// A series is saved once, including if the teacher retries the same request.
+const orig = new Date(Date.now() + 5 * 60000);
+const schedule = [0, 7, 14].map(days => new Date(+orig + days * 86400000).toISOString());
+const weekly = { title: "Weekly chess", batch: "Beginners Saturday", startsAt: schedule[0], durationMin: 60,
+  schedule, requestId: "98c9bead-44ad-487e-8348-cca2628fbdab" };
+const series = await call("classes", { method: "POST", auth: T, body: weekly });
+assert.equal(series.status, 200);
+assert.deepEqual(series.classes.map(c => c.startsAt), schedule);
+assert.deepEqual(series.classes.map(c => c.series.position), [1, 2, 3]);
+assert.deepEqual((await call("classes", { method: "POST", auth: T, body: weekly })).classes, series.classes);
+assert.equal((await call("classes", { method: "POST", auth: T, body: { ...weekly, title: "Conflicting retry" } })).status, 409);
+assert.equal((await call("classes", { method: "POST", auth: T, body: { ...weekly, schedule: [schedule[0], schedule[2]] } })).status, 400);
+
+// Attendance requires the student and teacher to actually be in the same room.
+const attend = who => call("classes", { method: "POST", auth: who, body: { action: "attend", classId: series.classes[0].id } });
+const room = series.classes[0].roomName;
+assert.equal((await attend(P)).status, 403);
+assert.equal((await attend(S)).attended, false);
+lk.participants[room] = [stu.username];
+assert.equal((await attend(S)).attended, false);
+lk.participants[room].push("teacher");
+assert.equal((await attend(S)).attended, true);
+assert.equal((await attend(S)).attended, true);
+assert.equal((await call("classes", { auth: S })).classes.find(c => c.id === series.classes[0].id).attended, true);
+assert.equal((await call("classes", { auth: P, query: { attendance: series.classes[0].id } })).status, 403);
+assert.ok((await call("classes", { auth: T, query: { attendance: series.classes[0].id } })).attendance.find(r => r.name === stu.name).attendedAt);
+const parentReport = await call("progress", { auth: P, query: { x: "attempts" } });
+assert.equal(parentReport.attendance.length, 1);
+assert.equal(parentReport.attendance[0].title, "Weekly chess");
+for (const cls of series.classes) assert.equal((await call("classes", { method: "DELETE", auth: T, query: { id: cls.id } })).ok, true);
+assert.deepEqual((await call("classes", { method: "POST", auth: T, body: weekly })).classes, [], "retrying a series does not recreate removed classes");
 
 // --- backup and keep-alive ---
 assert.equal((await call("backup", { auth: S })).status, 403);
@@ -197,6 +235,8 @@ assert.ok(!JSON.stringify(bk).includes(stu.password), "no plain-text passwords i
   assert.equal((await exportBackup()).data["t:" + stu.username], undefined);
   const archive = await exportBackup({ privateData: true }), before = new Map(db);
   assert.ok(archive.data["t:" + stu.username]);
+  assert.ok(archive.data["attendance:" + stu.username]);
+  assert.ok(archive.data["series:" + weekly.requestId]);
   db.clear();
   assert.equal((await restoreBackup(archive)).applied, false);
   assert.equal(db.size, 0);

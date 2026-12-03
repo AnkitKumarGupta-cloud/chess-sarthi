@@ -202,9 +202,13 @@ export function joinToken(user, cls) {
 async function twirp(service, method, grant, body) {
   const miss = missing(["live"]);
   if (miss.length) throw new HttpError(503, "Live classes are not set up yet. Missing settings: " + miss.join(", "), "setup");
-  const r = await fetch(`${lkHttp()}/twirp/livekit.${service}/${method}`, {
-    method: "POST", headers: { Authorization: "Bearer " + lkToken("server", grant, 600), "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
+  let r;
+  try {
+    r = await fetch(`${lkHttp()}/twirp/livekit.${service}/${method}`, {
+      method: "POST", headers: { Authorization: "Bearer " + lkToken("server", grant, 600), "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    });
+  } catch { throw new HttpError(502, "The classroom video service is not responding right now.", "video"); }
   let j = null; try { j = await r.json(); } catch {}
   if (!r.ok) throw Object.assign(new HttpError(502, "The video service returned an error" + (j && j.msg ? `: ${j.msg}` : ` (${r.status}).`), "video"), { upstreamStatus: r.status });
   return j || {};
@@ -216,9 +220,25 @@ export async function liveRooms() {
   for (const room of r.rooms || []) out[room.name] = Number(room.numParticipants || room.num_participants || 0);
   return out;
 }
+export async function roomParticipants(room) {
+  try {
+    const result = await twirp("RoomService", "ListParticipants", { roomAdmin: true, room }, { room });
+    return result.participants || [];
+  } catch (e) {
+    if (e.upstreamStatus === 404) return [];
+    throw e;
+  }
+}
 
 // Close a class's video room: everyone still in it is disconnected. A room that doesn't exist is fine.
-export async function endRoom(roomName, { strict = false } = {}) {
+export async function endRoom(roomName, { strict = false, issued = [] } = {}) {
+  if (strict) {
+    const participants = await roomParticipants(roomName).catch(() => []);
+    const identities = [...new Set([...issued, ...participants.map(p => p.identity)])];
+    const cutoff = Math.floor(Date.now() / 1000) + 1;
+    await Promise.allSettled(identities.map(identity => twirp("RoomService", "RemoveParticipant",
+      { roomAdmin: true, room: roomName }, { room: roomName, identity, revokeTokenTs: cutoff })));
+  }
   try { await twirp("RoomService", "DeleteRoom", { roomCreate: true }, { room: roomName }); }
   catch (e) { if (e.upstreamStatus !== 404 && (strict || !(e instanceof HttpError) || (e.code !== "video" && e.code !== "setup"))) throw e; }
 }

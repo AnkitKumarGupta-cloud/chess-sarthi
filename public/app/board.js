@@ -1,0 +1,43 @@
+function drawBoard(el,fen,o={}){
+  const pos=parseFen(fen),flip=o.flip;el.innerHTML="";el.classList.toggle("live",!!o.onSquare);
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){
+    const file=flip?7-f:f, rank=flip?r+1:8-r, name=FILES[file]+rank;
+    const s=document.createElement(o.onSquare?"button":"div");
+    s.className="sq"+((file+rank)%2===0?" d":"");
+    if(o.hi&&o.hi.includes(name))s.classList.add("hi");
+    if(o.hint&&o.hint.includes(name))s.classList.add("hint");
+    if(o.mark&&o.mark.includes(name))s.classList.add("mark");
+    if(o.sel===name)s.classList.add("sel");
+    if(o.bad&&o.bad.includes(name))s.classList.add("bad");
+    if(o.dots&&o.dots.includes(name))s.classList.add("dot");
+    const p=pos.b[name];
+    if(o.onSquare){s.type="button";s.dataset.s=name;s.setAttribute("aria-label",name+(p?" "+(p===p.toUpperCase()?"white ":"black ")+NAMES[p.toLowerCase()]:" empty")+(o.dots?.includes(name)?", legal move":""));s.onclick=()=>o.onSquare(name)}
+    if(p){const g=document.createElement("span");g.className="pc "+(p===p.toUpperCase()?"w":"b")+" pk-"+p.toLowerCase();s.appendChild(g)}
+    if(r===7){const c=document.createElement("span");c.className="coord f";c.textContent=FILES[file];s.appendChild(c)}
+    if(f===0){const c=document.createElement("span");c.className="coord r";c.textContent=rank;s.appendChild(c)}
+    el.appendChild(s);
+  }
+  if(o.anim){const [a,b]=o.anim;const to=el.children[idx(b,flip)],pc=to&&to.querySelector(".pc");
+    if(pc){const fa=FILES.indexOf(a[0]),ra=+a[1],fb=FILES.indexOf(b[0]),rb=+b[1];
+      const cs=(flip?-1:1),w=el.clientWidth/8;const dx=(fa-fb)*w*cs,dy=(rb-ra)*w*cs;
+      to.classList.add("moving");pc.style.transform=`translate(${dx}px,${dy}px)`;pc.getBoundingClientRect();
+      requestAnimationFrame(()=>{pc.classList.add("slide");pc.style.transform="";setTimeout(()=>to.classList.remove("moving"),300)})}}
+}
+function idx(sq,flip){const f=FILES.indexOf(sq[0]),r=+sq[1];const col=flip?7-f:f,row=flip?r-1:8-r;return row*8+col}
+
+
+function boardKeyboard(previous){
+  for(const board of document.querySelectorAll("#app .board")){
+    const squares=[...board.querySelectorAll("button.sq")];
+    if(squares.length!==64)continue;
+    let current=squares.find(b=>previous?.board===board.id&&b.dataset.s===previous.square)||squares.find(b=>b.classList.contains("sel"))||squares[0];
+    const select=b=>{current.tabIndex=-1;current=b;current.tabIndex=0};
+    squares.forEach(b=>{b.tabIndex=b===current?0:-1;b.onfocus=()=>select(b)});
+    board.onkeydown=e=>{
+      const i=squares.indexOf(e.target),row=i>>3,col=i%8;
+      const target={ArrowUp:i-(row>0?8:0),ArrowDown:i+(row<7?8:0),ArrowLeft:i-(col>0?1:0),ArrowRight:i+(col<7?1:0)}[e.key];
+      if(i>=0&&target!==undefined){e.preventDefault();e.stopPropagation();squares[target].focus()}
+    };
+    if(previous?.board===board.id&&current.dataset.s===previous.square)current.focus({preventScroll:true});
+  }
+}

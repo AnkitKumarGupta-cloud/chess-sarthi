@@ -81,3 +81,13 @@ The teacher download includes accounts, class records, assignments, and student 
 With the database environment configured, run `node tools/backup.mjs export backup.json`. To validate against a separate empty database, run `node tools/backup.mjs restore backup.json` after switching the database environment. Run it with `--apply` only when ready to write to that isolated database. Test sign-in, progress and assignments on the restored copy before using it.
 
 This release changes how sign-in sessions are verified. Existing users sign in again once. Use **Copy trial invite** on the relevant class instead of the retired shared demo login.
+
+## Verify real services
+
+Use a test batch and a linked parent account in staging. The automated checks use fake Redis, LiveKit and mail and synthetic score-sheet and board data.
+
+1. Schedule a three-week series, reschedule one occurrence, and verify the other start times. Open the current room on two devices as teacher and student. Confirm attendance appears in the teacher’s class view and the linked parent’s weekly report. End the class and check that the student disconnects and an old invite can no longer enter.
+2. With private recording storage configured, record and end a test call. Verify playback is available to the linked parent using a signed link. Verify the R2 bucket still has public access disabled.
+3. Using staging email settings and test inboxes, send one due tournament reminder to two linked accounts. Verify a failed recipient can retry without resending the successful delivery.
+4. On iOS Safari and Android Chrome, open a lesson, puzzle, analysis board and classroom. Verify touch play, promotion, orientation, camera and microphone controls. Turn on offline practice, reload with the network disabled, then reconnect and verify the progress sync.
+5. Check the hosted reader with a synthetic sheet that contains no personal data, and confirm a test analysis can move from the reader to Game Doctor.

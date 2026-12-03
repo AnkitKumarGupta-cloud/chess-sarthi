@@ -1,5 +1,7 @@
-import { handler, HttpError, whoIs, kv, kvPipe, getUser, normUser } from "./_lib.js";
+import { handler, HttpError, whoIs, kv, getUser, normUser } from "./_lib.js";
 import { addAttempts, parseRecord, weakStats } from "./_weak.js";
+import { eraseStudentData, updateRecords } from "./_storage.js";
+import { weeklyAttendance } from "./_attendance.js";
 
 // Every puzzle attempt, so Chess Sathi can find what a child is weak at.
 //  POST   (student)  { attempts: [{ k, id, th, ok, s, t, d }] }  -> saves new attempts (the same k is never saved twice)
@@ -32,20 +34,20 @@ export default handler(async ({ req, body, query }) => {
     if (me.role !== "student") throw new HttpError(403, "Only students' attempts are saved.");
     const list = body && Array.isArray(body.attempts) ? body.attempts.slice(0, 60) : null;
     if (!list) throw new HttpError(400, "No attempts were sent.");
-    if ((+(await kv("GET", "reset:" + me.id)) || 0) > (+body.resetAck || 0)) throw new HttpError(409, "Your data was erased by your parent or teacher.", "reset");
-    const rec = parseRecord(await kv("GET", "at:" + me.id));
-    const saved = addAttempts(rec, list);
-    if (saved) await kv("SET", "at:" + me.id, JSON.stringify(rec));
-    return { saved };
+    const key = "at:" + me.id;
+    return updateRecords([key], ([raw]) => {
+      const rec = parseRecord(raw), saved = addAttempts(rec, list);
+      return { writes: saved ? [[key, JSON.stringify(rec)]] : [], result: { saved } };
+    }, { student: me.id, resetAck: body.resetAck });
   }
   const child = await whose(me, query);
   if (req.method === "DELETE") {
     if (me.role === "student") throw new HttpError(403, "Ask your parent or teacher to erase your data.");
-    await kvPipe([["SET", "reset:" + child.username, Date.now()], ["DEL", "at:" + child.username], ["DEL", "g:" + child.username], ["DEL", "p:" + child.username], ["DEL", "ps:" + child.username], ["DEL", "t:" + child.username]]);
+    await eraseStudentData(child.username);
     return { ok: true };
   }
   if (req.method !== "GET") throw new HttpError(405, "Use GET, POST or DELETE.");
-  const [at, ps, gs] = await Promise.all([kv("GET", "at:" + child.username), kv("GET", "ps:" + child.username), kv("GET", "g:" + child.username)]);
+  const [at, ps, gs, attendance] = await kv("MGET", ...["at:", "ps:", "g:", "attendance:"].map(prefix => prefix + child.username));
   const sum = parse(ps), s = sum && sum.summary ? sum.summary : null;
   return {
     student: { username: child.username, name: child.name, batchName: child.batchName || null },
@@ -54,5 +56,6 @@ export default handler(async ({ req, body, query }) => {
     summary: s ? { xp: s.xp, rank: s.rank, streak: s.streak, puzzlesSolved: s.puzzlesSolved, puzzleRating: s.puzzleRating, lastActive: s.lastActive, week: s.week, bestTest: s.bestTest, tests: s.tests } : null,
     at: sum ? sum.at : null,
     games: (parse(gs) || { list: [] }).list.length,
+    attendance: weeklyAttendance(attendance),
   };
 }, { needs: ["base", "db"] });

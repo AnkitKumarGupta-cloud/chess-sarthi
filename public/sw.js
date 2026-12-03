@@ -1,5 +1,6 @@
-const CACHE = "chess-sathi-learning-v1";
-const CORE = ["/", "/vendor/chess-0.10.3.min.js", "/levels.json?v=3", "/practice.json?v=6"];
+const CACHE = "chess-sathi-learning-v2";
+const CORE = ["/", "/vendor/chess-0.10.3.min.js", "/levels.json?v=3", "/practice.json?v=6",
+  "/app/main.css", "/app/board.js", "/app/catalogs.js", "/app/progress-state.js", "/app/review.js", "/app/main.js"];
 const PRACTICE = ["/stockfish/stockfish-18-lite-single.js", "/stockfish/stockfish-18-lite-single.wasm"];
 const assets = new Set([...CORE, ...PRACTICE].map(path => new URL(path, self.location.origin).pathname));
 
@@ -24,7 +25,7 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     if (url.pathname.startsWith("/stockfish/")) {
-      const saved = await cache.match(request);
+      const saved = await cache.match(request, { ignoreSearch: url.pathname === "/" });
       if (saved) return saved;
     }
     try {
@@ -32,7 +33,7 @@ self.addEventListener("fetch", event => {
       if (response.ok && response.status === 200) await cache.put(request, response.clone());
       return response;
     } catch (error) {
-      const saved = await cache.match(request);
+      const saved = await cache.match(request, { ignoreSearch: url.pathname === "/" });
       if (saved) return saved;
       throw error;
     }

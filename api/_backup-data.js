@@ -1,8 +1,9 @@
 import { kv, kvPipe } from "./_lib.js";
 
 const scopes = {
-  users: ["u:", "p:", "ps:", "at:", "g:", "seen:", "reset:"],
+  users: ["u:", "p:", "ps:", "at:", "g:", "seen:", "reset:", "attendance:"],
   classes: ["c:", "r:"],
+  series: ["series:"],
   assignments: ["as:"],
 };
 const globals = ["tl:ka", "tl:mod", "schema:version"];

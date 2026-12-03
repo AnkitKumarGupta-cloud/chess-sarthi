@@ -57,7 +57,7 @@ Vercel Deployment Protection must stay **off** for `chess-sathi-live`, or studen
 
 ## How to change things
 
-1. Edit the code (main file: `public/index.html`; classroom: `src/class.jsx` + `class.html`; server: `api/*.js`).
+1. Edit the learning app in `public/app/`, the classroom in `src/class.jsx` and `src/classroom.jsx`, or the server in `api/`.
 2. `npm test` (checks the server API with fakes) and `npx vite build`.
 3. Optional local demo: `npm run build && node test/dev-server.mjs` → http://localhost:4173 (teacher password `demo-teacher`).
 4. Push to `main` of `AnkitKumarGupta-cloud/chess-sarthi` → Vercel deploys in ~1 minute.
@@ -66,13 +66,13 @@ Vercel Deployment Protection must stay **off** for `chess-sathi-live`, or studen
 
 | Path | What |
 |---|---|
-| `public/index.html` | The whole main app (all pages, styles, logic) |
+| `public/index.html`, `public/app/` | Learning app shell, styles, board controls, content loading, progress merges and daily review |
 | `public/practice.json` | Practice topics and positions |
 | `public/levels.json` | 115 puzzle levels |
 | `public/worlds/w0..w5.webp` | Puzzle map artwork |
 | `public/stockfish/` | Chess engine (GPLv3, licence included) |
 | `public/mediapipe/` | Background-blur engine for the classroom |
-| `class.html`, `src/class.jsx` | Live classroom page (React + LiveKit) |
+| `class.html`, `src/class.jsx`, `src/classroom.jsx` | Classroom lobby and meeting. The LiveKit meeting code loads after joining |
 | `api/_lib.js` | Login, database, LiveKit tokens, recording helpers |
 | `api/login.js me.js password.js users.js classes.js join.js record.js recordings.js` | Server endpoints |
 | `test/` | API tests, fakes, local demo server |

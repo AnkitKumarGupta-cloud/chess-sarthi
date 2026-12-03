@@ -11,7 +11,7 @@ export const env = {
 export function useEnv(extra = {}) { Object.assign(process.env, env, extra); }
 
 export const db = new Map();     // key -> string | Set
-export const lk = { rooms: {}, egress: {}, calls: [] };
+export const lk = { rooms: {}, participants: {}, egress: {}, calls: [] };
 export const mail = { sent: [], fail: false };      // fake Resend: every email "sent" is kept here
 export const aicf = { html: "", status: 200 };       // fake aicf.in/all-events page
 
@@ -29,6 +29,36 @@ function redis(cmd) {
     case "EXPIRE": return 1;
     case "EVAL": {
       const [count, ...params] = a;
+      if (k.includes("-- create-class-series")) {
+        const [request, index, series, ...keys] = params.slice(0, count);
+        const [digest, seriesId, ...entries] = params.slice(count);
+        if (db.has(request)) return db.get(request);
+        keys.forEach((key, i) => {
+          db.set(key, entries[i * 2]);
+          redis(["SADD", index, entries[i * 2 + 1]]);
+        });
+        db.set(request, digest);
+        redis(["SADD", series, seriesId]);
+        return digest;
+      }
+      if (k.includes("-- write-checked")) {
+        const keys = params.slice(0, count), [watched, ack, ...args] = params.slice(count);
+        const offset = ack === "" ? 0 : 2;
+        if (offset && !db.has(keys[0])) return "missing";
+        if (offset && (+db.get(keys[1]) || 0) > +ack) return "reset";
+        for (let i = 0; i < watched; i++) if (String(db.get(keys[offset + i]) ?? "") !== String(args[i])) return "conflict";
+        keys.slice(offset + watched).forEach((key, i) => {
+          if (args[watched + i * 2] === "del") db.delete(key);
+          else db.set(key, String(args[watched + i * 2 + 1]));
+        });
+        return "ok";
+      }
+      if (k.includes("-- erase-student-data")) {
+        const keys = params.slice(0, count), stamp = Math.max(+params[count], (+db.get(keys[0]) || 0) + 1);
+        db.set(keys[0], String(stamp));
+        keys.slice(1).forEach(key => db.delete(key));
+        return stamp;
+      }
       if (k.includes("-- save-progress")) {
         assert.equal(count, 4);
         const [progress, summary, reset, user, ack, previous, state, report] = params;
@@ -68,6 +98,15 @@ globalThis.fetch = async (url, opts = {}) => {
     const tok = decode(opts.headers.Authorization.replace("Bearer ", "")); assert.equal(tok.iss, env.LIVEKIT_API_KEY);
     const m = u.pathname.replace("/twirp/livekit.", ""), body = JSON.parse(opts.body || "{}"); lk.calls.push(m);
     if (m === "RoomService/ListRooms") { assert.ok(tok.video.roomList); return json(200, { rooms: Object.entries(lk.rooms).map(([name, n]) => ({ name, numParticipants: n })) }); }
+    if (m === "RoomService/ListParticipants") {
+      assert.ok(tok.video.roomAdmin); assert.equal(tok.video.room, body.room);
+      return json(200, { participants: (lk.participants[body.room] || []).map(identity => ({ identity })) });
+    }
+    if (m === "RoomService/RemoveParticipant") {
+      assert.ok(tok.video.roomAdmin); assert.equal(tok.video.room, body.room);
+      lk.participants[body.room] = (lk.participants[body.room] || []).filter(id => id !== body.identity);
+      return json(200, {});
+    }
     if (m === "Egress/StartRoomCompositeEgress") {
       assert.ok(tok.video.roomRecord); assert.ok(body.roomName.startsWith("cs-")); const o = body.fileOutputs[0];
       assert.equal(o.s3.bucket, "recs"); assert.match(o.filepath, /^recordings\/[a-f0-9]{12}\/\d+-[a-f0-9]{16}\.mp4$/);
