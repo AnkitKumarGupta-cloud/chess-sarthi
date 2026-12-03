@@ -1,0 +1,123 @@
+"""Browser checks for the beginner patch, progress recovery, and teacher assignments."""
+import json
+import os
+from uuid import uuid4
+
+from playwright.sync_api import sync_playwright, expect
+
+BASE = os.environ.get("BASE", "http://localhost:4173")
+
+
+def auth(session):
+    return {"Authorization": "Bearer " + session["token"]}
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.environ.get("CHROME") or None)
+    api = playwright.request.new_context(base_url=BASE)
+
+    def login(username, password):
+        response = api.post("/api/login", data={"username": username, "password": password})
+        assert response.ok, response.status
+        return response.json()
+
+    teacher = login("teacher", "demo-teacher")
+    batch = "Browser " + uuid4().hex[:8]
+    response = api.post("/api/users", headers=auth(teacher), data={"name": "Browser Regression", "batch": batch})
+    student_password = response.json()["accounts"][0]
+    student = login(student_password["username"], student_password["password"])
+
+    response = api.post("/api/progress", headers=auth(student), data={
+        "revision": None,
+        "state": {"p0": {"learn": 1}, "sc": {"on": 1, "used": 1},
+                  "lv": {"unlocked": 1, "done": {}, "part": {"1": ["ok", "ok"] + [None] * 8}}},
+        "summary": {"bs": {"rpz": 42, "lv": 108}},
+    })
+    assert response.ok, response.status
+    assignment = api.post("/api/assignments", headers=auth(teacher), data={
+        "title": "First game homework", "batch": batch, "kind": "basics", "due": "2099-12-31",
+    })
+    assert assignment.ok, assignment.status
+
+    ctx = browser.new_context(base_url=BASE, viewport={"width": 390, "height": 844}, service_workers="block")
+    payload = json.dumps({"liveToken": student["token"], "liveUser": student["user"]})
+    ctx.add_init_script(f"if(!localStorage.getItem('targetchess.v2'))localStorage.setItem('targetchess.v2',{json.dumps(payload)})")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto("/")
+    expect(page.get_by_text("First game homework")).to_be_visible()
+    page.wait_for_function("p0().learn && scOn()")
+    assert page.evaluate("async () => { await lvLoad(); return lvPart(1).filter(x=>x==='ok').length; }") == 2
+
+    page.goto("/#basics?step=p")
+    page.get_by_role("button", name="Start: How it moves").click()
+    for start, end in zip(["e2", "e4", "e5", "e6", "e7"], ["e4", "e5", "e6", "e7", "e8"]):
+        page.locator(f'.pb-board [data-s="{start}"]').click()
+        page.locator(f'.pb-board [data-s="{end}"]').click()
+    chooser = page.get_by_role("group", name="Choose a piece")
+    expect(chooser).to_be_visible()
+    chooser.get_by_role("button", name="Knight").click()
+    expect(page.locator('.pb-board [data-s="e8"]')).to_have_accessible_name("e8 white knight")
+    page.locator('.pb-board [data-s="e8"]').focus()
+    page.keyboard.press("ArrowLeft")
+    expect(page.locator('.pb-board [data-s="d8"]')).to_be_focused()
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+
+    page.set_viewport_size({"width": 1280, "height": 850})
+    wide_board = page.locator(".pb-board").bounding_box()
+    assert wide_board["width"] > 500 and wide_board["x"] > 400, wide_board
+    assert page.evaluate("""() => PB_S.length===42 && Object.entries(PB_LV).every(([t, levels]) =>
+      levels.length===6 && levels.every(l=>pbLSolve(t,l.start,l.blk,l.tg,30,l.gd)?.par===l.par)) &&
+      PB_S.every(p=>{const g=new Chess(p.fen);return g.moves({verbose:true}).some(v=>{
+        const m=g.move(v);const won=p.goal(m,g);g.undo();return won;
+      })})""")
+
+    page.evaluate("() => { BAS.mode='pb'; BP.k='q'; pbLvStart(0); }")
+    path = page.evaluate("pbLSolve(BP.k,BP.lv.start,BP.lv.blk,BP.lv.tg,30,BP.lv.gd).path")
+    for start, end in path:
+        page.locator(f'.pb-board [data-s="{start}"]').click()
+        page.locator(f'.pb-board [data-s="{end}"]').click()
+    page.evaluate("location.hash='home'")
+    assert page.evaluate("pbGet('q').lv[0]") == 3
+    page.wait_for_function("progLoaded && !progBusy && !progT")
+    assert api.get("/api/progress", headers=auth(student)).json()["progress"]["state"]["p0"]["pieces"]["q"]["lv"][0] == 3
+
+    page.route("**/levels.json*", lambda route: route.fulfill(status=503, body="fixture outage"))
+    page.goto("/?test=retry#tests")
+    expect(page.get_by_role("button", name="Try again")).to_be_visible()
+    page.unroute("**/levels.json*")
+    page.get_by_role("button", name="Try again").click()
+    expect(page.get_by_role("heading", name="Question 1 of 10")).to_be_visible()
+
+    page.goto("/#drill?t=first-game")
+    expect(page.get_by_role("heading", name="Your first full game")).to_be_visible()
+    page.evaluate("""() => { PRS.g=new Chess('7k/8/5KQ1/8/8/8/8/8 w - - 0 1'); render(); }""")
+    page.locator('#prBoard [data-s="g6"]').click()
+    page.locator('#prBoard [data-s="g7"]').click()
+    expect(page.get_by_text("Checkmate! You won your first game!")).to_be_visible()
+    page.wait_for_function("progLoaded && !progBusy && !progT")
+    assert api.get("/api/assignments", headers=auth(student)).json()["assignments"][0]["status"] == "done"
+
+    page.goto("/#opening?id=scholars")
+    expect(page.locator("#opGuess")).to_be_hidden()
+    page.get_by_role("button", name="Practise recall").click()
+    expect(page.locator("#opTx")).to_be_hidden()
+    page.locator("#opGuess input").fill(page.evaluate("OPL.moves[0]"))
+    page.locator("#opGuess").get_by_role("button", name="Check", exact=True).click()
+    expect(page.locator("#opFeedback")).to_have_text("Correct.")
+    expect(page.locator("#opPos")).to_contain_text("Move 1 of")
+
+    offline = browser.new_context(base_url=BASE)
+    offline.add_init_script(f"if(!localStorage.getItem('targetchess.v2'))localStorage.setItem('targetchess.v2',{json.dumps(payload)})")
+    offline_page = offline.new_page()
+    offline_page.goto("/")
+    offline_page.get_by_role("button", name="Save for offline").click()
+    expect(offline_page.locator("#dlPracticeStatus")).to_have_text("Practice is ready for offline use.", timeout=30_000)
+    offline.set_offline(True)
+    offline_page.goto("/#practice")
+    expect(offline_page.get_by_role("heading", name="Practice makes perfect")).to_be_visible()
+    offline.close()
+
+    assert not errors, errors
+    print("Learning browser checks passed.")

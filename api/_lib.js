@@ -15,11 +15,11 @@ export class HttpError extends Error {
 export function cfg() {
   const e = process.env;
   return {
-    sessionSecret: e.SESSION_SECRET, teacherPassword: e.TEACHER_PASSWORD, demoPassword: e.DEMO_PASSWORD,
+    sessionSecret: e.SESSION_SECRET, teacherPassword: e.TEACHER_PASSWORD,
     dbUrl: e.UPSTASH_REDIS_REST_URL || e.KV_REST_API_URL, dbToken: e.UPSTASH_REDIS_REST_TOKEN || e.KV_REST_API_TOKEN,
     lkUrl: e.LIVEKIT_URL, lkKey: e.LIVEKIT_API_KEY, lkSecret: e.LIVEKIT_API_SECRET,
     rec: { endpoint: e.RECORD_S3_ENDPOINT, bucket: e.RECORD_S3_BUCKET, accessKey: e.RECORD_S3_ACCESS_KEY, secret: e.RECORD_S3_SECRET,
-      region: e.RECORD_S3_REGION || "auto", publicUrl: (e.RECORD_PUBLIC_URL || "").replace(/\/+$/, "") },
+      region: e.RECORD_S3_REGION || "auto" },
   };
 }
 const NEEDS = {
@@ -31,7 +31,7 @@ export function missing(groups) {
   const c = cfg();
   return groups.flatMap((g) => NEEDS[g](c)).filter(([, v]) => !v).map(([k]) => k);
 }
-export const recordingReady = () => { const r = cfg().rec; return !!(r.endpoint && r.bucket && r.accessKey && r.secret && r.publicUrl); };
+export const recordingReady = () => { const r = cfg().rec; return !!(r.endpoint && r.bucket && r.accessKey && r.secret); };
 
 /* ---------- JWT (HS256) ---------- */
 export function signJwt(payload, secret, expiresInSec) {
@@ -129,28 +129,36 @@ export async function checkLogin(usernameRaw, password) {
     const tp = cfg().teacherPassword;
     if (!tp) throw new HttpError(503, "Live classes are not set up yet. Missing settings: TEACHER_PASSWORD", "setup");
     if (sameSecret(password, tp)) user = TEACHER;
-  } else if (username === "demo") {
-    const dp = cfg().demoPassword;
-    if (dp && sameSecret(password, dp)) user = DEMO;
-  } else {
+  } else if (username !== "demo") {
     const rec = await getUser(username);
-    if (rec && checkHash(password, rec.pw)) user = publicUser(rec);
+    if (rec && checkHash(password, rec.pw)) user = rec;
   }
   await throttle(username, !user);
   if (!user) throw new HttpError(401, "That username or password is not right.", "bad-login");
   return user;
 }
-export const sessionToken = (user) => signJwt({ u: user.username, r: user.role }, cfg().sessionSecret, 30 * 24 * 3600);
+const credential = (user) => crypto.createHmac("sha256", cfg().sessionSecret)
+  .update(JSON.stringify([user.username, user.role, user.role === "teacher" ? cfg().teacherPassword : user.pw])).digest("base64url");
+export const sessionToken = (user) => signJwt({ u: user.username, r: user.role, v: credential(user) }, cfg().sessionSecret, 30 * 24 * 3600);
+export const classInvite = (cls) => {
+  const until = new Date(cls.startsAt).getTime() + (cls.durationMin + 30) * 60000;
+  const seconds = Math.max(1, Math.min(7 * 86400, Math.ceil((until - Date.now()) / 1000)));
+  return signJwt({ r: "class-guest", c: cls.id, v: cls.inviteVersion || "" }, cfg().sessionSecret, seconds);
+};
+export function guestForInvite(token, classId) {
+  const invite = verifyJwt(token, cfg().sessionSecret);
+  if (invite?.r !== "class-guest" || invite.c !== classId) throw new HttpError(403, "That invitation expired or belongs to another class.");
+  return { ...DEMO, classId, inviteVersion: invite.v || "" };
+}
 
 // Who is calling? Reads "Authorization: Bearer <session token>".
 export async function whoIs(req) {
   const raw = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
   const t = raw && verifyJwt(raw, cfg().sessionSecret);
   if (!t) throw new HttpError(401, "Please sign in.", "signin");
-  if (t.r === "teacher") return { ...TEACHER, id: "teacher" };
-  if (t.r === "demo") return { ...DEMO, id: "demo" };
-  const rec = await getUser(t.u);
-  if (!rec) throw new HttpError(401, "This account is not active any more. Please sign in again.", "signin");
+  const rec = t.r === "teacher" && t.u === "teacher" ? TEACHER :
+    ["student", "parent"].includes(t.r) ? await getUser(t.u) : null;
+  if (!rec || rec.role !== t.r || t.v !== credential(rec)) throw new HttpError(401, "This session ended. Please sign in again.", "signin");
   return { ...publicUser(rec), id: rec.username };
 }
 // Remember when a student last opened the app, for the teacher's Progress page. Never blocks sign-in.
@@ -162,7 +170,7 @@ export function mustBeTeacher(user) { if (user.role !== "teacher") throw new Htt
 // Batches match even if typed differently: "Batch 1", "batch1" and "BATCH-1" are the same batch.
 export const batchKey = (b) => String(b || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 export const sameBatch = (a, b) => !!batchKey(a) && batchKey(a) === batchKey(b);
-export const canSee = (user, cls) => user.role === "teacher" || user.role === "demo" || sameBatch(user.batch, cls.batch);
+export const canSee = (user, cls) => user.role === "teacher" || (user.role === "demo" ? user.classId === cls.id : sameBatch(user.batch, cls.batch));
 export async function listClasses() {
   const ids = (await kv("SMEMBERS", "classes")) || [];
   if (!ids.length) return [];
@@ -189,7 +197,7 @@ export function joinToken(user, cls) {
   const teacher = user.role === "teacher";
   const grant = { room: cls.roomName, roomJoin: true, canSubscribe: true, canPublish: true, canPublishData: true };
   if (teacher) grant.roomAdmin = true; else grant.canPublishSources = ["camera", "microphone", "screen_share", "screen_share_audio"];
-  return lkToken(user.id, grant, 6 * 3600, { name: user.role === "parent" ? user.name + " (parent)" : user.name, metadata: JSON.stringify({ role: user.role }) });
+  return lkToken(user.id, grant, 5 * 60, { name: user.role === "parent" ? user.name + " (parent)" : user.name, metadata: JSON.stringify({ role: user.role }) });
 }
 async function twirp(service, method, grant, body) {
   const miss = missing(["live"]);
@@ -198,7 +206,7 @@ async function twirp(service, method, grant, body) {
     method: "POST", headers: { Authorization: "Bearer " + lkToken("server", grant, 600), "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   let j = null; try { j = await r.json(); } catch {}
-  if (!r.ok) throw new HttpError(502, "The video service returned an error" + (j && j.msg ? `: ${j.msg}` : ` (${r.status}).`), "video");
+  if (!r.ok) throw Object.assign(new HttpError(502, "The video service returned an error" + (j && j.msg ? `: ${j.msg}` : ` (${r.status}).`), "video"), { upstreamStatus: r.status });
   return j || {};
 }
 // { roomName: number of people } for every room that has someone in it right now.
@@ -210,14 +218,14 @@ export async function liveRooms() {
 }
 
 // Close a class's video room: everyone still in it is disconnected. A room that doesn't exist is fine.
-export async function endRoom(roomName) {
+export async function endRoom(roomName, { strict = false } = {}) {
   try { await twirp("RoomService", "DeleteRoom", { roomCreate: true }, { room: roomName }); }
-  catch (e) { if (!(e instanceof HttpError) || (e.code !== "video" && e.code !== "setup")) throw e; }
+  catch (e) { if (e.upstreamStatus !== 404 && (strict || !(e instanceof HttpError) || (e.code !== "video" && e.code !== "setup"))) throw e; }
 }
 
 /* ---------- Recording (LiveKit Egress -> S3-compatible bucket) ---------- */
 export async function startRecording(cls) {
-  if (!recordingReady()) throw new HttpError(503, "Recording is not set up yet. Missing settings: RECORD_S3_ENDPOINT, RECORD_S3_BUCKET, RECORD_S3_ACCESS_KEY, RECORD_S3_SECRET, RECORD_PUBLIC_URL", "setup");
+  if (!recordingReady()) throw new HttpError(503, "Recording storage is not set up yet.", "setup");
   if (await kv("GET", "e:" + cls.id)) return { already: true };
   const s = cfg().rec, file = `recordings/${cls.id}/${Date.now()}-${crypto.randomBytes(8).toString("hex")}.mp4`;
   const info = await twirp("Egress", "StartRoomCompositeEgress", { roomRecord: true }, {
@@ -241,10 +249,20 @@ export async function stopRecording(cls) {
 }
 export async function recordingsFor(cls, nowLive) {
   // If the teacher left without stopping, wrap the recording up once the room is empty.
-  if (!nowLive && (await kv("GET", "e:" + cls.id))) await stopRecording(cls);
+  if (nowLive === false && (await kv("GET", "e:" + cls.id))) await stopRecording(cls);
   const list = jparse(await kv("GET", "r:" + cls.id)) || [];
-  const base = cfg().rec.publicUrl;
-  return list.map((r, i) => ({ id: r.id, part: i + 1, durationSec: Math.max(1, Math.round((r.endedAt - r.startedAt) / 1000)), url: `${base}/${r.file}` }));
+  if (!list.length) return [];
+  if (!recordingReady()) throw new HttpError(503, "Recording storage is not set up yet.", "setup");
+  const [{ S3Client, GetObjectCommand }, { getSignedUrl }] = await Promise.all([
+    import("@aws-sdk/client-s3"), import("@aws-sdk/s3-request-presigner"),
+  ]);
+  const s = cfg().rec;
+  const client = new S3Client({ endpoint: s.endpoint, region: s.region, forcePathStyle: true,
+    credentials: { accessKeyId: s.accessKey, secretAccessKey: s.secret } });
+  return Promise.all(list.map(async (r, i) => ({
+    id: r.id, part: i + 1, durationSec: Math.max(1, Math.round((r.endedAt - r.startedAt) / 1000)),
+    url: await getSignedUrl(client, new GetObjectCommand({ Bucket: s.bucket, Key: r.file }), { expiresIn: 900 }),
+  })));
 }
 
 /* ---------- Request plumbing ---------- */

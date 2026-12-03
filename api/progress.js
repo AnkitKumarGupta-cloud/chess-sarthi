@@ -1,8 +1,10 @@
-import { handler, HttpError, whoIs, kv, kvPipe, listUsers, seenTimes } from "./_lib.js";
+import { handler, HttpError, whoIs, kv, listUsers, seenTimes } from "./_lib.js";
+import { randomUUID } from "node:crypto";
 import attempts from "./_attempts.js";
 import games from "./_games.js";
 import tournaments from "./_tournaments.js";
 import reminders from "./_reminders.js";
+import assignments from "./_assignments.js";
 
 // Student progress, saved so the teacher can see it and so it follows the student to any device.
 //  POST  (student)  { state, summary }  -> saves both
@@ -36,7 +38,7 @@ function cleanLvs(a) {
 function cleanBs(x) {
   if (!x || typeof x !== "object") return null;
   return { learn: num(x.learn, 1), name: num(x.name, 3), find: num(x.find, 3), timed: num(x.timed, 999), pieces: arr(x.pieces).slice(0, 6).map((v) => num(v, 3)),
-    lv: num(x.lv, 90), rules: num(x.rules, 6), rpz: num(x.rpz, 16), pname: num(x.pname, 3) };
+    lv: num(x.lv, 108), rules: num(x.rules, 6), rpz: num(x.rpz, 42), pname: num(x.pname, 3) };
 }
 function cleanSummary(s = {}) {
   const lt = s.lastTest && typeof s.lastTest === "object" ? s.lastTest : null;
@@ -56,6 +58,15 @@ function cleanSummary(s = {}) {
   };
 }
 
+function repairLegacyBasics(summary, progress) {
+  const p0 = progress?.state?.p0, bs = summary?.bs;
+  if (summary?.practiceTotal === 316) summary.practiceTotal = 382;
+  if (!bs || !p0) return;
+  if (bs.rpz === 16) bs.rpz = num(Object.values(p0.rpz || {}).filter(Boolean).length, 42);
+  if (bs.lv === 90) bs.lv = num("kqrbnp".split("").reduce((total, piece) =>
+    total + arr(p0.pieces?.[piece]?.lv).slice(0,6).reduce((n, stars) => n + num(stars, 3), 0), 0), 108);
+}
+
 const progressHandler = handler(async ({ req, body }) => {
   const me = await whoIs(req);
   if (req.method === "GET") {
@@ -63,7 +74,13 @@ const progressHandler = handler(async ({ req, body }) => {
       const users = (await listUsers()).filter((u) => u.role === "student");
       if (!users.length) return { students: [] };
       const [vals, seen] = await Promise.all([kv("MGET", ...users.map((u) => "ps:" + u.username)), seenTimes(users.map((u) => u.username))]);
-      return { students: users.map((u, i) => { const p = parse(vals[i]); return { ...u, summary: p ? p.summary : null, at: p ? p.at : null, seen: seen[i] }; }) };
+      const students = users.map((u, i) => { const p = parse(vals[i]); return { ...u, summary: p ? p.summary : null, at: p ? p.at : null, seen: seen[i] }; });
+      const legacy = students.filter(s => s.summary?.bs?.lv === 90 || s.summary?.bs?.rpz === 16 || s.summary?.practiceTotal === 316);
+      if (legacy.length) {
+        const old = await kv("MGET", ...legacy.map(s => "p:" + s.username));
+        legacy.forEach((s,i) => repairLegacyBasics(s.summary, parse(old[i])));
+      }
+      return { students };
     }
     // reset = when a parent or the teacher erased this child's data (ms). The phone clears its own copy when it sees a newer one.
     const [p, reset] = await Promise.all([kv("GET", "p:" + me.id), kv("GET", "reset:" + me.id)]);
@@ -71,25 +88,41 @@ const progressHandler = handler(async ({ req, body }) => {
   }
   if (req.method !== "POST") throw new HttpError(405, "Use GET or POST.");
   if (me.role !== "student") throw new HttpError(403, "Only students' progress is saved.");
-  // A phone that has not yet seen the latest "erase" (resetAck older than reset:) must not put the old data back.
-  if ((+(await kv("GET", "reset:" + me.id)) || 0) > (+body.resetAck || 0)) throw new HttpError(409, "Your saved progress was erased by your parent or teacher.", "reset");
+  const keys = ["p:" + me.id, "ps:" + me.id, "reset:" + me.id, "u:" + me.id];
+  const [saved, reset] = await kv("MGET", keys[0], keys[2]);
+  const erased = () => new HttpError(409, "Your saved progress was erased by your parent or teacher.", "reset");
+  if ((+reset || 0) > (+body.resetAck || 0)) throw erased();
+  const current = parse(saved);
+  const revision = current?.revision ?? current?.at ?? null;
+  const changed = () => new HttpError(409, "Progress also changed on another device. Syncing again.", "progress-conflict");
+  if (Object.hasOwn(body, "revision") ? body.revision !== revision : current?.revision != null) throw changed();
   const src = body.state && typeof body.state === "object" ? body.state : null;
   if (!src) throw new HttpError(400, "No progress was sent.");
   const state = {}; for (const k of STATE_KEYS) if (src[k] !== undefined) state[k] = src[k];
   const json = JSON.stringify(state);
-  if (json.length > MAX_STATE) throw new HttpError(413, "Progress is too large to save.");
+  if (Buffer.byteLength(json) > MAX_STATE) throw new HttpError(413, "Progress is too large to save.");
   const at = Date.now();
-  await kvPipe([
-    ["SET", "p:" + me.id, JSON.stringify({ state, at })],
-    ["SET", "ps:" + me.id, JSON.stringify({ summary: cleanSummary(body.summary), at })],
-  ]);
-  return { at };
+  const next = randomUUID();
+  const result = await kv("EVAL", SAVE_PROGRESS, keys.length, ...keys, +body.resetAck || 0, saved || "",
+    JSON.stringify({ state, at, revision: next }), JSON.stringify({ summary: cleanSummary(body.summary || {}), at }));
+  if (result === "reset") throw erased();
+  if (result === "conflict") throw changed();
+  if (result === "missing") throw new HttpError(401, "This account is no longer active.", "signin");
+  return { at, revision: next };
 }, { needs: ["base", "db"] });
+
+const SAVE_PROGRESS = `
+-- save-progress
+if redis.call('EXISTS', KEYS[4]) == 0 then return 'missing' end
+if (tonumber(redis.call('GET', KEYS[3])) or 0) > tonumber(ARGV[1]) then return 'reset' end
+if (redis.call('GET', KEYS[1]) or '') ~= ARGV[2] then return 'conflict' end
+redis.call('MSET', KEYS[1], ARGV[3], KEYS[2], ARGV[4])
+return 'ok'`;
 
 // Vercel's free plan allows 12 serverless functions, so related endpoints share this one.
 // vercel.json rewrites /api/attempts -> /api/progress?x=attempts (the browser still calls /api/attempts).
-const SUB = { attempts, games, tournaments, reminders };
+const SUB = { attempts, games, tournaments, reminders, assignments };
 export default function (req, res) {
   const x = req.query && req.query.x;
-  return x && SUB[x] ? SUB[x](req, res) : progressHandler(req, res);
+  return typeof x === "string" && Object.hasOwn(SUB, x) ? SUB[x](req, res) : progressHandler(req, res);
 }

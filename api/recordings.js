@@ -4,7 +4,7 @@ export default handler(async ({ req, query }) => {
   if (req.method !== "GET") throw new HttpError(405, "Use GET.");
   const me = await whoIs(req);
   const cls = await getClassFor(me, query.classId);
-  let nowLive = false;
+  let nowLive = null;
   try { nowLive = ((await liveRooms())[cls.roomName] || 0) > 0; } catch {}
   return { recordings: await recordingsFor(cls, nowLive) };
 }, { needs: ["base", "db"] });

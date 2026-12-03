@@ -1,4 +1,4 @@
-import { handler, HttpError, whoIs, mustBeTeacher, kv, kvPipe, getUser, putUser, listUsers, seenTimes, hashPassword, newPassword, slug, normUser, validUsername, RESERVED, cfg } from "./_lib.js";
+import { handler, HttpError, whoIs, mustBeTeacher, kv, kvPipe, getUser, putUser, listUsers, seenTimes, hashPassword, newPassword, slug, normUser, validUsername, RESERVED } from "./_lib.js";
 
 async function freeUsername(base) {
   let u = base.slice(0, 24);
@@ -33,7 +33,7 @@ async function addParent(student) {
 // Teacher only: list accounts, add a student, reset a password, delete an account.
 export default handler(async ({ req, body, query }) => {
   mustBeTeacher(await whoIs(req));
-  if (req.method === "GET") { const users = await listUsers(), seen = await seenTimes(users.map((u) => u.username)); return { users: users.map((u, i) => ({ ...u, seen: seen[i] })), demo: cfg().demoPassword ? { username: "demo", password: cfg().demoPassword } : null }; }
+  if (req.method === "GET") { const users = await listUsers(), seen = await seenTimes(users.map((u) => u.username)); return { users: users.map((u, i) => ({ ...u, seen: seen[i] })) }; }
   if (req.method === "DELETE") {
     const u = normUser(query.username);
     const rec = await getUser(u);

@@ -95,7 +95,7 @@ export function updateTournament(t, b) {
     const e = cleanEvent({ name: b.name !== undefined ? b.name : t.name, start: b.start !== undefined ? b.start : t.start, end: b.end !== undefined ? b.end : t.end, place: b.place !== undefined ? b.place : t.place, link: b.link !== undefined ? b.link : t.link });
     if (e) Object.assign(o, { name: e.name, start: e.start, end: e.end, place: e.place, link: e.link });
   }
-  if (o.start !== t.start) o.sent = [];   // a new date means the old reminders no longer apply
+  if (o.start !== t.start) { o.sent = []; delete o.delivered; }
   return o;
 }
 

@@ -29,7 +29,8 @@ assert.equal(stu.username, "rohangupta");
 const lib = await import("../api/_lib.js"); const par = { username: "rohangupta-parent", password: "parentpw1" };
 await lib.putUser({ username: par.username, name: "Rohan Gupta", role: "parent", batch: "beginners-saturday", batchName: "Beginners Saturday", pw: lib.hashPassword(par.password), createdAt: Date.now() }); assert.match(stu.password, /^[a-z2-9]{8}$/);
 const stored = db.get("u:rohangupta"); assert.ok(!stored.includes(stu.password), "password must be stored hashed");
-const S = (await login(stu.username, stu.password)).token, P = (await login(par.username, par.password)).token;
+let S = (await login(stu.username, stu.password)).token;
+const P = (await login(par.username, par.password)).token;
 assert.equal((await login(stu.username, "wrong")).status, 401);
 assert.equal((await call("me", { auth: S })).user.batch, "beginners-saturday");
 // same name again gets a different username
@@ -50,9 +51,10 @@ db.delete("rl:rohangupta-parent");
 assert.equal((await call("password", { method: "POST", auth: S, body: { oldPassword: "wrong", newPassword: "newpass99" } })).status, 401);
 assert.equal((await call("password", { method: "POST", auth: S, body: { oldPassword: stu.password, newPassword: "abc" } })).status, 400);
 assert.equal((await call("password", { method: "POST", auth: S, body: { oldPassword: stu.password, newPassword: "newpass99" } })).status, 200);
+assert.equal((await call("me", { auth: S })).status, 401, "changing password invalidates the old session");
 assert.equal((await login(stu.username, stu.password)).status, 401); assert.equal((await login(stu.username, "newpass99")).status, 200);
 const rs = await call("users", { method: "POST", auth: T, body: { action: "reset", username: stu.username } });
-assert.equal((await login(stu.username, rs.password)).status, 200);
+S = (await login(stu.username, rs.password)).token;
 // teacher can type a password for a student (6-40 characters) or leave it empty to get a random one
 { const k = await call("users", { method: "POST", auth: T, body: { name: "Kabir Mehta", batch: "Beginners Saturday", password: "kabir-2026" } });
   assert.equal(k.status, 200); assert.equal(k.accounts[0].password, "kabir-2026"); assert.equal((await login(k.accounts[0].username, "kabir-2026")).status, 200);
@@ -65,7 +67,9 @@ assert.equal((await login(stu.username, rs.password)).status, 200);
   assert.equal((await call("users", { method: "POST", auth: T, body: { action: "reset", username: stu.username, password: "123" } })).status, 400);
   assert.equal((await login(stu.username, "my-own-pass")).status, 200, "a refused reset leaves the old password working");
   const r2 = await call("users", { method: "POST", auth: T, body: { action: "reset", username: stu.username } });   // empty = random again
-  assert.equal(r2.status, 200); assert.ok(r2.password.length >= 6); assert.equal((await login(stu.username, r2.password)).status, 200);
+  assert.equal(r2.status, 200); assert.ok(r2.password.length >= 6);
+  assert.equal((await call("me", { auth: S })).status, 401);
+  S = (await login(stu.username, r2.password)).token;
   await call("users", { method: "DELETE", auth: T, query: { username: k.accounts[0].username } }); }
 
 // --- classes ---
@@ -97,7 +101,12 @@ assert.equal(Object.keys(lk.egress).length, 1);
 assert.deepEqual((await call("recordings", { query: { classId: c1.id }, auth: S })).recordings, []);   // still recording
 assert.equal((await call("record", { method: "POST", auth: T, body: { classId: c1.id, action: "stop" } })).stopped, true);
 const recs = (await call("recordings", { query: { classId: c1.id }, auth: P })).recordings;
-assert.equal(recs.length, 1); assert.match(recs[0].url, /^https:\/\/pub-demo\.r2\.dev\/recordings\/[a-f0-9]{12}\/\d+-[a-f0-9]{16}\.mp4$/);
+assert.equal(recs.length, 1);
+const playback = new URL(recs[0].url);
+assert.equal(playback.hostname, "acct.r2.cloudflarestorage.com");
+assert.match(playback.pathname, /^\/recs\/recordings\/[a-f0-9]{12}\/\d+-[a-f0-9]{16}\.mp4$/);
+assert.equal(playback.searchParams.get("X-Amz-Expires"), "900");
+assert.ok(playback.searchParams.has("X-Amz-Signature"));
 assert.equal((await call("recordings", { query: { classId: c2.id }, auth: P })).status, 404);   // other batch
 // teacher left without pressing stop: recording is wrapped up once the room is empty
 await call("record", { method: "POST", auth: T, body: { classId: c1.id, action: "start" } }); lk.rooms[c1.roomName] = 0;
@@ -114,7 +123,7 @@ assert.equal((await call("progress", { auth: S })).progress, null);   // nothing
 const saved = await call("progress", { method: "POST", auth: S, body: {
   state: { lv: { unlocked: 3, done: { 1: { stars: 3 } } }, practice: { a: true }, liveToken: "must-not-be-stored", hack: 1 },
   summary: { xp: 75, rank: "Pawn", puzzlesSolved: 12, puzzleLevel: 3, levelsDone: 1, lastTest: { score: 7, total: 10, tier: "Beginner" }, evil: "<script>",
-    lvs: [[1, "3"], [2, "oso--"], [3, "<b>"], "junk", [0, "o"]], bs: { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 9, 2, 1, 0, 3, 3], lv: 12, rules: 4, rpz: 99, pname: 2, evil: 1 },
+    lvs: [[1, "3"], [2, "oso--"], [3, "<b>"], "junk", [0, "o"]], bs: { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 9, 2, 1, 0, 3, 3], lv: 108, rules: 4, rpz: 99, pname: 2, evil: 1 },
     insight: { first: [6, 3, 1, 1], themes: [["fork", 4, 1], ["<b>pin", 3, 3], "junk"], misses: [[2, 4, "s", "2026-11-15"], [1, 0, "<x>", "<img>"]], extra: 1 } } } });
 assert.equal(saved.status, 200); assert.ok(saved.at);
 const mine = (await call("progress", { auth: S })).progress;
@@ -125,7 +134,12 @@ assert.deepEqual(row.summary.insight.first, [6, 3, 1, 1]); assert.deepEqual(row.
 assert.deepEqual(row.summary.insight.misses, [[2, 4, "s", "2026-11-15"], [1, 0, "w", ""]]); assert.equal(row.summary.insight.extra, undefined);
 assert.equal(row.summary.puzzlesSolved, 12); assert.equal(row.summary.lastTest.score, 7); assert.equal(row.summary.evil, undefined);
 assert.deepEqual(row.summary.lvs, [[1, "3"], [2, "oso--"]], "level puzzle list is cleaned");
-assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 3, 2, 1, 0, 3], lv: 12, rules: 4, rpz: 16, pname: 2 }, "chess basics summary is cleaned and limited");
+assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 3, 2, 1, 0, 3], lv: 108, rules: 4, rpz: 42, pname: 2 }, "chess basics summary is cleaned and limited");
+{
+  const writes = await Promise.all([1, 2].map(i => call("progress", { method: "POST", auth: S,
+    body: { revision: saved.revision, state: { ...mine.state, p0: { learn: i } }, summary: row.summary } })));
+  assert.deepEqual(writes.map(r => r.status).sort(), [200, 409], "a simultaneous snapshot must not silently replace the first");
+}
 assert.equal(board.students.some((x) => x.role === "parent"), false, "parents are not listed");
 assert.equal(board.students.find((x) => x.username !== stu.username).summary, null);   // never synced
 // "last opened": set when a student signs in or the app calls /me; null for a student who never signed in
@@ -134,28 +148,42 @@ assert.ok(row.seen > 0); assert.equal(board.students.find((x) => x.username !== 
   const again = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username); assert.ok(again.seen > before);
   const ul = (await call("users", { auth: T })).users; assert.ok(ul.find((x) => x.username === stu.username).seen > 0); }
 
-// --- demo login (one shared, permanent login; password = DEMO_PASSWORD) ---
-delete process.env.DEMO_PASSWORD;
-assert.equal((await login("demo", "ankit@12")).status, 401);                        // off until the setting exists
-assert.equal((await call("users", { auth: T })).demo, null);
-process.env.DEMO_PASSWORD = "ankit@12";
-assert.equal((await login("demo", "wrong")).status, 401);
-const DM = (await login("Demo", "ankit@12")).token;
-assert.equal((await call("me", { auth: DM })).user.role, "demo");
-assert.deepEqual((await call("users", { auth: T })).demo, { username: "demo", password: "ankit@12" });   // teacher sees it to share
-assert.equal((await call("classes", { auth: DM })).classes.length, (await call("classes", { auth: T })).classes.length);   // any class
-assert.equal((await call("join", { method: "POST", auth: DM, body: { classId: c1.id } })).code, "name");     // must type a name
-const j1 = await call("join", { method: "POST", auth: DM, body: { classId: c1.id, name: "  Riya   Shah " } });
-const j2 = await call("join", { method: "POST", auth: DM, body: { classId: c2.id, name: "Kabir" } });
+// --- class-specific trial invitations ---
+process.env.DEMO_PASSWORD = "retired-test-login";
+assert.equal((await login("demo", process.env.DEMO_PASSWORD)).status, 401);
+assert.equal((await call("users", { auth: T })).demo, undefined);
+const trial = (await mk("Beginners Saturday", new Date(Date.now() + 3600000).toISOString())).class;
+const { invite } = await call("classes", { method: "POST", auth: T, body: { action: "invite", classId: trial.id } });
+assert.ok(invite);
+const guest = (id, name) => call("join", { method: "POST", body: { invite, classId: id, name } });
+assert.equal((await guest(trial.id)).code, "name");
+assert.equal((await guest(c2.id, "Kabir")).status, 403);
+const j1 = await guest(trial.id, "  Riya   Shah ");
+const j2 = await guest(trial.id, "Kabir");
 assert.equal(j1.status, 200); assert.equal(j1.userName, "Riya Shah (demo)"); assert.equal(j2.status, 200);
 assert.notEqual(decodeLk(j1.token).sub, decodeLk(j2.token).sub, "two visitors on the demo login get different identities");
-assert.equal((await call("password", { method: "POST", auth: DM, body: { oldPassword: "ankit@12", newPassword: "hacked123" } })).status, 403);
-assert.equal((await call("progress", { method: "POST", auth: DM, body: { state: { lessons: {} } } })).status, 403);
-assert.equal((await call("users", { auth: DM })).status, 403);
-assert.equal((await call("classes", { method: "POST", auth: DM, body: {} })).status, 403);
+assert.equal((await call("me", { auth: invite })).status, 401);
+const edited = await call("classes", { method: "POST", auth: T, body: { action: "edit", classId: trial.id,
+  title: "Rescheduled trial", batch: trial.batchName, startsAt: new Date(Date.now() + 7200000).toISOString(), durationMin: 45 } });
+assert.equal(edited.class.id, trial.id);
+assert.equal((await guest(trial.id, "Kabir")).status, 403, "rescheduling revokes old invitations");
+const invite2 = (await call("classes", { method: "POST", auth: T, body: { action: "invite", classId: trial.id } })).invite;
+lk.rooms[trial.roomName] = 2;
+assert.equal((await call("classes", { method: "POST", auth: T, body: { action: "end", classId: trial.id } })).status, 200);
+assert.equal(lk.rooms[trial.roomName], undefined);
+assert.equal((await call("join", { method: "POST", body: { invite: invite2, classId: trial.id, name: "Kabir" } })).code, "class-ended");
+assert.equal((await call("join", { method: "POST", auth: S, body: { classId: trial.id } })).code, "class-ended");
+await call("classes", { method: "DELETE", auth: T, query: { id: trial.id } });
 // a student called "Demo" or "Teacher" can't take those usernames
 const named = await call("users", { method: "POST", auth: T, body: { name: "Demo", batch: "Beginners Saturday" } });
 assert.notEqual(named.accounts[0].username, "demo");
+
+const assignment = await call("progress", { method: "POST", query: { x: "assignments" }, auth: T,
+  body: { title: "Finish level one", batch: "Beginners Saturday", kind: "level", level: 1, due: "2026-12-18" } });
+assert.equal(assignment.status, 200);
+assert.equal((await call("progress", { query: { x: "assignments" }, auth: S })).assignments[0].status, "done");
+assert.equal((await call("progress", { query: { x: "assignments" }, auth: T })).assignments[0].students.find(s => s.name === stu.name).status, "done");
+assert.equal((await call("progress", { method: "DELETE", query: { x: "assignments", id: assignment.assignment.id }, auth: S })).status, 403);
 
 // --- backup and keep-alive ---
 assert.equal((await call("backup", { auth: S })).status, 403);
@@ -163,6 +191,20 @@ const bk = await call("backup", { auth: T });
 assert.equal(bk.status, 200); assert.ok(bk.data["u:" + stu.username] && bk.data["c:" + c1.id]);
 assert.ok(bk.data["p:" + stu.username], "progress is in the backup");
 assert.ok(!JSON.stringify(bk).includes(stu.password), "no plain-text passwords in the backup");
+{
+  db.set("t:" + stu.username, JSON.stringify({ list: [{ id: "sample" }] }));
+  const { exportBackup, restoreBackup } = await import("../api/_backup-data.js");
+  assert.equal((await exportBackup()).data["t:" + stu.username], undefined);
+  const archive = await exportBackup({ privateData: true }), before = new Map(db);
+  assert.ok(archive.data["t:" + stu.username]);
+  db.clear();
+  assert.equal((await restoreBackup(archive)).applied, false);
+  assert.equal(db.size, 0);
+  await restoreBackup(archive, { apply: true });
+  assert.deepEqual((await exportBackup({ privateData: true })).data, archive.data);
+  await restoreBackup(archive, { apply: true });
+  db.clear(); before.forEach((v,k)=>db.set(k,v));
+}
 assert.equal((await call("keepalive")).ok, true); assert.ok(db.has("keepalive"));
 
 // --- delete ---

@@ -7,12 +7,13 @@
 export const mailReady = () => !!process.env.RESEND_API_KEY;
 
 // Never throws: returns { ok:true } or { ok:false, reason } so one bad address never stops the other reminders.
-export async function sendMail({ to, subject, text }) {
+export async function sendMail({ to, subject, text, idempotencyKey }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, reason: "not-configured" };
   try {
     const r = await fetch("https://api.resend.com/emails", {
-      method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json",
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
       body: JSON.stringify({ from: process.env.MAIL_FROM || "Chess Sathi <onboarding@resend.dev>", to: [to], subject, text }),
     });
     return r.ok ? { ok: true } : { ok: false, reason: "status " + r.status };

@@ -7,7 +7,6 @@ export const env = {
   UPSTASH_REDIS_REST_URL: "https://redis.test", UPSTASH_REDIS_REST_TOKEN: "redis-token",
   LIVEKIT_URL: "wss://demo.livekit.cloud", LIVEKIT_API_KEY: "APIkey123", LIVEKIT_API_SECRET: "lk-secret-lk-secret-lk-secret-00",
   RECORD_S3_ENDPOINT: "https://acct.r2.cloudflarestorage.com", RECORD_S3_BUCKET: "recs", RECORD_S3_ACCESS_KEY: "ak", RECORD_S3_SECRET: "sk",
-  RECORD_PUBLIC_URL: "https://pub-demo.r2.dev",
 };
 export function useEnv(extra = {}) { Object.assign(process.env, env, extra); }
 
@@ -20,7 +19,7 @@ function redis(cmd) {
   const [op, k, ...a] = cmd;
   switch (op.toUpperCase()) {
     case "GET": return db.has(k) ? db.get(k) : null;
-    case "SET": db.set(k, String(a[0])); return "OK";
+    case "SET": if (a[1] === "NX" && db.has(k)) return null; db.set(k, String(a[0])); return "OK";
     case "DEL": return db.delete(k) ? 1 : 0;
     case "SADD": { const s = db.get(k) || new Set(); s.add(a[0]); db.set(k, s); return 1; }
     case "SREM": { const s = db.get(k); return s && s.delete(a[0]) ? 1 : 0; }
@@ -28,6 +27,20 @@ function redis(cmd) {
     case "MGET": return [k, ...a].map((x) => (db.has(x) ? db.get(x) : null));
     case "INCR": { const n = (+db.get(k) || 0) + 1; db.set(k, String(n)); return n; }
     case "EXPIRE": return 1;
+    case "EVAL": {
+      const [count, ...params] = a;
+      if (k.includes("-- save-progress")) {
+        assert.equal(count, 4);
+        const [progress, summary, reset, user, ack, previous, state, report] = params;
+        if (!db.has(user)) return "missing";
+        if ((+db.get(reset) || 0) > ack) return "reset";
+        if ((db.get(progress) || "") !== previous) return "conflict";
+        db.set(progress, state);
+        db.set(summary, report);
+        return "ok";
+      }
+      throw new Error("Unknown Redis script in test");
+    }
     default: throw new Error("fake redis: unsupported " + op);
   }
 }

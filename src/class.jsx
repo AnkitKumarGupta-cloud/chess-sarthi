@@ -21,11 +21,13 @@ function getSignIn() {
     history.replaceState(null, "", location.pathname + location.search);
     return fromApp;
   }
-  try { const s = sessionStorage.getItem("cs.k"); if (s) return s; } catch {}
-  try { return JSON.parse(localStorage.getItem("targetchess.v2") || "{}").liveToken || ""; } catch { return ""; }
+  try { const token = JSON.parse(localStorage.getItem("targetchess.v2") || "{}").liveToken; if (token) return token; } catch {}
+  try { return sessionStorage.getItem("cs.k") || ""; } catch { return ""; }
 }
-const signIn = getSignIn();
 const classId = new URLSearchParams(location.search).get("c") || "";
+const invite = new URLSearchParams(location.hash.slice(1)).get("invite") || "";
+if (invite) history.replaceState(null, "", location.pathname + location.search);
+const signIn = invite ? "" : getSignIn();
 
 async function api(path, body, opts = {}) {
   const r = await fetch("/api" + path, {
@@ -240,8 +242,15 @@ function Classroom({ pass, notify, recording }) {
   const [panel, setPanel] = useState(null); // "chat" | "people" | "puzzle" (teacher) | null
   const [bgOpen, setBgOpen] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [ending, setEnding] = useState(false);
   const clock = useClock(true);
   const isTeacher = pass.isTeacher;
+  const endClass = async () => {
+    if (!window.confirm("End this class for everyone?")) return;
+    setEnding(true);
+    try { await api("/classes", { action: "end", classId }); await room.disconnect(); }
+    catch (e) { notify(e.message, true); setEnding(false); }
+  };
   const canPub = (s) => perms && perms.canPublish && (!perms.canPublishSources.length || perms.canPublishSources.includes(s));
   const shareAllowed = isTeacher || canPub(3); // 3 = screen share in LiveKit's permission list (students may share too)
   const shareSupported = canShareScreen();
@@ -352,7 +361,8 @@ function Classroom({ pass, notify, recording }) {
           <button className={"dbtn hide-sm" + (panel === "people" ? " on" : "")} aria-pressed={panel === "people"} onClick={() => togglePanel("people")}>{I.people}<span className="lbl">People</span>{handsUp ? <span className="badge">{handsUp}</span> : null}</button>
         </div>
         <div className="group">
-          <button className="dbtn leave" onClick={() => room.disconnect()}>{I.leave}<span className="lbl">{isTeacher ? "End / leave" : "Leave"}</span></button>
+          {isTeacher ? <button className="dbtn leave" disabled={ending} onClick={endClass}>{I.leave}<span className="lbl">{ending ? "Ending…" : "End for everyone"}</span></button> : null}
+          <button className="dbtn leave" onClick={() => room.disconnect()}>{I.leave}<span className="lbl">Leave</span></button>
         </div>
       </footer>
       {!isTeacher ? <StudentPuzzle pz={pz} /> : null}
@@ -464,17 +474,25 @@ function App() {
   const [left, setLeft] = useState(false);
   const [recording, setRecording] = useState(false);
   const [av, setAv] = useState(null); // chosen in the lobby: { mic, cam }
-  const stopped = useRef(false);
+  const guestName = useRef("");
 
   useEffect(() => {
-    if (!signIn) { setError("Please sign in on the Chess Sathi website first."); return; }
+    if (!signIn && !invite) { setError("Please sign in on the Chess Sathi website first."); return; }
     if (!classId) { setError("This class link is not complete."); return; }
     join();
   }, []);
   const join = (name) => {
     if (!name) { try { name = sessionStorage.getItem("cs.name") || ""; } catch {} }
-    api("/join", { classId, name }).then((p) => { setNeedName(false); setPass(p); })
+    guestName.current = name;
+    api("/join", { classId, name, invite }).then((p) => { setNeedName(false); setPass(p); })
       .catch((e) => { if (e.code === "name") setNeedName(true); else setError(e.message); });
+  };
+  const enter = async (preferences) => {
+    try {
+      const latest = await api("/join", { classId, name: guestName.current, invite });
+      setPass(latest);
+      setAv(preferences);
+    } catch (e) { setError(e.message); }
   };
 
   const notify = useCallback((text, bad) => setNote({ text, bad, at: Date.now() }), []);
@@ -488,7 +506,7 @@ function App() {
   if (left) return <Wait title="You left the class" text={pass && pass.isTeacher ? "If recording is switched on, the recording shows up on the Live page a few minutes after the class ends." : "See you next class! Recordings, when available, are on the Live page."} back />;
   if (needName) return <NameForm onJoin={join} />;
   if (!pass) return <Wait title="Opening your class…" spin />;
-  if (!av) return <Lobby pass={pass} onJoin={setAv} />;
+  if (!av) return <Lobby pass={pass} onJoin={enter} />;
 
   return (
     <div style={{ height: "100%" }} data-lk-theme="default">
@@ -504,7 +522,6 @@ function App() {
             .catch((e) => { if (e.code !== "setup") notify("Recording didn't start: " + e.message, true); });
         }}
         onDisconnected={() => {
-          if (pass.isTeacher && !stopped.current) { stopped.current = true; api("/record", { classId, action: "stop" }, { keepalive: true }).catch(() => {}); }
           setLeft(true);
         }}
         onError={(e) => notify(e.message || "Connection problem", true)}

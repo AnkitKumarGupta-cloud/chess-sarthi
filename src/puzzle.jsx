@@ -31,6 +31,7 @@ export function sanLine(fen, line) {
 export function Board({ fen, flip, canMove, onMove, last, flash }) {
   const game = useMemo(() => { try { return new Chess(fen); } catch { return null; } }, [fen]);
   const [sel, setSel] = useState(null);
+  const [focused, setFocused] = useState("");
   useEffect(() => setSel(null), [fen]);
   if (!game) return <div className="pzb-bad">That position isn't valid.</div>;
   const targets = sel ? game.moves({ square: sel, verbose: true }).map((m) => m.to) : [];
@@ -46,13 +47,22 @@ export function Board({ fen, flip, canMove, onMove, last, flash }) {
   };
   const ranks = flip ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
   const files = flip ? [...FILES].reverse() : [...FILES];
+  const moveFocus = (event, row, col) => {
+    const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
+    if (!canMove || !step) return;
+    event.preventDefault();
+    const [r, f] = [row + step[0], col + step[1]];
+    if (r >= 0 && r < 8 && f >= 0 && f < 8) event.currentTarget.parentElement.children[r * 8 + f].focus();
+  };
   return (
     <div className="pzb" role="grid" aria-label="Chess board">
       {ranks.map((r, ri) => files.map((f, fi) => {
         const sq = f + r, p = game.get(sq), dark = (FILES.indexOf(f) + r) % 2 === 0;
         const cls = ["pzsq", dark ? "d" : "l", last && last.includes(sq) ? "hi" : "", sel === sq ? "sel" : "", flash && flash.includes(sq) ? "bad" : ""].join(" ");
         return (
-          <button key={sq} className={cls} onClick={() => click(sq)} aria-label={sq + (p ? " " + sideName(p.color) + " " + p.type : "")} tabIndex={canMove ? 0 : -1}>
+          <button key={sq} className={cls} onClick={() => click(sq)} onFocus={() => setFocused(sq)} onKeyDown={(e) => moveFocus(e, ri, fi)}
+            aria-label={sq + (p ? " " + sideName(p.color) + " " + ({ p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" })[p.type] : " empty") + (targets.includes(sq) ? ", legal move" : "")}
+            tabIndex={canMove && (focused === sq || !focused && ri === 0 && fi === 0) ? 0 : -1}>
             {p ? <i className={"pc " + p.color + " pk-" + p.type} /> : null}
             {targets.includes(sq) ? <span className={p ? "cap" : "dotm"} /> : null}
             {fi === 0 ? <em className="rk">{r}</em> : null}
@@ -143,17 +153,19 @@ function castling(fenBoard) {
   if (at("e8") === "k") { if (at("h8") === "r") c += "k"; if (at("a8") === "r") c += "q"; }
   return c || "-";
 }
-export function scanFen(screen, flipped, turn) {
+export function scanFen(screen, flipped, turn, rights = "") {
   const b = placement(screen, flipped);
-  return `${b} ${turn} ${castling(b)} - 0 1`;
+  const allowed = castling(b);
+  const chosen = [..."KQkq"].filter(c => rights.includes(c) && allowed.includes(c)).join("");
+  return `${b} ${turn} ${chosen || "-"} - 0 1`;
 }
-export function scanProblem(screen, flipped, turn) {
+export function scanProblem(screen, flipped, turn, rights = "") {
   const n = (p) => screen.filter((x) => x === p).length;
   if (n("K") !== 1) return n("K") ? "There are two white kings. Fix one of them." : "The white king is missing. Add it.";
   if (n("k") !== 1) return n("k") ? "There are two black kings. Fix one of them." : "The black king is missing. Add it.";
   for (let i = 0; i < 64; i++) if ((i < 8 || i >= 56) && (screen[i] === "P" || screen[i] === "p")) return "A pawn can't stand on the first or last row.";
   const g = new Chess();
-  if (!g.load(scanFen(screen, flipped, turn))) return "That position isn't valid.";
+  if (!g.load(scanFen(screen, flipped, turn, rights))) return "That position isn't valid.";
   const other = new Chess(scanFen(screen, flipped, turn === "w" ? "b" : "w"));
   if (other.in_check()) return `${sideName(turn === "w" ? "b" : "w")} is in check, so it can't be ${sideName(turn)}'s move. Change who moves.`;
   if (g.game_over()) return "The game is already over in this position.";
@@ -214,13 +226,14 @@ function ScreenPosition({ onUse, st, setSt }) {
       <button className="btn wide" onClick={read}>Read the board</button>
     </>
   );
-  const { screen, conf, flipped, turn } = st;
-  const problem = scanProblem(screen, flipped, turn);
+  const { screen, conf, flipped, turn, rights = "" } = st;
+  const problem = scanProblem(screen, flipped, turn, rights);
+  const possibleRights = castling(placement(screen, flipped));
   const tap = (i) => {
     if (tool === null) return;
     const next = screen.slice(); next[i] = next[i] === tool ? "" : tool;
     const c = conf.slice(); c[i] = 1;
-    setSt({ ...st, screen: next, conf: c });
+    setSt({ ...st, screen: next, conf: c, rights: "" });
   };
   const unsure = conf.filter((c) => c < 0.75).length;
   return (
@@ -237,8 +250,8 @@ function ScreenPosition({ onUse, st, setSt }) {
       <div className="pzt-row scan-opts">
         <span>At the bottom</span>
         <div className="tabs2" role="radiogroup" aria-label="Side at the bottom of your screen">
-          <button role="radio" aria-checked={!flipped} aria-selected={!flipped} onClick={() => setSt({ ...st, flipped: false })}>White</button>
-          <button role="radio" aria-checked={flipped} aria-selected={flipped} onClick={() => setSt({ ...st, flipped: true })}>Black</button>
+          <button role="radio" aria-checked={!flipped} aria-selected={!flipped} onClick={() => setSt({ ...st, flipped: false, rights: "" })}>White</button>
+          <button role="radio" aria-checked={flipped} aria-selected={flipped} onClick={() => setSt({ ...st, flipped: true, rights: "" })}>Black</button>
         </div>
       </div>
       <div className="pzt-row scan-opts">
@@ -248,8 +261,16 @@ function ScreenPosition({ onUse, st, setSt }) {
           <button role="radio" aria-checked={turn === "b"} aria-selected={turn === "b"} onClick={() => setSt({ ...st, turn: "b" })}>Black</button>
         </div>
       </div>
+      {possibleRights !== "-" ? <fieldset>
+        <legend>Castling rights</legend>
+        <p className="pzt-meta">A screenshot cannot show whether a king or rook has previously moved. Use FEN or PGN to preserve en passant and other game history.</p>
+        {Object.entries({ K: "White short", Q: "White long", k: "Black short", q: "Black long" }).filter(([key]) => possibleRights.includes(key)).map(([key, name]) =>
+          <label key={key} style={{ display: "block" }}><input type="checkbox" checked={rights.includes(key)}
+            onChange={(e) => setSt({ ...st, rights: e.target.checked ? rights + key : rights.replace(key, "") })} /> {name}</label>
+        )}
+      </fieldset> : null}
       {problem ? <p className="pzt-err">{problem}</p> : null}
-      <button className="btn wide" disabled={!!problem} onClick={() => onUse(scanFen(screen, flipped, turn))}>Use this position</button>
+      <button className="btn wide" disabled={!!problem} onClick={() => onUse(scanFen(screen, flipped, turn, rights))}>Use this position</button>
       <button className="chipbtn" onClick={read}>Read the board again</button>
     </>
   );

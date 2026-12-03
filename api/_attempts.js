@@ -41,7 +41,7 @@ export default handler(async ({ req, body, query }) => {
   const child = await whose(me, query);
   if (req.method === "DELETE") {
     if (me.role === "student") throw new HttpError(403, "Ask your parent or teacher to erase your data.");
-    await kvPipe([["DEL", "at:" + child.username], ["DEL", "g:" + child.username], ["DEL", "p:" + child.username], ["DEL", "ps:" + child.username], ["DEL", "t:" + child.username], ["SET", "reset:" + child.username, Date.now()]]);
+    await kvPipe([["SET", "reset:" + child.username, Date.now()], ["DEL", "at:" + child.username], ["DEL", "g:" + child.username], ["DEL", "p:" + child.username], ["DEL", "ps:" + child.username], ["DEL", "t:" + child.username]]);
     return { ok: true };
   }
   if (req.method !== "GET") throw new HttpError(405, "Use GET, POST or DELETE.");

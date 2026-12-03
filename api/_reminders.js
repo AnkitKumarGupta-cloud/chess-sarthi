@@ -17,7 +17,8 @@ export async function sendDue({ today, send = sendMail, appUrl = "" } = {}) {
   if (!kids.length) return out;
   const vals = await kv("MGET", ...kids.map((k) => "t:" + k.username)), emails = {};
   const addressesFor = async (child) => {
-    if (!emails[child]) emails[child] = (await Promise.all(users.filter((u) => u.role === "parent" && u.child === child).map((p) => getUser(p.username)))).map((r) => r && r.email).filter(Boolean);
+    if (!emails[child]) emails[child] = [...new Set((await Promise.all(users.filter((u) => u.role === "parent" && u.child === child)
+      .map((p) => getUser(p.username)))).map(r => r?.email?.toLowerCase()).filter(Boolean))];
     return emails[child];
   };
   for (let i = 0; i < kids.length; i++) {
@@ -29,12 +30,23 @@ export async function sendDue({ today, send = sendMail, appUrl = "" } = {}) {
       if (!due) continue;
       const to = await addressesFor(kids[i].username);
       if (!to.length) { out.noEmail++; continue; }                 // stays unsent: an address added later can still get it
-      const mail = reminderMail(t, due.left, appUrl); let ok = 0;
+      const mail = reminderMail(t, due.left, appUrl);
+      const delivered = t.delivered ||= {};
       for (const a of to) {
-        const r = await send({ to: a, subject: mail.subject, text: mail.text });
-        if (r.ok) ok++; else if (r.reason === "not-configured") out.notConfigured++; else out.failed++;
+        const key = crypto.createHash("sha256").update(a).digest("hex");
+        if (delivered[key]?.includes(due.day)) continue;
+        const r = await send({ to: a, subject: mail.subject, text: mail.text,
+          idempotencyKey: `tournament/${t.id}/${t.start}/${due.day}/${key}` });
+        if (r.ok) {
+          out.sent++;
+          delivered[key] = [...new Set([...(delivered[key] || []), ...due.mark])];
+          changed = true;
+        } else if (r.reason === "not-configured") out.notConfigured++;
+        else out.failed++;
       }
-      if (ok) { out.sent += ok; t.sent = [...new Set([...(t.sent || []), ...due.mark])]; changed = true; }
+      if (to.every(a => delivered[crypto.createHash("sha256").update(a).digest("hex")]?.includes(due.day))) {
+        t.sent = [...new Set([...(t.sent || []), ...due.mark])]; changed = true;
+      }
     }
     if (changed) await kv("SET", "t:" + kids[i].username, JSON.stringify(rec));
   }

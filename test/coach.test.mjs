@@ -33,7 +33,7 @@ const mistake = (extra = {}) => ({ kind: "mistake", fen: FEN, themes: ["fork"], 
 
 // who may ask, and what must be sent
 assert.equal((await call("coach", { body: mistake() })).status, 401);
-assert.equal((await call("coach", { auth: DM, body: mistake() })).status, 403, "demo visitors cannot use the coach");
+assert.equal((await call("coach", { auth: DM, body: mistake() })).status, 401, "the retired shared login cannot use the coach");
 assert.equal((await call("coach", { auth: S, method: "GET" })).status, 405);
 assert.equal((await call("coach", { auth: S, body: mistake({ fen: "not a fen" }) })).status, 400);
 assert.equal((await call("coach", { auth: S, body: { kind: "mistake", fen: FEN } })).status, 400, "a mistake needs the move");

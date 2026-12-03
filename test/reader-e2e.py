@@ -1,6 +1,6 @@
 # End-to-end tests for the score-sheet reader, with the three reader calls mocked.
 #   npm run build && node test/dev-server.mjs &   then   python3 test/reader-e2e.py
-# Needs: pip install playwright pillow, and Chrome at /usr/bin/google-chrome (or set CHROME).
+# Needs: pip install playwright pillow and playwright install chromium (or set CHROME).
 import json, os, sys, time, io, tempfile
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
@@ -45,6 +45,8 @@ class Mock:
 def new(b, w=390, h=800, mobile=True, role="student", **mock):
     ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=mobile, has_touch=mobile)
     ctx.add_init_script("if(!localStorage.getItem('targetchess.v2'))localStorage.setItem('targetchess.v2', JSON.stringify({liveToken:'t',liveUser:{username:'u',name:'U',role:'%s'}}))" % role)
+    ctx.route("**/api/me", lambda r: r.fulfill(json={"user":{"username":"u","name":"U","role":role}}))
+    ctx.route("**/api/progress", lambda r: r.fulfill(json={"reset": None}))
     m = Mock(ctx, **mock); pg = ctx.new_page(); pg.errs = []; pg.dialogs = []
     pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("console", lambda c: c.type == "error" and pg.errs.append(c.text))
     pg.on("dialog", lambda d: (pg.dialogs.append(d.message), d.accept()))
@@ -61,7 +63,7 @@ def wait(pg, expr, timeout=15000):          # the page's CSP forbids eval, so po
     raise TimeoutError(expr)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--no-sandbox"])
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
 
     # 1. happy path (phone, 390 wide)
     ctx, pg, m = new(b)
@@ -118,14 +120,14 @@ with sync_playwright() as p:
     pg.locator(".sv-b", has_text="+").click(); pg.locator(".sv-b", has_text="+").click()
     w0 = 2.25 * pg.evaluate("document.querySelector('.sv-win').clientHeight") * 0.75; w1 = pg.evaluate("parseFloat(document.querySelector('.sv-img').style.width)"); check("zoom works", abs(w1 - w0) < 3, (w0, w1))
     box = pg.locator(".sv-win").bounding_box(); pg.mouse.move(box["x"] + 100, box["y"] + 100); pg.mouse.down(); pg.mouse.move(box["x"] + 60, box["y"] + 40, steps=4); pg.mouse.up()
-    pg.click("#rdAccept"); check("anchor stored", pg.evaluate("JSON.parse(localStorage.getItem('cs-reader.draft')).anchors.length") == 1)
+    pg.click("#rdAccept"); check("anchor stored", pg.evaluate("JSON.parse(localStorage.getItem('cs-reader.draft:u')).anchors.length") == 1)
     with pg.expect_download() as dl: pg.click("#rdDownload")
     check("download name", dl.value.suggested_filename == "Aarav-S_vs_Rohan-K.pgn", dl.value.suggested_filename)
     pg.click("#rdSave"); check("saved game listed", pg.locator("#rdGames li").count() == 1)
     pg.click("#rdAnalyse"); wait(pg, "document.querySelector('#rdEngine') && /best move|could not/.test(document.querySelector('#rdEngine').textContent)", timeout=30000)
     check("engine gives a line", "best move" in pg.inner_text("#rdEngine"), pg.inner_text("#rdEngine"))
     pg.click("#rdStartOver"); pg.wait_for_timeout(300)
-    check("start over clears", pg.locator("#rdResult").count() == 0 and pg.evaluate("localStorage.getItem('cs-reader.draft')") is None and len(pg.dialogs) == 1)
+    check("start over clears", pg.locator("#rdResult").count() == 0 and pg.evaluate("localStorage.getItem('cs-reader.draft:u')") is None and len(pg.dialogs) == 1)
     check("no console errors (session)", pg.errs == [], pg.errs)
     ctx.close()
 

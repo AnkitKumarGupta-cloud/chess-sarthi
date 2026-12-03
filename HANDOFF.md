@@ -24,7 +24,7 @@ Vercel environment variables (Settings → Environment Variables of `chess-sathi
 | `SESSION_SECRET` | Signs login sessions. Never share. | set |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (+ `KV_URL`, `KV_REDIS_URL`, `KV_REST_API_READ_ONLY_TOKEN`) | Upstash database, added by Vercel when the store was connected | set |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud project | set |
-| `RECORD_S3_ENDPOINT`, `RECORD_S3_BUCKET`, `RECORD_S3_ACCESS_KEY`, `RECORD_S3_SECRET`, `RECORD_PUBLIC_URL` | Cloudflare R2 bucket for recordings | not set (recording is off) |
+| `RECORD_S3_ENDPOINT`, `RECORD_S3_BUCKET`, `RECORD_S3_ACCESS_KEY`, `RECORD_S3_SECRET` | Cloudflare R2 bucket for recordings | not set (recording is off) |
 
 Accounts used: Vercel team "kishkishkish123-7008's projects", GitHub `AnkitKumarGupta-cloud` (repo chess-sarthi), LiveKit Cloud (account "krishna agarwal"), Upstash via Vercel.
 Vercel Deployment Protection must stay **off** for `chess-sathi-live`, or students get a Vercel login wall.
@@ -43,7 +43,7 @@ Vercel Deployment Protection must stay **off** for `chess-sathi-live`, or studen
 - No Sound/Voice buttons: move sounds and lesson voice are always on.
 - **Puzzle in live class** (`src/puzzle.jsx`): the teacher opens **Puzzle** in the classroom, picks a puzzle from any of the 115 levels, or pastes a **PGN** (steps to any move; the game's next moves can fill in the answer) or a **FEN** (plays the answer), and sends it. Every student gets it on their own board; the teacher sees live who solved it, how fast and how many wrong tries. **Show answer to everyone** ends it. Students who join late get the current puzzle. Messages go over LiveKit's data channel (topic `puzzle`), nothing is stored. Test page: `npx vite` then open `/test/harness/puzzle.html` (not deployed).
 - **Puzzle rating:** each puzzle-level puzzle counts once, Elo-style against the puzzle's own difficulty, starting at 600. Score: clean solve 1, used a hint 0.6, one wrong move 0.35, more wrong moves or "show solution" 0, so a hint costs only a few points. Shown as "Your rating" after each puzzle, on the map bar, on Progress and in the teacher's table; a puzzle's own number is shown as "difficulty". Stored in `S.pr`, synced with progress.
-- **Demo login:** one shared, permanent login, username `demo`, password = the `DEMO_PASSWORD` setting in Vercel (set to `ankit@12`). Shown with a WhatsApp message on the teacher's Live tab. It can join any class; every other tab shows a lock; it can't change its password or save progress, and isn't in the progress table. In the classroom each visitor types a name and gets their own identity (`demo-xxxx`), so many can join at once. To change the password, edit `DEMO_PASSWORD` in Vercel and redeploy.
+- **Trial students:** Copy trial invite on an upcoming class. The visitor opens the link and types a name. The invitation only opens that class and expires automatically.
 - **Backups:** teacher's Live tab has **Download backup** (`/api/backup`: every account (passwords hashed), class and student progress as one JSON file). A Vercel Cron calls `/api/keepalive` daily (vercel.json) so the free Upstash database is never archived for inactivity. Also switch on Daily Backup in the Upstash dashboard.
 - **Fast start:** the signed-in user is saved in the browser (`S.liveUser`), so a returning user sees the app at once; `/api/me` is checked once in the background (an expired login signs out). chess.js is served from `/vendor/` (cached for a year), and Google Fonts load without blocking the first paint.
 - **Theme switch** in the profile menu (Auto / Light / Dark). Saved per device in `localStorage` key `cs-theme`; Auto follows the device setting. Applied by a tiny script in `<head>` so there is no flash.
@@ -80,7 +80,7 @@ Vercel Deployment Protection must stay **off** for `chess-sathi-live`, or studen
 
 ## Not done yet / ideas
 
-- Recording: needs a Cloudflare R2 bucket + the five `RECORD_*` variables. LiveKit free plan includes only ~60 recorded minutes a month.
+- Recording: needs a Cloudflare R2 bucket + the `RECORD_S3_*` settings. LiveKit free plan includes only ~60 recorded minutes a month.
 - Mobile app (Expo, separate zip `chess-sathi.zip`): needs `SITE_URL` set in `src/config.js`; not tested on a phone; doesn't have Practice/Puzzle levels yet.
 - Old Vercel projects `chess`, `chess_sathi`, `chess-sathi`, `chess--sathi-yyrr` are unused and can be deleted.
 
@@ -263,3 +263,11 @@ Code: `src/pip.jsx`, used from `src/class.jsx`; styles are the `.pip…` and `.p
 - How: Stockfish scores the position before your move (depth 11, 0.4 s) and after it (the search the computer already does for its reply), from your side, capped at +-6 pawns
   (a move that keeps a clearly won position is "good"). Loss 40 cp or less = good, up to 120 = playable, more = gives up a lot. Costs about 0.4 s extra per move.
 - Not shown on the last move of a chapter (it is judged by the goal) and not for fixed-line lessons (they already say "Not quite").
+
+## Basics update (Dec 3 2026)
+- Basics boards use a two-column layout on wide screens (board sized to window height). Pawn lesson has a promotion picker.
+- Capture it: extra out-of-reach knight/bishop guards (1,1,2,2,3 by round).
+- Guards mechanic (`pbDanger`, `gd` on levels): black pieces that never move; squares they attack are red and off limits; they can't be captured.
+- Move it: rounds ramp from star trails (3, 4) to scattered stars needing detours, then 1 and 2 guards. Pawn keeps trails.
+- Star levels: 6 per piece (king now 6). Levels 3-6 have guards that force a longer route; every par re-checked by `pbLSolve`.
+- Special rules: 7th "Guard round" puzzle per rule (c7, e7, p7, k7, m7, s7), checked with python-chess and chess.js.

@@ -1,7 +1,7 @@
 // Score-sheet reader: the screen. All text from the model or the user is put on the page with
 // textContent (never as HTML), so markup in a name or a move can never run.
 import * as L from "./logic.js";
-import { readSheet, preparePhoto, checkCount, PhotoError, draft, games } from "./api.js";
+import { readSheet, preparePhoto, checkCount, PhotoError, readerStorage } from "./api.js";
 import { SheetViewer } from "./viewer.js";
 
 /* ---------- tiny DOM helper ---------- */
@@ -32,10 +32,16 @@ viewer.onFull = () => openFull();
 let photoUrls = [];
 const setPhotos = (urls) => { photoUrls.forEach((u) => URL.revokeObjectURL(u)); photoUrls = urls; viewer.setPages(urls); };
 const persist = () => { if (st.session) draft.save(st.session); };
+let account=null, draft, games;
 
 /* ---------- who may use it: signed-in students and coaches, not the demo login ---------- */
 function access() {
-  try { const S = JSON.parse(localStorage.getItem("targetchess.v2")) || {}; if (!S.liveToken) return "out"; return S.liveUser && S.liveUser.role === "demo" ? "demo" : "ok"; } catch { return "out"; }
+  try {
+    const s = JSON.parse(localStorage.getItem("targetchess.v2")) || {};
+    if (s.liveUser?.role === "demo") return "demo";
+    if (s.liveUser?.role === "parent") return "parent";
+    return account && s.liveToken === account.token ? "ok" : "out";
+  } catch { return "out"; }
 }
 
 /* ---------- reading ---------- */
@@ -46,7 +52,7 @@ async function startRead(files, add) {
     files = [...files];
     if (!files.length) throw new PhotoError("Choose a photo of the score sheet first.");
     checkCount(files.length + (add && st.session ? st.session.pages : 0));
-    const ready = []; for (const f of files) ready.push(await preparePhoto(f));      // every file is checked before anything is uploaded
+    const ready = []; for (const f of files) ready.push(await preparePhoto(f, (st.trimTop||0)/100));
     if (!add) { closeFull(); await draft.clear(); st.session = null; setPhotos([]); st.lastKey = null; }
     let done = 0;
     for (const p of ready) {
@@ -285,6 +291,10 @@ function outputCard() {
       h("label", { class: "rd-fld inline" }, h("span", { text: "Result" }), h("select", { id: "rdResultSel", onchange: (e) => { st.result = e.target.value; renderOutput(); } }, [["*", "Not finished / unknown"], ["1-0", "White won"], ["0-1", "Black won"], ["1/2-1/2", "Draw"]].map(([v, t]) => h("option", { value: v, text: t, selected: st.result === v })))),
       h("button", { id: "rdCopy", class: "rd-btn ghost", type: "button", text: "Copy PGN", onclick: async (e) => { try { await navigator.clipboard.writeText(pgn); e.target.textContent = "Copied"; } catch { e.target.textContent = "Select the text below to copy"; } } }),
       h("button", { id: "rdDownload", class: "rd-btn ghost", type: "button", text: "Download PGN", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([pgn], { type: "application/x-chess-pgn" })), download: L.pgnFileName(s) }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); } }),
+      h("button", { class: "rd-btn ghost", type: "button", text: "Review with Game Doctor", disabled: line.length < 2, onclick: () => {
+        sessionStorage.setItem("cs-reader.toDoctor", JSON.stringify({ owner: account.username, pgn }));
+        location.href = "/#doctor";
+      } }),
       h("button", { id: "rdSave", class: "rd-btn ghost", type: "button", text: "Save to my games", onclick: (e) => { games.add({ id: Date.now().toString(36), title: `${s.white || "?"} – ${s.black || "?"}`, event: s.tournament, date: L.localDate(), moves: line.length - 1, pgn }); e.target.textContent = "Saved"; renderGames(); } })),
     h("pre", { class: "rd-pgn", id: "rdPgn", text: pgn }),
     s.rawText ? h("details", { class: "rd-dec" }, h("summary", { text: "What the reader saw (raw text)" }), h("pre", { class: "rd-pgn", text: s.rawText })) : null);
@@ -328,12 +338,16 @@ function render() {
   const head = h("header", { class: "rd-top" }, h("a", { class: "rd-back", href: "/", text: "← Chess Sathi" }), h("div", { class: "rd-title" }, h("span", { class: "rd-logo" }, icon("frame")), h("h1", { text: "Score-sheet reader" })));
   document.body.classList.toggle("fs-open", st.full);
   if (who !== "ok") {
-    return root.replaceChildren(head, h("section", { class: "rd-card" }, h("h2", { text: who === "demo" ? "For Chess Sathi students" : "Please sign in" }),
-      h("p", { class: "rd-m", text: who === "demo" ? "The score-sheet reader opens when you join Chess Sathi. Ask your coach after class." : "Sign in to Chess Sathi first, then come back to this page." }),
+    return root.replaceChildren(head, h("section", { class: "rd-card" }, h("h2", { text: who === "demo" || who === "parent" ? "For Chess Sathi students" : "Please sign in" }),
+      h("p", { class: "rd-m", text: who === "demo" || who === "parent" ? "Students and teachers can use the score-sheet reader." : "Sign in to Chess Sathi first, then come back to this page." }),
       h("a", { class: "rd-btn", href: "/", text: who === "demo" ? "Back to Chess Sathi" : "Go to sign in" })));
   }
   const s = st.session;
-  root.replaceChildren(...[head, st.resume && !s ? resumeCard() : null, s ? resultCard() : null, s ? reviewCard() : null, captureCard(), s ? outputCard() : null, gamesCard(), st.full && s ? fullOverlay() : null].filter(Boolean));
+  const uploadNotice = h("section", { class: "rd-card" },
+    h("p", { class: "rd-m", text: "Photos are sent to a reader hosted on Hugging Face. Cover names or other private details before scanning. You can also type moves without uploading a photo." }),
+    h("label", { class: "rd-fld" }, h("span", { text: "Trim the top of each photo before upload (0–30%)" }),
+      h("input", { type: "number", min: 0, max: 30, value: st.trimTop||0, oninput: e => { st.trimTop = +e.target.value; } })));
+  root.replaceChildren(...[head, st.resume && !s ? resumeCard() : null, s ? resultCard() : null, s ? reviewCard() : null, uploadNotice, captureCard(), s ? outputCard() : null, gamesCard(), st.full && s ? fullOverlay() : null].filter(Boolean));
   viewer.fullBtn.hidden = st.full;
   if (s) {
     follow(); viewer.apply();
@@ -345,5 +359,26 @@ function render() {
 }
 
 /* ---------- start ---------- */
-st.resume = draft.load();
-render();
+async function openReader() {
+  try {
+    const s = JSON.parse(localStorage.getItem("targetchess.v2")) || {};
+    if (!s.liveToken || !["student", "teacher"].includes(s.liveUser?.role)) return;
+    const headers = { Authorization: "Bearer " + s.liveToken };
+    const response = await fetch("/api/me", { headers });
+    if (!response.ok) return;
+    const { user } = await response.json();
+    if (!["student", "teacher"].includes(user?.role) || user.username !== s.liveUser.username) return;
+    const storage = readerStorage(user.username);
+    if (user.role === "student") {
+      const progress = await fetch("/api/progress", { headers });
+      if (progress.ok) await storage.acknowledgeReset((await progress.json()).reset);
+    }
+    account = { username: user.username, token: s.liveToken };
+    ({ draft, games } = storage);
+    st.resume = draft.load();
+  } catch (e) {
+    account = null;
+  } finally { render(); }
+}
+addEventListener("storage", e => { if (e.key === "targetchess.v2" && access() !== "ok") location.reload(); });
+openReader();

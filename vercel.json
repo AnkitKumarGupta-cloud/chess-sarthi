@@ -24,6 +24,10 @@
     {
       "source": "/api/tournaments",
       "destination": "/api/progress?x=tournaments"
+    },
+    {
+      "source": "/api/assignments",
+      "destination": "/api/progress?x=assignments"
     }
   ],
   "headers": [

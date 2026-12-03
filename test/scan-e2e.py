@@ -42,7 +42,7 @@ def read_board(pg):
 
 ok = True
 with sync_playwright() as p:
-    br = p.chromium.launch()
+    br = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     for fname, fen, flipped in CASES:
         pg = br.new_page(viewport={"width": 1400, "height": 1000})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -84,9 +84,9 @@ with sync_playwright() as p:
         pg.wait_for_timeout(300)
         sent = [m for m in pg.evaluate("window.__log") if m["msg"].get("t") == "start"]
         fen_sent = sent[-1]["msg"]["fen"] if sent else ""
-        good = fen_sent.split(" ")[0] == fen and fen_sent.split(" ")[1] == "w"
+        good = fen_sent.split(" ")[:4] == [fen, "w", "-", "-"]
         print(f"  sent: {fen_sent}  {'OK' if good else 'FAIL'}; page errors: {errs or 'none'}")
         ok = ok and good and not errs
-        pg.screenshot(path=f"/tmp/scan-{fname}")
+        if os.environ.get("SCAN_SCREENSHOTS"): pg.screenshot(path=os.path.join(os.environ["SCAN_SCREENSHOTS"], f"scan-{fname}"))
     br.close()
 print("ALL OK" if ok else "FAILED"); sys.exit(0 if ok else 1)
