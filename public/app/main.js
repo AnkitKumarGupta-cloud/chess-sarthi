@@ -2492,8 +2492,7 @@ function pbBFS(t,from){const d={[from]:0},q=[from];while(q.length){const s=q.shi
 const pbRI=n=>Math.random()*n|0;
 const pbStart=(t,home)=>t==="p"?BF[pbRI(8)]+(home?2:2+pbRI(4)):BF[pbRI(8)]+(1+pbRI(8));
 const pbEmpty=B=>{let s;do{s=BF[pbRI(8)]+(1+pbRI(8))}while(B[s]);return s};
-const pbBlackType=r=>{let t;do{t="pnbrq"[pbRI(5)]}while(t==="p"&&(r===1||r===8));return t};
-let BP={gd:[],dz:[],hist:[],lv:null,li:0,ds:"",dw:[],bp:[],blk:[],anim:null,gone:null,pop:"",born:null,hint:false,chain:[],ci:0,cs:0,clen:2,fadv:false,pi:0,sg:null,ss:"",spp:null,spDone:false,hintSq:[],v:"hub",k:"",g:"",r:0,n:5,ok:0,miss:false,B:{},sq:"",sel:false,tgt:"",good:"",caps:[],stars:[],par:0,moves:0,msg:"",bad:"",okSq:"",lock:false,fin:null,rule:"",fr:0,rp:"",q:[],i:0,st:"n",nok:true,opts:[],cor:"",pick:"",dm:[]};
+let BP={gd:[],dz:[],hist:[],lv:null,li:0,ds:"",dw:[],bp:[],blk:[],anim:null,gone:null,pop:"",born:null,hint:false,chain:[],ci:0,cs:0,fadv:false,pi:0,sg:null,ss:"",spp:null,spDone:false,hintSq:[],v:"hub",k:"",g:"",r:0,n:5,ok:0,miss:false,B:{},sq:"",sel:false,tgt:"",good:"",caps:[],stars:[],par:0,moves:0,msg:"",bad:"",okSq:"",lock:false,fin:null,rule:"",fr:0,rp:"",q:[],i:0,st:"n",nok:true,opts:[],cor:"",pick:"",dm:[]};
 /* Animations: o.anim=[[from,to],...] slides the piece that now stands on "to"; o.gone={sq:piece} fades a captured piece;
    o.born=[sq] pops in new pieces; o.pop=sq pops a collected star. They are only set for the render right after a move. */
 function pbBoard(o){let h="";const B=o.B||{},dots=o.dots||[],caps=o.caps||[],stars=o.stars||[],hi=o.hi||[],born=o.born||[],gone=o.gone||{},mv={};
@@ -2555,41 +2554,65 @@ function pbLearn(){const x=pbPD(BP.k),lt=BP.lt||x.t,m=BP.sel?pbMoves(lt,"w",BP.s
     <div class="bas-chips"><button class="chip" data-p="learn">Start again</button></div>
     <button class="btn big" data-p="learned">I got it. Practice!</button></section>`}
 /* games: 5 rounds (3 for the stars game). A round counts when it has no mistake. */
-/* Capture it: every step is a fresh, tidy board. Your piece can take 2 to 4 black pieces; exactly ONE of them is not guarded.
-   "Guarded" is checked with your piece already gone from its square, so a guard hiding behind it counts too, and the king
-   never starts in check and never captures into check. Rounds get harder: 2, 2, 3, 3, 4 pieces to choose from, plus 1, 1, 2, 2, 3 extra knight/bishop guards out of reach. */
+/* Each hand-designed capture drill lists the start, two safe captures in order, then Black's pieces.
+   For example, "pe4" places a black pawn on e4. Both captures are played on the same board. */
+const PB_CAPTURE = {
+  k: [
+    "d4 e4 f4 pe4 pf4 ne5 pd6",
+    "f3 f4 f5 pf4 pf5 ne4 pd5",
+    "d4 e4 f4 pe4 pf4 ne5 pd6 pd3 rd1",
+    "e5 d5 c5 pd5 pc5 nd6 pe7 pe4 re2",
+    "d5 e5 f5 pe5 pf5 ne6 pd7 pd4 rd2 pf4 bh6",
+  ],
+  q: [
+    "d4 h4 h7 ph4 ph7 pd2 rc2 pf6 pe7",
+    "e5 a5 a2 pa5 pa2 pe7 rf7 pc3 pd4 rd6",
+    "d4 h4 h7 ph4 ph7 pd2 rc2 pf6 pe7 ph2 rg2",
+    "e4 e7 b7 pe7 pb7 pe2 rf2 pd5 pc6 ng7 rh7 rh8",
+    "d5 h5 h2 ph5 ph2 pd7 rc7 pf3 pe4 rf4 ph7 rg7 pb5 ra5",
+  ],
+  r: [
+    "d4 d6 f6 pd6 pf6 pd2 rc2 pb6 ra6",
+    "e5 e3 c3 pe3 pc3 pe7 rf7 pg3 rh3",
+    "d4 d6 f6 pd6 pf6 pd2 rc2 pb6 ra6 nd8 rb8",
+    "e5 b5 b2 pb5 pb2 pg5 rh5 pb7 ra7 pe2 pf3",
+    "d4 d6 f6 pd6 pf6 pd2 rc2 pb6 ra6 nd8 rb8 pb4 ra4 pd7 re7",
+  ],
+  b: [
+    "d4 f6 h4 pf6 ph4 pb2 rb1 nd8 rb8",
+    "e5 c3 a5 pc3 pa5 pg7 rg8 ne1 ng2",
+    "d4 f6 h4 pf6 ph4 pb2 rb1 nd8 rb8 ng7 rg8",
+    "e4 c6 a4 pc6 pa4 pg2 rg1 ne8 ng7 nb7 rb8",
+    "d5 f3 h5 pf3 ph5 pb7 rb8 nd1 nb2 ng2 rg1 pb3 pa4",
+  ],
+  n: [
+    "d4 f5 h6 pf5 ph6 pc2 pd3 pe7 re8",
+    "e5 c4 a3 pc4 pa3 pf7 pe8 pd2 rd1",
+    "d4 f5 h6 pf5 ph6 pc2 pd3 pe2 pe7 re8",
+    "e5 c4 a5 pc4 pa5 pg4 ph5 pd7 pc8 pa3 ra2 pd2 rd1",
+    "d4 f5 h6 pf5 ph6 pc2 pd3 pe2 pe7 re8 pg3 rh3 ph4",
+  ],
+  p: [
+    "d3 e4 f5 pe4 rf5 pc4 pb5 nd5 rd7",
+    "e3 d4 c5 pd4 rc5 pf4 pg5 ne5 re7",
+    "c3 d4 e5 nd4 ne5 bb4 pa5 nc5 rc7",
+    "f4 e5 d6 re5 nd6 ng5 bh6 nf6 pg7",
+    "d4 e5 f6 qe5 nf6 bc5 pb6 nd6 rb6",
+  ],
+};
 const PB_VAL={p:1,n:3,b:3,r:5,q:9};
-function pbGuards(B,s,skip){return Object.keys(B).filter(g=>g!==s&&g!==skip&&B[g][0]==="b"&&pbAtt(B[g][1].toLowerCase(),"b",g,B).includes(s))}
-function pbCapStep(t,sq,want){
-  const W="w"+t.toUpperCase(),pick=(r,noQ)=>{let ty;do{ty="pnbrq"[pbRI(5)]}while((ty==="p"&&(r===1||r===8))||(ty==="q"&&noQ));return ty};
-  for(let n=0;n<800;n++){
-    const B={[sq]:W},att=shuffle(pbAtt(t,"w",sq,B)),k=Math.min(want,att.length);if(k<2)return false;
-    let q=false;const tg=att.slice(0,k);
-    tg.forEach(x=>{const ty=pick(+x[1],q);if(ty==="q")q=true;B[x]="b"+ty.toUpperCase()});
-    const good=tg[pbRI(k)],G={};let fail=false;
-    for(const x of tg){if(x===good)continue;const off={...B};delete off[sq];
-      if(pbGuards(off,x).length){G[x]=pbGuards(off,x);continue}
-      let ok=false;for(let m=0;m<60&&!ok;m++){const g=pbEmpty(B),ty=pick(+g[1],q),T={...B,[g]:"b"+ty.toUpperCase()};delete T[sq];
-        if(pbAtt(ty,"b",g,T).includes(x)){B[g]="b"+ty.toUpperCase();if(ty==="q")q=true;ok=true}}
-      if(!ok){fail=true;break}}
-    if(fail)continue;
-    /* extra sneaky guards: knights and bishops that stand out of reach and protect the wrong choices (more in later rounds) */
-    const ex=[1,1,2,2,3][BP.r]??2;let placed=0;
-    for(let m=0;m<200&&placed<ex;m++){const g=pbEmpty(B),ty=Math.random()<.5?"n":"b",T={...B,[g]:"b"+ty.toUpperCase()};delete T[sq];
-      const hits=pbAtt(ty,"b",g,T);if(hits.includes(good)||!tg.some(x=>x!==good&&hits.includes(x)))continue;
-      if(pbAtt(t,"w",sq,{...B,[g]:"bP"}).includes(g))continue;              /* the extra guard itself can not be taken */
-      if(t==="k"&&hits.includes(sq))continue;
-      B[g]="b"+ty.toUpperCase();placed++}
-    if(placed<ex)continue;
-    const off={...B};delete off[sq];
-    const cp=pbMoves(t,"w",sq,B).cp;
-    if(cp.length!==k||!tg.every(x=>cp.includes(x)))continue;            /* only the planned pieces can be taken */
-    if(t==="k"&&pbGuards(off,sq).length)continue;                         /* king may not start in check */
-    const free=cp.filter(x=>!pbGuards(off,x).length);
-    if(free.length!==1||free[0]!==good)continue;
-    cp.forEach(x=>G[x]=pbGuards(off,x));
-    BP.B=B;BP.sq=sq;BP.caps=cp;BP.good=good;BP.cg=G;BP.born=Object.keys(B).filter(x=>x!==sq);BP.ghi=[];BP.sel=false;return true}
-  return false}
+function pbCaptureBoard(t,round){
+  const [start,first,second,...pieces]=PB_CAPTURE[t][round].split(" ");
+  const board=Object.fromEntries(pieces.map(([type,file,rank])=>[file+rank,"b"+type.toUpperCase()]));
+  return {start,board:{...board,[start]:"w"+t.toUpperCase()},solution:[first,second]};
+}
+function pbCapStep(){
+  const off={...BP.B};delete off[BP.sq];
+  BP.caps=pbMoves(BP.k,"w",BP.sq,BP.B).cp;
+  BP.good=BP.captureSolution[BP.cs];
+  BP.cg=Object.fromEntries(BP.caps.map(s=>[s,Object.keys(off).filter(g=>g!==s&&off[g][0]==="b"&&pbAtt(off[g][1].toLowerCase(),"b",g,off).includes(s))]));
+  BP.ghi=[];BP.sel=false;
+}
 function pbStarRound(t){
   for(let n=0;n<400;n++){
     const sq=pbStart(t,true),[f0,r0]=pbXY(sq);let st;
@@ -2635,16 +2658,22 @@ function pbDTap(s){const t=BP.k,T="w"+t.toUpperCase(),n=NAMES[t];
     BP.msg=dm<=0?`Perfect! All pawns in ${BP.moves} moves!`:dm===1?`Good! ${BP.moves} moves. The best is ${BP.par}.`:`${BP.moves} moves. The best is ${BP.par}. Try to beat it next round!`;render();basLater(pbNext,good?900:1900);return}
   BP.msg="";render()}
 function pbRound(){const t=BP.k,W="w"+t.toUpperCase();BP.sel=false;BP.miss=false;BP.hint=false;BP.bad="";BP.okSq="";BP.lock=false;BP.msg="";BP.caps=[];BP.stars=[];BP.good="";BP.tgt="";BP.anim=null;BP.gone=null;BP.pop="";BP.born=null;BP.ghi=[];
-  BP.gd=[];BP.dz=[];
+  BP.gd=[];BP.dz=[];BP.hintSq=[];
   if(BP.g==="m"){const R=pbMoveRound(t,BP.r);BP.sq=R.sq;BP.B={[R.sq]:W};R.gd.forEach(g=>BP.B[g.sq]="b"+g.t.toUpperCase());BP.gd=R.gd;BP.dz=pbDanger(R.gd);
     BP.chain=R.ch;BP.ci=0;BP.tgt="";BP.par=R.par;BP.moves=0}
   else if(BP.g==="d"){if(!pbDoubleRound(t))pbDoubleRound(t)}
-  else if(BP.g==="c"){BP.cs=0;BP.clen=2;BP.cw=[2,2,3,3,4][BP.r]||3;for(let i=0;i<30;i++){if(pbCapStep(t,pbStart(t),BP.cw))break}}
-  else pbStarRound(t)}
+  else if(BP.g==="c"){
+    const {start,board,solution}=pbCaptureBoard(t,BP.r);
+    BP.sq=start;BP.B=board;BP.cs=0;BP.captureSolution=solution;pbCapStep();
+  }
+  else pbStarRound(t);
+  if(BP.g==="m"||BP.g==="s")BP.starStart={sq:BP.sq,board:{...BP.B},targets:[...(BP.g==="m"?BP.chain:BP.stars)]};
+}
 /* Move it, 5 rounds that ramp up:
    1-2: a trail of 3 then 4 stars, each one move from the last. 3: 3 scattered stars that need a detour.
    4: 4 stars and one black guard. 5: 5 stars and two guards. Guarded squares are off limits (the pawn only gets trails). */
 function pbMoveRound(t,r){
+  if(t==="k"&&r===0)return {sq:"c3",ch:["b4","c4","d3"],par:3,gd:[]};
   const trail=n=>{for(let a=0;a<200;a++){const sq=pbStart(t,t==="p"),ch=[];let cur=sq;
       for(let i=0;i<n;i++){const mv=pbMoves(t,"w",cur,{}).mv.filter(x=>x!==sq&&!ch.includes(x));if(!mv.length)break;cur=mv[pbRI(mv.length)];ch.push(cur)}
       if(ch.length===n||a>150)return {sq,ch,par:ch.length,gd:[]}}};
@@ -2669,15 +2698,81 @@ function pbFinish(){const pct=Math.round(BP.ok/BP.n*100),e=pbE(BP.k),old=e.pct||
   BP.fin={pct,stars:basStarN(pct),lesson:e.pct,pass:e.pct>=80,bonus:BP.g==="d"};
   if(old<80&&e.pct>=80)celebrate("star","Lesson passed!",PB_P[i+1]?"Next: "+PB_P[i+1].name:"Next: Special rules");
   render()}
-function pbGame(){const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,D=g==="d",ssq=D?BP.ds:(BP.sel?BP.sq:""),sel=!!ssq,m=ssq?pbMoves(BP.k,"w",ssq,BP.B):{mv:[],cp:[]};
-  const title=D?(BP.k==="k"?"Capture all 3 pawns":`Capture all 3 pawns with your two ${n}s`):g==="m"?(BP.gd.length?"Grab the stars. Keep off the red squares!":`Grab all the stars. Best: ${BP.par} moves`):g==="c"?"Capture the piece nobody guards":`Collect every star. Best: ${BP.par} moves`;
-  const side=D?`Moves ${BP.moves} · Best ${BP.par}`:g==="s"?"Moves "+BP.moves:g==="m"?`Moves ${BP.moves} · Best ${BP.par}`:`Capture ${Math.min(BP.cs+1,BP.clen)} of ${BP.clen}`;
-  const dots=g==="s"||D?m.mv:(g==="m"&&BP.hint?m.mv.filter(y=>!(BP.dz||[]).includes(y)):[]),caps=g==="c"||D?m.cp:[];
-  return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>${side}</span></div>
-    <div class="bar"><i style="width:${(BP.r+1)/BP.n*100}%"></i></div><h2 class="bas-target">${title}</h2>
-    ${pbBoard({B:BP.B,sel:ssq,dots,caps,hi:g==="c"?BP.ghi||[]:D?BP.dhint||[]:[],stars:g==="s"?BP.stars:g==="m"?BP.chain:[],dz:g==="m"?BP.dz:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born})}
-    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(D&&sel?"Tap a pawn to capture it, or a dot to move.":g==="c"?(sel?"Red rings show what you can take. Which one has no guard?":`Tap your ${n}. ${BP.cw||2} black pieces are in reach. Only one is safe to take.`):sel?"Now tap where it goes.":D?(BP.k==="k"?"Tap your king to start.":`Tap one of your ${n}s. Use both to save moves.`):`Tap the ${n}.`)}</div>
-    ${D?`<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-p="dundo" ${BP.dh&&BP.dh.length&&!BP.lock?"":"disabled"}>Undo</button><button class="btn ghost" data-p="dhint" ${BP.lock?"disabled":""}>Hint</button><button class="btn ghost" data-p="drestart" ${BP.lock?"disabled":""}>Restart</button></div>`:""}</section>`}
+function pbChallenge({index,total,title,goal,score,board,progress,stats,tip,status,hint,restart,undo=false}){
+  const piece=pbPD(BP.k).name;
+  return `<section class="view pb-challenge">
+    <header class="pb-challenge-head">
+      <button class="back" data-p="hub" aria-label="Back to the ${piece.toLowerCase()} lesson">Learn / Chess Basics / The ${piece}</button>
+      <h1>Master the ${piece}</h1>
+      <span class="pb-challenge-score">${score}</span>
+      <div class="pb-challenge-steps" aria-hidden="true">${Array.from({length:total},(_,i)=>`<i${i<index?' class="done"':i===index?' class="current"':""}></i>`).join("")}</div>
+    </header>
+    <div class="pb-challenge-grid">
+      <div class="pb-challenge-board">${board}</div>
+      <aside class="pb-challenge-panel">
+        <div><span class="pb-challenge-level">Level ${index+1} of ${total}</span><h2>${title}</h2><p class="li-m">${goal}</p></div>
+        ${progress}
+        <dl class="pb-challenge-stats">${stats.map(([name,value])=>`<div><dt>${name}</dt><dd>${value}</dd></div>`).join("")}</dl>
+        <div class="pb-challenge-tip"><b>Coach’s tip</b><p>${tip}</p></div>
+        <p class="pb-challenge-status" role="status">${esc(status)}</p>
+        <div class="pb-challenge-actions">
+          <button class="btn" data-p="${hint}" ${BP.lock?"disabled":""}>Show me a hint</button>
+          <div class="pb-challenge-secondary">
+            ${undo?`<button class="btn ghost" data-p="lvundo" ${BP.hist.length?"":"disabled"}>Undo</button>`:""}
+            <button class="btn ghost" data-p="${restart}" ${BP.lock?"disabled":""}>Restart challenge</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>`;
+}
+function pbChallengeTargets(total,left){
+  return `<div class="pb-challenge-targets"><span aria-hidden="true" class="pb-challenge-stars">${Array.from({length:total},(_,i)=>i<total-left?"✓":"★").join(" ")}</span><span aria-label="${total-left} of ${total} targets collected">${total-left} / ${total}</span></div>`;
+}
+function pbGame(){
+  const x=pbPD(BP.k),n=x.name.toLowerCase(),g=BP.g,D=g==="d",ssq=D?BP.ds:(BP.sel?BP.sq:""),sel=!!ssq,m=ssq?pbMoves(BP.k,"w",ssq,BP.B):{mv:[],cp:[]};
+  if(D)return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>${BP.r+1} of ${BP.n}</span><span>Moves ${BP.moves} · Best ${BP.par}</span></div>
+    <div class="bar"><i style="width:${(BP.r+1)/BP.n*100}%"></i></div><h2 class="bas-target">${BP.k==="k"?"Capture all 3 pawns":`Capture all 3 pawns with your two ${n}s`}</h2>
+    ${pbBoard({B:BP.B,sel:ssq,dots:m.mv,caps:m.cp,hi:BP.dhint||[],bad:BP.bad,coords:true,anim:BP.anim,gone:BP.gone})}
+    <div class="ds-status pb-st" role="status">${BP.msg||(sel?"Tap a pawn to capture it, or a dot to move.":BP.k==="k"?"Tap your king to start.":`Tap one of your ${n}s. Use both to save moves.`)}</div>
+    <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-p="dundo" ${BP.dh&&BP.dh.length&&!BP.lock?"":"disabled"}>Undo</button><button class="btn ghost" data-p="dhint" ${BP.lock?"disabled":""}>Hint</button><button class="btn ghost" data-p="drestart" ${BP.lock?"disabled":""}>Restart</button></div></section>`;
+  const capture=g==="c", stars=capture?[]:g==="m"?BP.chain:BP.stars;
+  const cleared=Math.max(BP.ok,Math.round((pbGet(BP.k)[g]||0)*BP.n/100));
+  const status=BP.msg||(capture?(sel?"Which piece can you take without being captured back?":`Tap your ${n}. ${BP.caps.length} black pieces are in reach.`):sel?"Tap where it goes.":`Tap your ${n} to start.`);
+  return pbChallenge({
+    index:BP.r,total:BP.n,title:capture?"Safe Captures":"Star Collector",
+    goal:capture?"Capture two unguarded pieces in a row on the same board.":`Collect all ${BP.starStart.targets.length} stars with your ${n} in ${BP.par} moves.`,
+    score:capture?`${cleared} / ${BP.n} rounds cleared`:`★ ${cleared*3} / ${BP.n*3} stars`,
+    board:pbBoard({B:BP.B,sel:ssq,dots:g==="s"?m.mv:g==="m"&&BP.hint?m.mv.filter(y=>!BP.dz.includes(y)):[],caps:capture?m.cp:[],
+      hi:capture?BP.ghi:BP.hintSq,stars,dz:g==="m"?BP.dz:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born}),
+    progress:capture?"":pbChallengeTargets(BP.starStart.targets.length,stars.length),
+    stats:capture?[["Capture",`${BP.cs+1} / ${BP.captureSolution.length}`],["Choices",BP.lock?"—":BP.caps.length]]:[["Your moves",BP.moves],["Best moves",BP.par]],
+    tip:capture?"Trace each defender’s line after your piece leaves its square.":BP.dz.length?`${x.mv} Stay off the red squares.`:x.mv,
+    status,hint:"pbhint",restart:"pbrestart",
+  });
+}
+function pbGameHint(){
+  if(BP.g==="c"){
+    const decoy=BP.caps.find(s=>BP.cg[s].length);
+    BP.ghi=BP.cg[decoy]||[];BP.msg=decoy?`The highlighted piece guards ${decoy}. Look for a capture with no defender.`:"Look for a capture with no defender.";
+  }else{
+    const targets=(BP.g==="m"?BP.chain:BP.stars).map(s=>({sq:s,cap:false}));
+    const next=pbLSolve(BP.k,BP.sq,[],targets,24,BP.gd)?.path[0];
+    BP.hintSq=next||[];BP.msg=next?`Try moving from ${next[0]} to ${next[1]}.`:"Restart the challenge to try another route.";
+  }
+  render();
+}
+function pbGameRestart(){
+  BAS.tok++;
+  if(BP.g==="c")pbRound();
+  else{
+    const {sq,board,targets}=BP.starStart;
+    BP.sq=sq;BP.B={...board};
+    if(BP.g==="m")BP.chain=[...targets];else BP.stars=[...targets];
+    Object.assign(BP,{moves:0,sel:false,miss:false,lock:false,hint:false,msg:"",bad:"",okSq:"",hintSq:[],anim:null,gone:null,pop:""});
+  }
+  render();
+}
 function pbResult(){const f=BP.fin,x=pbPD(BP.k),nx=PB_P[PB_P.indexOf(x)+1];
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.pct}%</div>${basStars(f.stars)}
     <h2>${f.pct>=80?"Great job!":"Almost there"}</h2>
@@ -2731,12 +2826,19 @@ function pbLTap(s){const t=BP.k,T="w"+t.toUpperCase(),n=NAMES[t];if(BP.lock||BP.
     e.lv=e.lv||[];if(st>(e.lv[BP.li]||0))e.lv[BP.li]=st;
     BP.lock=true;BP.fin={lv:true,stars:st,moves:m,par};save();render();return}
   pbLvGuide();render()}
-function pbLvView(){const x=pbPD(BP.k),n=x.name.toLowerCase(),m0=BP.sel?pbMoves(BP.k,"w",BP.sq,BP.B):{mv:[],cp:[]},dz=BP.dz||[],m={mv:m0.mv.filter(y=>!dz.includes(y)),cp:m0.cp.filter(y=>BP.caps.includes(y))},left=BP.stars.length+BP.caps.length,G=(BP.gd||[]).length;
-  return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="bas-bar"><span>Level ${BP.li+1} of ${pbLvN(BP.k)}</span><span>Moves ${BP.moves}</span></div>
-    <div class="bar"><i style="width:${(1-left/BP.lv.tg.length)*100}%"></i></div><h2 class="bas-target">${BP.k==="p"?"Grab the stars and capture the pawns!":"Grab all the stars!"}</h2>${G?`<p class="pb-gd">⚠ ${G>1?"Black pieces guard":"A black piece guards"} the red squares. Never land there.</p>`:""}
-    ${pbBoard({B:BP.B,sel:BP.sel?BP.sq:"",dots:m.mv,caps:m.cp,hi:BP.hintSq,stars:BP.stars,bad:BP.bad,dz:G?dz:[],coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop})}
-    <div class="ds-status pb-st" aria-live="polite">${BP.msg||(BP.sel?"Now tap where it goes.":BP.li===0&&BP.hintSq.length?`Follow the glowing squares. ${left} left to grab.`:`Tap the ${n}. ${left} left to grab.`)}</div>
-    <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-p="lvundo" ${BP.hist.length&&!BP.lock?"":"disabled"}>Undo</button><button class="btn ghost" data-p="lvhint" ${BP.lock?"disabled":""}>Hint</button><button class="btn ghost" data-p="lvrestart">Restart</button></div></section>`}
+function pbLvView(){
+  const x=pbPD(BP.k),n=x.name.toLowerCase(),m=BP.sel?pbMoves(BP.k,"w",BP.sq,BP.B):{mv:[],cp:[]},left=BP.stars.length+BP.caps.length;
+  const total=pbLvN(BP.k),earned=(pbGet(BP.k).lv||[]).slice(0,total).reduce((sum,stars)=>sum+(stars||0),0);
+  return pbChallenge({
+    index:BP.li,total,title:"Star Collector",score:`★ ${earned} / ${total*3} stars`,
+    goal:`Collect every star${BP.k==="p"&&BP.lv.tg.some(target=>target.cap)?" and capture the marked pawns":""} in ${BP.lv.par} moves.`,
+    board:pbBoard({B:BP.B,sel:BP.sel?BP.sq:"",dots:m.mv.filter(y=>!BP.dz.includes(y)),caps:m.cp.filter(y=>BP.caps.includes(y)),hi:BP.hintSq,stars:BP.stars,bad:BP.bad,dz:BP.dz,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop}),
+    progress:pbChallengeTargets(BP.lv.tg.length,left),stats:[["Your moves",BP.moves],["Best moves",BP.lv.par]],
+    tip:BP.dz.length?`${x.mv} Stay off the red squares.`:x.mv,
+    status:BP.msg||(BP.sel?"Now tap where it goes.":BP.li===0&&BP.hintSq.length?"Follow the highlighted squares.":`Tap your ${n} to start.`),
+    hint:"lvhint",restart:"lvrestart",undo:true,
+  });
+}
 function pbLvResult(){const f=BP.fin,x=pbPD(BP.k),last=BP.li>=pbLvN(BP.k)-1;
   return `<section class="stack view bas"><button class="back" data-p="hub">← ${x.name}</button><div class="card bas-res"><div class="bas-big">${f.stars>=3?"Perfect!":"Level cleared!"}</div>${basStars(f.stars)}
     <p class="li-m">You used ${f.moves} move${f.moves===1?"":"s"}. The best is ${f.par}.${f.stars<3?" Try again to get 3 stars.":""}</p>
@@ -2870,7 +2972,7 @@ function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
   if(BP.g==="d")return pbDTap(s);
   if(!BP.sel){if(s===BP.sq){BP.sel=true;render()}return}
   if(s===BP.sq){BP.sel=false;render();return}
-  const n=NAMES[t],W="w"+T,before={...BP.B},go=()=>{delete BP.B[BP.sq];BP.B[s]=W;BP.sq=s;BP.sel=false;pbAnimFrom(before)};
+  const n=NAMES[t],W="w"+T,before={...BP.B},go=()=>{delete BP.B[BP.sq];BP.B[s]=W;BP.sq=s;BP.sel=false;BP.hintSq=[];pbAnimFrom(before)};
   if(BP.g==="m"){/* all the stars are on the board; any legal move is allowed and landing on a star collects it, in any order */
     const mv=pbMoves(t,"w",BP.sq,BP.B).mv;
     if(mv.includes(s)&&BP.dz.includes(s)){BP.miss=true;BP.bad=s;sfx("wrong");BP.msg=`The black ${pbGName(BP.gd,s)} guards ${s}. Your ${n} would be captured there!`;render();return}
@@ -2882,9 +2984,9 @@ function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
     BP.msg="";render();return}
   if(BP.g==="c"){
     if(BP.caps.includes(s)){
-      if(s===BP.good){const fin=()=>{if(!BP.miss)BP.ok++;pbNext()};go();sfx("capture");BP.lock=true;BP.bad="";BP.ghi=[];BP.caps=[];BP.okSq=s;const last=BP.cs>=BP.clen-1;
-        BP.msg=last?(BP.miss?"Got it. Next time look for guards first.":"Yes! Nobody guarded it."):"Yes! Nobody guarded it. One more.";render();
-        basLater(()=>{if(last)return fin();BP.cs++;BP.anim=null;BP.gone=null;BP.okSq="";let ok=false;for(let i=0;i<30&&!ok;i++)ok=pbCapStep(t,BP.sq,BP.cw);if(ok){BP.lock=false;BP.msg="";render()}else fin()},last?900:900);return}
+      if(s===BP.good){const fin=()=>{if(!BP.miss)BP.ok++;pbNext()};go();sfx("capture");BP.lock=true;BP.bad="";BP.ghi=[];BP.caps=[];BP.okSq=s;const last=BP.cs===BP.captureSolution.length-1;
+        BP.msg=last?(BP.miss?"Got it. Next time look for guards first.":"Yes! Nobody guarded it."):"Yes! Look for the next safe capture from your new square.";render();
+        basLater(()=>{if(last)return fin();BP.cs++;BP.anim=null;BP.gone=null;BP.okSq="";pbCapStep();BP.lock=false;BP.msg="";render()},900);return}
       const g=(BP.cg[s]||[])[0],gn=g?NAMES[BP.B[g][1].toLowerCase()]:"",vn=NAMES[BP.B[s][1].toLowerCase()];
       BP.miss=true;BP.bad=s;BP.ghi=BP.cg[s]||[];sfx("wrong");
       BP.msg=t==="k"?`Not allowed! The ${gn} on ${g} guards that ${vn}. A king can never move into check.`:`Guarded! The ${gn} on ${g} would take your ${n} back.`+(PB_VAL[t]>(PB_VAL[BP.B[s][1].toLowerCase()]||0)?` You would lose ${PB_VAL[t]} points for ${PB_VAL[BP.B[s][1].toLowerCase()]}.`:"");
@@ -2896,10 +2998,10 @@ function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
   if(!BP.stars.length){BP.lock=true;const dm=BP.moves-BP.par,good=dm<=1;if(good)BP.ok++;BP.msg=dm<=0?`Perfect! All stars in ${BP.moves} moves!`:dm===1?`Good! ${BP.moves} moves. The best is ${BP.par}.`:`${BP.moves} moves. The best is ${BP.par}. Try to beat it next round!`;render();basLater(pbNext,good?900:1900);return}
   BP.msg="";render()}
 function afterPB(){
-  const H={menu:()=>{BAS.mode="menu";render()},piece:b=>{BAS.mode="pb";BP.v="hub";BP.k=b.dataset.k;render()},hub:()=>{BP.v="hub";render()},
+  const H={menu:()=>{BAS.mode="menu";render()},piece:b=>{BAS.mode="pb";BP.v="hub";BP.k=b.dataset.k;render()},hub:()=>{BAS.tok++;BP.v="hub";render()},
     learn:()=>{BP.v="learn";pbDemo();render()},learned:()=>{pbE(BP.k).learn=1;save();BP.v="hub";render()},
     lpromo:b=>{const v=b.dataset.v,s=BP.promo;if(!s)return;BP.B[s]="w"+v.toUpperCase();BP.lt=v;BP.promo="";BP.born=[s];BP.anim=null;BP.gone=null;sfx("capture");BP.msg=`Promotion! Your pawn is now a ${NAMES[v]}. Tap it to see its new moves.`;render()},
-    game:b=>pbGameStart(b.dataset.g),again:()=>BP.g==="l"?pbLvStart(BP.li):pbGameStart(BP.g),
+    game:b=>pbGameStart(b.dataset.g),pbhint:pbGameHint,pbrestart:pbGameRestart,again:()=>BP.g==="l"?pbLvStart(BP.li):pbGameStart(BP.g),
     lvl:b=>pbLvStart(+b.dataset.i),lvnext:()=>pbLvStart(BP.li+1),lvrestart:()=>pbLvStart(BP.li),
     lvundo:()=>{const h=BP.hist.pop();if(h){const before={...BP.B};BP.B=h.B;BP.sq=h.sq;BP.stars=h.stars;BP.caps=h.caps;BP.moves=h.moves;BP.sel=false;BP.hintSq=[];BP.msg="";pbAnimFrom(before);pbLvGuide();render()}},
     dundo:()=>{const h=BP.dh.pop();if(h){const before={...BP.B};BP.B=h.B;BP.dw=h.dw;BP.bp=h.bp;BP.moves=h.moves;BP.ds="";BP.dhint=[];BP.msg="";BP.bad="";pbAnimFrom(before);render()}},
@@ -2993,6 +3095,7 @@ function render(){
   if(r==="basics"&&basicsEntry!==location.hash){
     basicsEntry=location.hash;
     const step=opHq("step");
+    if(!step){basGo("menu");return}
     if(step==="board"||step==="find"){basGo(step==="board"?"learn":"find");return}
     if(step==="mate"){pbSpOpen("checkmate");return}
     if(PB_P.some(piece=>piece.t===step)){BAS.mode="pb";BP.k=step;BP.v="hub"}
@@ -3011,8 +3114,9 @@ function render(){
     return;
   }
   const [v,a]=VIEWS[r];$("#app").innerHTML=v();a&&a();boardKeyboard(previous);
-  const tab=r==="basics"||r==="review"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="doctor"||r==="analysis")?"puzzles":r;
+  const tab=r==="review"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="doctor"||r==="analysis")?"puzzles":r;
   document.querySelectorAll("#tabs a").forEach(x=>{if(x.getAttribute("href")==="#"+tab)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
+  $("#tabs a[href='#basics']").onclick=r==="basics"&&location.hash==="#basics"?e=>{e.preventDefault();basGo("menu");window.scrollTo(0,0)}:null;
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
 }
 let catalogError=null,basicsEntry=null;

@@ -71,9 +71,54 @@ with sync_playwright() as playwright:
     expect(page.locator('.pb-board [data-s="d8"]')).to_be_focused()
     assert page.evaluate("document.documentElement.scrollWidth") == 390
 
+    assert page.evaluate("""() => PB_P.every(({t}) =>
+      PB_CAPTURE[t].length===5 && PB_CAPTURE[t].every((_,i) => {
+        const {start,board,solution}=pbCaptureBoard(t,i);
+        let from=start;
+        return solution.length===2 && solution.every(to => {
+          const choices=pbMoves(t,"w",from,board).cp;
+          delete board[from];
+          const attacks=s=>Object.entries(board).some(([sq,piece])=>sq!==s && piece[0]==="b" &&
+            pbAtt(piece[1].toLowerCase(),"b",sq,board).includes(s));
+          const safe=choices.filter(s=>!attacks(s));
+          if((t==="k"&&attacks(from))||choices.length<2||safe.length!==1||safe[0]!==to)return false;
+          board[to]="w"+t.toUpperCase();
+          from=to;
+          return true;
+        });
+      }))""")
+    page.goto("/#basics?step=k")
+    page.locator('[data-p="game"][data-g="c"]').click()
+    expect(page.get_by_role("heading", name="Safe Captures")).to_be_visible()
+    expect(page.get_by_role("link", name="Learn", exact=True)).to_have_attribute("aria-current", "page")
+    page.get_by_role("button", name="Show me a hint").click()
+    expect(page.get_by_role("status").filter(has_text="guards e5")).to_be_visible()
+    board = page.locator("#pbBoard")
+    board.locator('[data-s="d4"]').click()
+    board.locator('[data-s="e4"]').click()
+    expect(board.locator('[data-s="e4"]')).to_have_accessible_name("e4 white king")
+    expect(page.get_by_role("status").filter(has_text="2 black pieces are in reach")).to_be_visible()
+    expect(board.locator('[data-s="f4"]')).to_have_accessible_name("f4 black pawn")
+    page.get_by_role("button", name="Restart challenge").click()
+    expect(board.locator('[data-s="d4"]')).to_have_accessible_name("d4 white king")
+    expect(board.locator('[data-s="e4"]')).to_have_accessible_name("e4 black pawn")
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+
     page.set_viewport_size({"width": 1280, "height": 850})
-    wide_board = page.locator(".pb-board").bounding_box()
-    assert wide_board["width"] > 500 and wide_board["x"] > 400, wide_board
+    wide_board = board.bounding_box()
+    panel = page.locator(".pb-challenge-panel").bounding_box()
+    assert wide_board["width"] > 350 and wide_board["x"] < panel["x"], (wide_board, panel)
+    page.get_by_role("button", name="Back to the king lesson").click()
+    page.locator('[data-p="game"][data-g="m"]').click()
+    expect(page.get_by_role("heading", name="Star Collector")).to_be_visible()
+    expect(board.locator(".pb-star")).to_have_count(3)
+    page.get_by_role("button", name="Show me a hint").click()
+    expect(page.get_by_role("status").filter(has_text="Try moving from c3")).to_be_visible()
+    board.locator('[data-s="c3"]').click()
+    board.locator('[data-s="b4"]').click()
+    expect(page.get_by_label("1 of 3 targets collected")).to_be_visible()
+    page.get_by_role("button", name="Restart challenge").click()
+    expect(page.get_by_label("0 of 3 targets collected")).to_be_visible()
     assert page.evaluate("""() => PB_S.length===42 && Object.entries(PB_LV).every(([t, levels]) =>
       levels.length===6 && levels.every(l=>pbLSolve(t,l.start,l.blk,l.tg,30,l.gd)?.par===l.par)) &&
       PB_S.every(p=>{const g=new Chess(p.fen);return g.moves({verbose:true}).some(v=>{
