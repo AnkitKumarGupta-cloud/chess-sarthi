@@ -2554,63 +2554,75 @@ function pbLearn(){const x=pbPD(BP.k),lt=BP.lt||x.t,m=BP.sel?pbMoves(lt,"w",BP.s
     <div class="bas-chips"><button class="chip" data-p="learn">Start again</button></div>
     <button class="btn big" data-p="learned">I got it. Practice!</button></section>`}
 /* games: 5 rounds (3 for the stars game). A round counts when it has no mistake. */
-/* Each hand-designed capture drill lists the start, two safe captures in order, then Black's pieces.
-   For example, "pe4" places a black pawn on e4. Both captures are played on the same board. */
+/* Each authored board lists the start and an example solution, followed by Black's pieces.
+   For example, "pe4" places a black pawn on e4. The last two rounds require planning a three-capture route. */
 const PB_CAPTURE = {
   k: [
-    "d4 e4 f4 pe4 pf4 ne5 pd6",
-    "f3 f4 f5 pf4 pf5 ne4 pd5",
-    "d4 e4 f4 pe4 pf4 ne5 pd6 pd3 rd1",
-    "e5 d5 c5 pd5 pc5 nd6 pe7 pe4 re2",
-    "d5 e5 f5 pe5 pf5 ne6 pd7 pd4 rd2 pf4 bh6",
+    "d4 e4 f4 | pe4 pf4 ne5 pd6",
+    "f3 f4 f5 | pf4 pf5 ne4 pd5",
+    "d4 e4 f4 | pe4 pf4 ne5 pd6 pd3 rd1",
+    "d4 e4 f4 g4 | pe4 pf4 pg4 pc4 pd3 rd1",
+    "d4 e4 f4 g5 | pe4 pf4 rg5 pc4 pd3 rd1 pf3 bh5",
   ],
   q: [
-    "d4 h4 h7 ph4 ph7 pd2 rc2 pf6 pe7",
-    "e5 a5 a2 pa5 pa2 pe7 rf7 pc3 pd4 rd6",
-    "d4 h4 h7 ph4 ph7 pd2 rc2 pf6 pe7 ph2 rg2",
-    "e4 e7 b7 pe7 pb7 pe2 rf2 pd5 pc6 ng7 rh7 rh8",
-    "d5 h5 h2 ph5 ph2 pd7 rc7 pf3 pe4 rf4 ph7 rg7 pb5 ra5",
+    "d4 h4 h7 | ph4 ph7 pd2 rc2 pf6 pe7",
+    "e5 a5 a2 | pa5 pa2 pe7 rf7 pc3 pd4 rd6",
+    "d4 h4 h7 | ph4 ph7 pd2 rc2 pf6 pe7 ph2 rg2",
+    "d4 d6 f6 f3 | pd6 pf6 pf3 pa4 pe5",
+    "e4 b4 b7 e7 | pb4 pb7 pe7 pf3 pc6 pe6 pf7 rg7",
   ],
   r: [
-    "d4 d6 f6 pd6 pf6 pd2 rc2 pb6 ra6",
-    "e5 e3 c3 pe3 pc3 pe7 rf7 pg3 rh3",
-    "d4 d6 f6 pd6 pf6 pd2 rc2 pb6 ra6 nd8 rb8",
-    "e5 b5 b2 pb5 pb2 pg5 rh5 pb7 ra7 pe2 pf3",
-    "d4 d6 f6 pd6 pf6 pd2 rc2 pb6 ra6 nd8 rb8 pb4 ra4 pd7 re7",
+    "d4 d6 f6 | pd6 pf6 pd2 rc2 pb6 ra6",
+    "e5 e3 c3 | pe3 pc3 pe7 rf7 pg3 rh3",
+    "d4 d6 f6 | pd6 pf6 pd2 rc2 pb6 ra6 nd8 rb8",
+    "d4 d6 f6 f3 | pd6 pf6 pf3 pb4",
+    "e3 b3 b6 f6 | pb3 pb6 pf6 pe5 nf7 pe2 pa3",
   ],
   b: [
-    "d4 f6 h4 pf6 ph4 pb2 rb1 nd8 rb8",
-    "e5 c3 a5 pc3 pa5 pg7 rg8 ne1 ng2",
-    "d4 f6 h4 pf6 ph4 pb2 rb1 nd8 rb8 ng7 rg8",
-    "e4 c6 a4 pc6 pa4 pg2 rg1 ne8 ng7 nb7 rb8",
-    "d5 f3 h5 pf3 ph5 pb7 rb8 nd1 nb2 ng2 rg1 pb3 pa4",
+    "d4 f6 h4 | pf6 ph4 pb2 rb1 nd8 rb8",
+    "e5 c3 a5 | pc3 pa5 pg7 rg8 ne1 ng2",
+    "d4 f6 h4 | pf6 ph4 pb2 rb1 nd8 rb8 ng7 rg8",
+    "f3 d5 b3 a2 | pd5 pb3 pa2 pg4",
+    "d4 f6 h4 g3 | pf6 ph4 pg3 pc5",
   ],
   n: [
-    "d4 f5 h6 pf5 ph6 pc2 pd3 pe7 re8",
-    "e5 c4 a3 pc4 pa3 pf7 pe8 pd2 rd1",
-    "d4 f5 h6 pf5 ph6 pc2 pd3 pe2 pe7 re8",
-    "e5 c4 a5 pc4 pa5 pg4 ph5 pd7 pc8 pa3 ra2 pd2 rd1",
-    "d4 f5 h6 pf5 ph6 pc2 pd3 pe2 pe7 re8 pg3 rh3 ph4",
+    "d4 f5 h6 | pf5 ph6 pc2 pd3 pe7 re8",
+    "e5 c4 a3 | pc4 pa3 pf7 pe8 pd2 rd1",
+    "d4 f5 h6 | pf5 ph6 pc2 pd3 pe2 pe7 re8",
+    "b3 d4 f5 h6 | pd4 pf5 ph6 nc1",
+    "d4 f5 h6 f7 | pf5 ph6 pf7 pc2 pe7 nd5",
   ],
   p: [
-    "d3 e4 f5 pe4 rf5 pc4 pb5 nd5 rd7",
-    "e3 d4 c5 pd4 rc5 pf4 pg5 ne5 re7",
-    "c3 d4 e5 nd4 ne5 bb4 pa5 nc5 rc7",
-    "f4 e5 d6 re5 nd6 ng5 bh6 nf6 pg7",
-    "d4 e5 f6 qe5 nf6 bc5 pb6 nd6 rb6",
+    "d3 e4 f5 | pe4 rf5 pc4 pb5 nd5 rd7",
+    "e3 d4 c5 | pd4 rc5 pf4 pg5 ne5 re7",
+    "c3 d4 e5 | nd4 ne5 bb4 pa5 nc5 rc7",
+    "d3 e4 f5 g6 | pe4 nf5 rg6 pc4 nd5 rd7",
+    "e3 f4 g5 f6 | pf4 ng5 nf6 pd4 ne5 pd6 nh6 rh8",
   ],
 };
 const PB_VAL={p:1,n:3,b:3,r:5,q:9};
 function pbCaptureBoard(t,round){
-  const [start,first,second,...pieces]=PB_CAPTURE[t][round].split(" ");
-  const board=Object.fromEntries(pieces.map(([type,file,rank])=>[file+rank,"b"+type.toUpperCase()]));
-  return {start,board:{...board,[start]:"w"+t.toUpperCase()},solution:[first,second]};
+  const [route,pieces]=PB_CAPTURE[t][round].split(" | ");
+  const [start,...solution]=route.split(" ");
+  const board=Object.fromEntries(pieces.split(" ").map(([type,file,rank])=>[file+rank,"b"+type.toUpperCase()]));
+  return {start,board:{...board,[start]:"w"+t.toUpperCase()},solution};
+}
+function pbCaptureChoices(t,board,from){
+  const off={...board};delete off[from];
+  const enemies=Object.keys(off).filter(g=>off[g][0]==="b");
+  return Object.fromEntries(pbMoves(t,"w",from,board).cp.map(to=>[to,enemies.filter(g=>g!==to&&pbAtt(off[g][1].toLowerCase(),"b",g,off).includes(to))]));
+}
+function pbCaptureAfter(board,from,to){
+  const next={...board,[to]:board[from]};delete next[from];
+  return next;
+}
+function pbCanFinishCapture(t,board,from,left){
+  return left===0||Object.entries(pbCaptureChoices(t,board,from)).some(([to,guards])=>
+    !guards.length&&pbCanFinishCapture(t,pbCaptureAfter(board,from,to),to,left-1));
 }
 function pbCapStep(){
-  const off={...BP.B};delete off[BP.sq];
-  BP.caps=pbMoves(BP.k,"w",BP.sq,BP.B).cp;
-  BP.good=BP.captureSolution[BP.cs];
-  BP.cg=Object.fromEntries(BP.caps.map(s=>[s,Object.keys(off).filter(g=>g!==s&&off[g][0]==="b"&&pbAtt(off[g][1].toLowerCase(),"b",g,off).includes(s))]));
+  BP.cg=pbCaptureChoices(BP.k,BP.B,BP.sq);
+  BP.caps=Object.keys(BP.cg);
   BP.ghi=[];BP.sel=false;
 }
 function pbStarRound(t){
@@ -2664,7 +2676,7 @@ function pbRound(){const t=BP.k,W="w"+t.toUpperCase();BP.sel=false;BP.miss=false
   else if(BP.g==="d"){if(!pbDoubleRound(t))pbDoubleRound(t)}
   else if(BP.g==="c"){
     const {start,board,solution}=pbCaptureBoard(t,BP.r);
-    BP.sq=start;BP.B=board;BP.cs=0;BP.captureSolution=solution;pbCapStep();
+    BP.sq=start;BP.B=board;BP.cs=0;BP.captureTotal=solution.length;pbCapStep();
   }
   else pbStarRound(t);
   if(BP.g==="m"||BP.g==="s")BP.starStart={sq:BP.sq,board:{...BP.B},targets:[...(BP.g==="m"?BP.chain:BP.stars)]};
@@ -2741,20 +2753,26 @@ function pbGame(){
   const status=BP.msg||(capture?(sel?"Which piece can you take without being captured back?":`Tap your ${n}. ${BP.caps.length} black pieces are in reach.`):sel?"Tap where it goes.":`Tap your ${n} to start.`);
   return pbChallenge({
     index:BP.r,total:BP.n,title:capture?"Safe Captures":"Star Collector",
-    goal:capture?"Capture two unguarded pieces in a row on the same board.":`Collect all ${BP.starStart.targets.length} stars with your ${n} in ${BP.par} moves.`,
+    goal:capture?`Find a route that captures ${BP.captureTotal} pieces without losing your ${n}. Only captures are allowed.`:`Collect all ${BP.starStart.targets.length} stars with your ${n} in ${BP.par} moves.`,
     score:capture?`${cleared} / ${BP.n} rounds cleared`:`★ ${cleared*3} / ${BP.n*3} stars`,
     board:pbBoard({B:BP.B,sel:ssq,dots:g==="s"?m.mv:g==="m"&&BP.hint?m.mv.filter(y=>!BP.dz.includes(y)):[],caps:capture?m.cp:[],
       hi:capture?BP.ghi:BP.hintSq,stars,dz:g==="m"?BP.dz:[],bad:BP.bad,ok:BP.okSq,coords:true,anim:BP.anim,gone:BP.gone,pop:BP.pop,born:BP.born}),
     progress:capture?"":pbChallengeTargets(BP.starStart.targets.length,stars.length),
-    stats:capture?[["Capture",`${BP.cs+1} / ${BP.captureSolution.length}`],["Choices",BP.lock?"—":BP.caps.length]]:[["Your moves",BP.moves],["Best moves",BP.par]],
-    tip:capture?"Trace each defender’s line after your piece leaves its square.":BP.dz.length?`${x.mv} Stay off the red squares.`:x.mv,
+    stats:capture?[["Capture",`${BP.cs+1} / ${BP.captureTotal}`],["Choices",BP.lock?"—":BP.caps.length]]:[["Your moves",BP.moves],["Best moves",BP.par]],
+    tip:capture?(BP.captureTotal>2?"Some captures are safe now but leave no next target. Plan the whole route.":"Trace each defender’s line after your piece leaves its square."):BP.dz.length?`${x.mv} Stay off the red squares.`:x.mv,
     status,hint:"pbhint",restart:"pbrestart",
   });
 }
 function pbGameHint(){
   if(BP.g==="c"){
     const decoy=BP.caps.find(s=>BP.cg[s].length);
-    BP.ghi=BP.cg[decoy]||[];BP.msg=decoy?`The highlighted piece guards ${decoy}. Look for a capture with no defender.`:"Look for a capture with no defender.";
+    BP.ghi=BP.cg[decoy]||[];
+    if(BP.captureTotal>2){
+      const left=BP.captureTotal-BP.cs-1;
+      const next=BP.caps.find(s=>!BP.cg[s].length&&pbCanFinishCapture(BP.k,pbCaptureAfter(BP.B,BP.sq,s),s,left));
+      BP.ghi=next?[next]:[];
+      BP.msg=next?`Look at ${next}. What can your piece capture from there?`:"Check which captures keep the route open.";
+    }else BP.msg=decoy?`The highlighted piece guards ${decoy}. Look for a capture with no defender.`:"Look for a capture with no defender.";
   }else{
     const targets=(BP.g==="m"?BP.chain:BP.stars).map(s=>({sq:s,cap:false}));
     const next=pbLSolve(BP.k,BP.sq,[],targets,24,BP.gd)?.path[0];
@@ -2984,7 +3002,14 @@ function pbTap(s){const t=BP.k,T=(t||"").toUpperCase(),v=BP.v;
     BP.msg="";render();return}
   if(BP.g==="c"){
     if(BP.caps.includes(s)){
-      if(s===BP.good){const fin=()=>{if(!BP.miss)BP.ok++;pbNext()};go();sfx("capture");BP.lock=true;BP.bad="";BP.ghi=[];BP.caps=[];BP.okSq=s;const last=BP.cs===BP.captureSolution.length-1;
+      if(!BP.cg[s].length){
+        const left=BP.captureTotal-BP.cs-1;
+        if(!pbCanFinishCapture(t,pbCaptureAfter(BP.B,BP.sq,s),s,left)){
+          BP.miss=true;BP.bad=s;BP.ghi=[];sfx("wrong");
+          BP.msg=`That capture is safe, but from ${s} you cannot finish in ${left} more capture${left===1?"":"s"}. Look for a route that keeps another target in reach.`;
+          render();return;
+        }
+        const fin=()=>{if(!BP.miss)BP.ok++;pbNext()};go();sfx("capture");BP.lock=true;BP.bad="";BP.ghi=[];BP.caps=[];BP.okSq=s;const last=BP.cs===BP.captureTotal-1;
         BP.msg=last?(BP.miss?"Got it. Next time look for guards first.":"Yes! Nobody guarded it."):"Yes! Look for the next safe capture from your new square.";render();
         basLater(()=>{if(last)return fin();BP.cs++;BP.anim=null;BP.gone=null;BP.okSq="";pbCapStep();BP.lock=false;BP.msg="";render()},900);return}
       const g=(BP.cg[s]||[])[0],gn=g?NAMES[BP.B[g][1].toLowerCase()]:"",vn=NAMES[BP.B[s][1].toLowerCase()];

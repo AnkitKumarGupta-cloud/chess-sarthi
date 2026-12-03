@@ -74,18 +74,30 @@ with sync_playwright() as playwright:
     assert page.evaluate("""() => PB_P.every(({t}) =>
       PB_CAPTURE[t].length===5 && PB_CAPTURE[t].every((_,i) => {
         const {start,board,solution}=pbCaptureBoard(t,i);
-        let from=start;
-        return solution.length===2 && solution.every(to => {
-          const choices=pbMoves(t,"w",from,board).cp;
-          delete board[from];
-          const attacks=s=>Object.entries(board).some(([sq,piece])=>sq!==s && piece[0]==="b" &&
-            pbAtt(piece[1].toLowerCase(),"b",sq,board).includes(s));
-          const safe=choices.filter(s=>!attacks(s));
-          if((t==="k"&&attacks(from))||choices.length<2||safe.length!==1||safe[0]!==to)return false;
-          board[to]="w"+t.toUpperCase();
-          from=to;
-          return true;
-        });
+        const planning=i>=3;
+        if(solution.length!==(planning?3:2))return false;
+        const used=new Set([start]);
+        const routes=(position,from,left) => {
+          if(!left)return [[]];
+          if(t==="k"&&Object.entries(position).some(([sq,piece])=>piece[0]==="b" &&
+            pbAtt(piece[1].toLowerCase(),"b",sq,position).includes(from)))return [];
+          const off={...position};
+          delete off[from];
+          return pbMoves(t,"w",from,position).cp.flatMap(to => {
+            used.add(to);
+            const guards=Object.entries(off).filter(([sq,piece])=>sq!==to&&piece[0]==="b" &&
+              pbAtt(piece[1].toLowerCase(),"b",sq,off).includes(to));
+            guards.forEach(([sq])=>used.add(sq));
+            if(guards.length)return [];
+            return routes({...off,[to]:position[from]},to,left-1).map(tail=>[to,...tail]);
+          });
+        };
+        const wins=routes(board,start,solution.length);
+        const choices=pbCaptureChoices(t,board,start);
+        const hasDeadEnd=Object.entries(choices).some(([to,guards])=>!guards.length&&!wins.some(route=>route[0]===to));
+        return wins.some(route=>route.join()===solution.join())&&wins.every(route=>route[0]===solution[0])&&
+          Object.keys(board).every(sq=>used.has(sq))&&
+          (planning?hasDeadEnd:Object.keys(choices).length>=2);
       }))""")
     page.goto("/#basics?step=k")
     page.locator('[data-p="game"][data-g="c"]').click()
@@ -103,6 +115,22 @@ with sync_playwright() as playwright:
     expect(board.locator('[data-s="d4"]')).to_have_accessible_name("d4 white king")
     expect(board.locator('[data-s="e4"]')).to_have_accessible_name("e4 black pawn")
     assert page.evaluate("document.documentElement.scrollWidth") == 390
+    for route in [("d4", "e4", "f4"), ("f3", "f4", "f5"), ("d4", "e4", "f4")]:
+        for start, end in zip(route, route[1:]):
+            board.locator(f'[data-s="{start}"]').click()
+            board.locator(f'[data-s="{end}"]').click()
+            expect(page.get_by_role("button", name="Restart challenge")).to_be_enabled()
+    expect(page.get_by_text("Level 4 of 5", exact=True)).to_be_visible()
+    board.locator('[data-s="d4"]').click()
+    board.locator('[data-s="c4"]').click()
+    expect(page.get_by_role("status").filter(has_text="That capture is safe")).to_be_visible()
+    expect(board.locator('[data-s="d4"]')).to_have_accessible_name("d4 white king")
+    for start, end in [("d4", "e4"), ("e4", "f4"), ("f4", "g4")]:
+        if not page.evaluate("BP.sel"):
+            board.locator(f'[data-s="{start}"]').click()
+        board.locator(f'[data-s="{end}"]').click()
+        expect(page.get_by_role("button", name="Restart challenge")).to_be_enabled()
+    expect(page.get_by_text("Level 5 of 5", exact=True)).to_be_visible()
 
     page.set_viewport_size({"width": 1280, "height": 850})
     wide_board = board.bounding_box()
