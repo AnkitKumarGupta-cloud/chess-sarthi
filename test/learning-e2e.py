@@ -100,11 +100,25 @@ with sync_playwright() as playwright:
           Object.keys(board).every(sq=>used.has(sq))&&
           (planning?hasDeadEnd:i===0?Object.keys(choices).length===1:Object.keys(choices).length>=2);
       }))""")
+    board = page.locator("#pbBoard")
+    marks = board.locator(".pb-guide-arrow, .sq.hi, .sq.bad, .sq.dot, .sq.capd, .sq.dz, .sq.ok")
+    for piece in "kqrbnp":
+        page.goto(f"/#basics?step={piece}")
+        page.locator('.pbh-lv[data-i="0"]').click()
+        expect(board.locator(".pb-star")).to_have_count(1)
+        board.locator(".pb-draggable").click()
+        expect(marks).to_have_count(0)
+        page.get_by_role("button", name=re.compile(r"^Back to the .* lesson$")).click()
+        page.locator('[data-p="game"][data-g="c"]').click()
+        board.locator(".pb-draggable").click()
+        expect(marks).to_have_count(0)
+
     page.goto("/#basics?step=k")
     page.locator('[data-p="game"][data-g="c"]').click()
     expect(page.get_by_role("heading", name="Safe Captures")).to_be_visible()
     expect(page.get_by_role("link", name="Learn", exact=True)).to_have_attribute("aria-current", "page")
-    board = page.locator("#pbBoard")
+    expect(marks).to_have_count(0)
+    page.get_by_role("button", name="Show me a hint").click()
     expect(board.locator(".pb-guide-arrow")).to_be_visible()
     board.locator('[data-s="c4"]').click()
     board.locator('[data-s="d4"]').click()
@@ -131,6 +145,7 @@ with sync_playwright() as playwright:
     board.locator('[data-s="c4"]').click()
     expect(page.get_by_role("status").filter(has_text="That capture is safe")).to_be_visible()
     expect(board.locator('[data-s="d4"]')).to_have_accessible_name("d4 white king")
+    expect(marks).to_have_count(0)
     for start, end in [("d4", "e4"), ("e4", "f4"), ("f4", "g4")]:
         if not page.evaluate("BP.sel"):
             board.locator(f'[data-s="{start}"]').click()
@@ -147,17 +162,21 @@ with sync_playwright() as playwright:
     page.locator('.pbh-lv[data-i="0"]').click()
     expect(page.get_by_role("heading", name="Star Collector")).to_be_visible()
     expect(board.locator(".pb-star")).to_have_count(1)
+    board.locator('[data-s="b2"]').click()
+    expect(marks).to_have_count(0)
+    page.get_by_role("button", name="Show me a hint").click()
     expect(page.get_by_role("status").filter(has_text="Follow the arrow from b2 to c3")).to_be_visible()
     board.locator('[data-s="b2"]').click()
-    expect(board.locator('[data-s="c3"]')).to_have_class(re.compile(r"\bdot\b"))
     board.locator('[data-s="e5"]').click()
     expect(board.locator('[data-s="b2"]')).to_have_accessible_name("b2 white king")
+    expect(marks).to_have_count(0)
     start = board.locator('[data-s="b2"]').bounding_box()
     end = board.locator('[data-s="c2"]').bounding_box()
     page.mouse.move(start["x"] + start["width"]/2, start["y"] + start["height"]/2)
     page.mouse.down()
     page.mouse.move(end["x"] + end["width"]/2, end["y"] + end["height"]/2, steps=5)
     expect(board.locator(".pb-dragging")).to_have_count(1)
+    expect(marks).to_have_count(0)
     page.mouse.up()
     expect(board.locator('[data-s="c2"]')).to_have_accessible_name("c2 white king")
     expect(page.get_by_label("0 of 1 targets collected")).to_be_visible()
@@ -178,6 +197,17 @@ with sync_playwright() as playwright:
     board.locator('[data-s="e7"]').click()
     expect(board.locator('[data-s="e7"]')).to_have_accessible_name("e7 black rook")
     expect(board.locator('[data-s="e5"]')).to_have_accessible_name("e5 white queen")
+    expect(marks).to_have_count(0)
+    page.goto("/#basics?step=mate")
+    board.locator('[data-s="a1"]').click()
+    expect(marks).to_have_count(0)
+    board.locator('[data-s="b2"]').click()
+    expect(page.get_by_text("That move isn’t legal. Try another square.", exact=True)).to_be_visible()
+    expect(marks).to_have_count(0)
+    page.get_by_role("button", name="Hint", exact=True).click()
+    expect(board.locator(".sq.hi")).to_have_count(1)
+    board.locator('[data-s="a8"]').click()
+    expect(page.get_by_text("Yes! Back-rank checkmate!", exact=True)).to_be_visible()
     assert page.evaluate("""() => PB_S.length===42 && Object.entries(PB_LV).every(([t, levels]) =>
       levels.length===6 && levels[0].tg.length===1 && levels[1].tg.length===2 &&
       levels.slice(0,3).every((l,i)=>i===0||l.par>levels[i-1].par) &&
@@ -187,6 +217,7 @@ with sync_playwright() as playwright:
       })})""")
 
     page.evaluate("() => { BAS.mode='pb'; BP.k='q'; pbLvStart(0); }")
+    expect(board.locator(".pb-draggable")).to_have_count(1)
     path = page.evaluate("pbLSolve(BP.k,BP.lv.start,BP.lv.blk,BP.lv.tg,30,BP.lv.gd).path")
     for start, end in path:
         page.locator(f'.pb-board [data-s="{start}"]').click()
