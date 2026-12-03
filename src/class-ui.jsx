@@ -21,13 +21,14 @@ export const Logo = () => (
   <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id="cs-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#E5525B"/><stop offset="1" stopColor="#B3202B"/></linearGradient></defs><rect width="28" height="28" rx="7" fill="url(#cs-g)"/><g fill="#fff"><circle cx="14" cy="8.5" r="3.7"/><rect x="9.7" y="11.9" width="8.6" height="2.2" rx="1.1"/><path d="M11.4 13h5.2c.2 3.6 1.2 5.9 2.9 7.9h-11c1.7-2 2.7-4.3 2.9-7.9z"/><rect x="7" y="20.2" width="14" height="3" rx="1.5"/></g></svg>
 );
 
-export function Wait({ title, text, back, spin }) {
+export function Wait({ title, text, back, spin, onRetry }) {
   return (
     <div className="wait">
       <Logo />
       {spin ? <div className="spin" aria-hidden="true" /> : null}
       <h1>{title}</h1>
       {text ? <p>{text}</p> : null}
+      {onRetry ? <button className="btn" type="button" onClick={onRetry}>Try again</button> : null}
       {back ? <a className="btn" href="/#live">Back to classes</a> : null}
     </div>
   );

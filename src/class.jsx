@@ -137,14 +137,17 @@ function App() {
     return () => clearTimeout(t);
   }, [note]);
 
-  if (error) return <Wait title="Can't open this class" text={error} back />;
+  if (error) return <Wait title="Can't open this class" text={error} back onRetry={pass ? () => {
+    setAv(null); setMeeting(null); setError(""); setNote(null);
+  } : undefined} />;
   if (left) return <Wait title="You left the class" text={pass && pass.isTeacher ? "If recording is switched on, the recording shows up on the Live page a few minutes after the class ends." : "See you next class! Recordings, when available, are on the Live page."} back />;
   if (needName) return <NameForm onJoin={join} />;
   if (!pass) return <Wait title="Opening your class…" spin />;
   if (joining) return <Wait title="Connecting to class…" spin />;
   if (!av || !Meeting) return <Lobby pass={pass} onJoin={enter} />;
 
-  return <Meeting pass={pass} av={av} note={note} notify={notify} onLeft={() => setLeft(true)} />;
+  return <Meeting pass={pass} av={av} note={note} notify={notify} onLeft={() => setLeft(true)}
+    onConnectionFailure={() => setError("The video connection did not start. Check your connection and try again.")} />;
 }
 
 createRoot(document.getElementById("root")).render(<App />);

@@ -333,8 +333,9 @@ function Classroom({ pass, notify, recording }) {
   );
 }
 
-export default function Meeting({ pass, av, note, notify, onLeft }) {
+export default function Meeting({ pass, av, note, notify, onLeft, onConnectionFailure }) {
   const [recording, setRecording] = useState(false);
+  const connected = useRef(false);
   return (
     <div style={{ height: "100%" }} data-lk-theme="default">
       {note ? <div className={"note" + (note.bad ? " bad" : "")} role="status">{note.text}</div> : null}
@@ -342,16 +343,15 @@ export default function Meeting({ pass, av, note, notify, onLeft }) {
         serverUrl={pass.serverUrl} token={pass.token} connect
         video={av.cam} audio={av.mic}
         onConnected={() => {
+          connected.current = true;
           // Recording starts automatically when the teacher joins, if it is switched on.
           if (!pass.isTeacher) return;
           api("/record", { classId, action: "start" })
             .then(() => { setRecording(true); notify("● This class is being recorded"); })
             .catch((e) => { if (e.code !== "setup") notify("Recording didn't start: " + e.message, true); });
         }}
-        onDisconnected={() => {
-          onLeft();
-        }}
-        onError={(e) => notify(e.message || "Connection problem", true)}
+        onDisconnected={() => connected.current ? onLeft() : onConnectionFailure()}
+        onError={(e) => connected.current ? notify(e.message || "Connection problem", true) : onConnectionFailure()}
         onMediaDeviceFailure={() => notify("We couldn't use your camera or microphone. Allow them in the browser's address bar.", true)}
         style={{ height: "100%" }}
       >

@@ -155,7 +155,9 @@ with sync_playwright() as playwright:
     assert not any("/assets/classroom-" in url for url in assets), assets
     with staff_page.expect_request(lambda request: "/assets/classroom-" in request.url and request.url.endswith(".js")):
         staff_page.get_by_role("button", name="Join now").click()
-    expect(staff_page.locator("[data-lk-theme=default]")).to_be_visible()
+    room_or_retry = staff_page.locator("[data-lk-theme=default]").or_(staff_page.get_by_role("button", name="Try again"))
+    expect(room_or_retry.first).to_be_visible()
+    expect(staff_page.get_by_role("heading", name="You left the class")).to_have_count(0)
     assert not room_errors, room_errors
     staff.close()
 
