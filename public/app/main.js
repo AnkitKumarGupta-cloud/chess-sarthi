@@ -286,29 +286,10 @@ let PRS=null;           // current session
 const prKey=(t,i)=>t.id+(t.v?"v"+t.v:"")+"/"+i;
 const FIRST_GAME={id:"first-game",section:"checkmates",title:"Your first full game",intro:"You play White from the starting position. Put a pawn in the centre, bring out your knights and bishops, and look for a safe castle. The computer plays at an easy level.",
   chapters:[{name:"Full game against the computer",fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",orient:"white",goal:{type:"first-game"},line:[]}]};
-// Starting positions are from the CC0 game positions already in levels.json, after the setup move.
-const BASICS_PRACTICE={id:"basics-starter",section:"fundamental-tactics",icon:"target",title:"Chess Basics puzzles",tag:"Mate, loose pieces and forks",
-  intro:"Start with mate in one, then win loose pieces and try a knight fork. Finish by planning a mate in two.",
-  chapters:[
-    ["nGDAl","Rook mate for Black","8/1P6/8/1R1p4/3P4/2r1PkB1/5P1P/7K b - - 0 45","c3c1","Find checkmate in one. Your king already covers the escape squares.",1],
-    ["OcROl","Rook mate for White","1r6/5ppp/4p3/4Pk2/5P2/4K3/1p6/6R1 w - - 4 51","g1g5","Find checkmate in one. Check which squares the white pawns cover.",1],
-    ["hzaEr","Take two loose pieces","8/2p3p1/p2k3p/1p6/3b2P1/1B1Rr3/P4K2/8 w - - 0 36","d3d4 d6e7 f2e3","Take an unguarded piece with check, then find the second capture."],
-    ["KNH1u","Skewer the rooks","1rk4r/2p1p3/2p1qppR/Q1Pp4/5P2/2P1P3/P3K1P1/R7 w - - 0 29","h6h8 c8d7 h8b8","Take with check to drive the king away from the other rook."],
-    ["qO6Ha","Fork a king and bishop","8/8/8/8/4p2p/7k/4b1NP/6K1 w - - 2 44","g2f4 h3g4 f4e2","Find a knight move that checks the king and attacks the bishop."],
-    ["epUrM","Fork a king and rook","8/8/5k2/5p1p/5N2/2rp1KP1/5P2/8 w - - 0 44","f4d5 f6e5 d5c3","Check the king and attack the rook with the same knight move."],
-    ["tHNM3","Fork from Black’s side","8/6pp/1R6/5Pk1/8/2n1K3/P7/8 b - - 0 46","c3d5 e3d4 d5b6","You are Black. Fork the white king and rook, then collect the rook."],
-    ["v8wze","Force a rook block","3k4/6r1/3PP2R/1p1K4/1P6/8/6p1/4r3 w - - 1 61","h6h8 g7g8 h8g8","Find mate in two. Work out what Black can put between your rook and king.",2],
-    ["yYnOL","Finish the rook ending","8/8/8/8/3R3P/5kP1/1r6/5K2 b - - 0 52","b2b1 d4d1 b1d1","You are Black. Find a rook check that leaves White only one way to block.",2],
-  ].map(([source,name,fen,line,instruction,mate])=>({source,name,fen,line:line.split(" "),instruction,
-    orient:fen.split(" ")[1]==="b"?"black":"white",...(mate?{goal:{type:"mate",n:mate}}:{})}))};
 const prTopic=id=>id===FIRST_GAME.id?FIRST_GAME:PR.topics.find(t=>t.id===id);
 const prDone=t=>t.chapters.filter((c,i)=>S.practice&&S.practice[prKey(t,i)]).length;
 const prAll=()=>PR?PR.topics.reduce((a,t)=>a+prDone(t),0):Object.keys(S.practice||{}).length;
-async function prLoad(){
-  if(!PR){const catalog=await loadCatalog("/practice.json?v=6");PR||={...catalog,topics:[...catalog.topics,BASICS_PRACTICE]}}
-  return PR;
-}
-const prBackToBasics=t=>t===FIRST_GAME||t===BASICS_PRACTICE&&opHq("from")==="basics";
+async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=6"))}
 
 /* Stockfish runs in the browser (Web Worker). One request at a time. */
 const SF={w:null,ready:null,busy:Promise.resolve()};
@@ -335,7 +316,6 @@ function sfAsk(fen,{depth=12,movetime}={}){
 
 const PR_SEC_ORDER=["checkmates","fundamental-tactics","advanced-tactics","pawn-endgames","rook-endgames"];
 function goalText(c,color){const g=c.goal,side=color==="w"?"White":"Black";
-  if(c.instruction)return c.instruction;
   if(g?.type==="first-game")return "Play to the end. Use Hint any time. A win, draw or loss completes this lesson.";
   if(!g)return c.line.length?"Play the right moves. The computer answers.":"Checkmate the computer.";
   if(g.type==="mate")return g.n>=99?"Checkmate the computer.":`Checkmate in ${g.n} move${g.n>1?"s":""}.`;
@@ -373,7 +353,6 @@ function vDrill(){
     prOpen(t,Number.isInteger(pos)&&pos>=1&&pos<=t.chapters.length?pos-1:first<0?0:first);
   }
   const c=t.chapters[PRS.i],done=t===FIRST_GAME?!!p0().firstGame:(S.practice||{})[prKey(t,PRS.i)],n=t.chapters.length;
-  const fromBasics=prBackToBasics(t);
   const st=PRS.state,col=PRS.color==="w"?"White":"Black",g=c.goal;
   const ICON=k=>`<svg viewBox="0 0 24 24">${(PR.icons||{})[k]||""}</svg>`;
   let stat="",scls="";
@@ -392,8 +371,8 @@ function vDrill(){
     ${PRS.promo?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(p=>`<button class="chip" data-promo="${p}" aria-label="${NAMES[p]}"><i class="pc inline ${PRS.color} pk-${p}" aria-hidden="true"></i> ${NAMES[p]}</button>`).join("")}</div>`:""}
   </div>
   <aside class="drill-side">
-    <header class="ds-head"><a class="ds-back" href="${fromBasics?"#basics":"#practice"}">← <span>${fromBasics?"Chess Basics":"Practice"}</span></a>
-      <div class="ds-ht"><span class="eyebrow">${fromBasics?"Chess Basics":esc(PR.sections[t.section].title)}</span><h1>${esc(t.title)}</h1></div></header>
+    <header class="ds-head"><a class="ds-back" href="${t===FIRST_GAME?"#basics":"#practice"}">← <span>${t===FIRST_GAME?"Chess Basics":"Practice"}</span></a>
+      <div class="ds-ht"><span class="eyebrow">${t===FIRST_GAME?"Chess Basics":esc(PR.sections[t.section].title)}</span><h1>${esc(t.title)}</h1></div></header>
     <details class="ds-about"${window.innerWidth>900?" open":""}><summary><span class="ds-about-i" aria-hidden="true">i</span>About this topic</summary><p>${esc(t.intro)}</p></details>
     <div class="ds-goal${st==="ok"?" ok":""}"><span class="ds-goal-i" aria-hidden="true">${st==="ok"?"✓":ICON("target")}</span>
       <div><b class="ds-pos">${esc(c.name)}</b><span class="ds-goal-t">${esc(goalText(c,PRS.color))}</span></div></div>
@@ -405,7 +384,7 @@ function vDrill(){
       <button class="tbtn" id="prReset" title="Start this position again"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Restart</span></button>
       <button class="tbtn" id="prAna" type="button" title="Open the analysis board on this position"><svg viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span>Analyse</span></button>
     </div>
-    <button class="btn big ds-next${st==="ok"?" pulse":""}" id="prNext">${PRS.i<n-1?"Next position →":fromBasics?"Back to Chess Basics":nt?"Next topic →":"Back to practice"}</button>
+    <button class="btn big ds-next${st==="ok"?" pulse":""}" id="prNext">${t===FIRST_GAME?"Back to Chess Basics":PRS.i<n-1?"Next position →":nt?"Next topic →":"Back to practice"}</button>
     <div class="ds-dots" aria-label="Positions in this topic">${t.chapters.map((x,i)=>`<button data-ch="${i}" class="${i===PRS.i?"cur ":""}${(S.practice||{})[prKey(t,i)]?"solved":""}" title="${esc(x.name)}" aria-label="Position ${i+1}: ${esc(x.name)}">${i+1}</button>`).join("")}</div>
   </aside>
 </section>`;
@@ -418,8 +397,8 @@ function prSolved(){const t=prTopic(PRS.tid),k=prKey(t,PRS.i);PRS.state="ok";set
 function prCoachLater(mv){const tok=PRS,f=PRS.hist[PRS.hist.length-1];setTimeout(()=>{if(PRS===tok)prCoach(f,mv)},0)}
 function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render()}
 function prPlay(m){const mv=PRS.g.move(m);if(!mv)return null;moveSound(mv,PRS.g);PRS.anim=[mv.from,mv.to];PRS.last=[mv.from,mv.to];return mv}
-function prAuto(){const session=PRS,c=prTopic(session.tid).chapters[session.i];const u=c.line[session.ply];if(!u)return;
-  session.state="think";session.msg="";setTimeout(()=>{if(PRS!==session)return;prPlay({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});PRS.ply++;
+function prAuto(){const t=prTopic(PRS.tid),c=t.chapters[PRS.i];const u=c.line[PRS.ply];if(!u)return;
+  PRS.state="think";PRS.msg="";setTimeout(()=>{if(!PRS||PRS.tid!==t.id)return;prPlay({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});PRS.ply++;
     PRS.state=PRS.ply>=c.line.length?"ok":"idle";if(PRS.state==="ok")return prSolved();render()},550)}
 /** Feedback on the player's move (scores are capped at +-6 pawns: any move that keeps a clearly won position counts as good). base = engine result BEFORE the move, after = result for the position AFTER it. Returns {cls,text} or null. */
 function prFeedback(base,after,fenBefore,me,mv){
@@ -517,7 +496,7 @@ function afterDrill(){sfWarm();
     if(!c.goal&&c.line.length){const back=PRS.g.history().length;/* guided: recompute ply from line */let ply=0;const g2=new Chess(c.fen);while(ply<c.line.length&&g2.fen()!==PRS.g.fen()){const u=c.line[ply];g2.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});ply++}PRS.ply=ply}
     PRS.state="idle";PRS.msg="";PRS.last=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;PRS.bad=[];render()};
   $("#prReset").onclick=()=>{prOpen(t,PRS.i);render()};
-  $("#prNext").onclick=()=>{if(PRS.i<t.chapters.length-1){prOpen(t,PRS.i+1);render();window.scrollTo(0,0)}else{const nt=PR.topics[PR.topics.indexOf(t)+1];PRS=null;location.hash=prBackToBasics(t)?"basics":nt?"drill?t="+nt.id:"practice"}};
+  $("#prNext").onclick=()=>{if(PRS.i<t.chapters.length-1){prOpen(t,PRS.i+1);render();window.scrollTo(0,0)}else{const nt=t===FIRST_GAME?null:PR.topics[PR.topics.indexOf(t)+1];PRS=null;location.hash=t===FIRST_GAME?"basics":nt?"drill?t="+nt.id:"practice"}};
   document.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{prOpen(t,+b.dataset.ch);render()});
   coachBind();sfStart().catch(()=>{});
 }
@@ -1843,7 +1822,7 @@ function progSummary(){const xp=totalXP(),st=lvState(),done=Object.values(st.don
   return {xp,rank:rankOf(xp).cur.n,streak:streak(),todayXP:todayXP(),week:week().map(w=>w.xp),
     puzzlesSolved:lvSolvedCount(),puzzleLevel:st.unlocked,levelsDone:done.length,levelsTotal:LVD?LVD.length:115,stars:done.reduce((a,d)=>a+(d.stars||0),0),
     classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:pmSummary(),lvs:lvSummary(),bs:basicsSummary(),mk:S.mk||null,
-    practiceSolved:Object.keys(S.practice||{}).length,practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382+BASICS_PRACTICE.chapters.length,
+    practiceSolved:Object.keys(S.practice||{}).length,practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,
     tests:S.tests.length,bestTest:bestTest(),lastTest:last?{score:last.score,total:testTotal(last),tier:last.tier!=null?TIERS[last.tier]:"",at:last.at||""}:null,
     lastActive:days[days.length-1]||"",daysActive:days.length,puzzleRating:prState().r,ratedPuzzles:prState().n}}
 async function progPush(){
@@ -2406,7 +2385,6 @@ function basBoard(o){let h="";
   return `<div class="board live bas-board" id="basBoard">${h}</div>`}
 const basBack=()=>`<button class="back" data-b="back">← Basics</button>`;
 function basMenu(){const p=p0(),n=p.name||{},f=p.find||{},t=p.timed||{};
-  const starter=BASICS_PRACTICE;
   const L=[
     ["learn","1","Learn the board","Files, ranks and square names",!!p.learn?`<span class="pill done">Done</span>`:"",true,!!p.learn],
     ["name","2","What is this square called?","Pick the right name. 10 questions.",basStars(n.stars||0),!!p.learn,n.pct>=80],
@@ -2414,14 +2392,8 @@ function basMenu(){const p=p0(),n=p.name||{},f=p.find||{},t=p.timed||{};
     ["timed","4","Find it fast","30 seconds. How many can you tap?",t.best?`<span class="pill">Best ${t.best}</span>`:"",f.pct>=80,!!t.best]];
   return `<section class="stack view bas"><div class="eyebrow">Phase 0 · Part A</div><h1>Square names</h1>
     <p class="li-m">Learn where every square is. About 3 to 5 minutes. Get 80% or more to earn stars.</p>
-    <section class="card stack">
-      <h2>Chess Basics puzzles</h2>
-      <p class="li-m">Play ${BASICS_PRACTICE.chapters.length} positions from real games. Find checkmate, take loose pieces, and practise knight forks.</p>
-      <div class="row"><a class="btn" href="#drill?t=${starter.id}&amp;from=basics">Play Basics puzzles</a><span class="li-m">${prDone(starter)} / ${starter.chapters.length} solved</span></div>
-    </section>
     <div class="bas-list">${L.map(([k,num,t1,t2,right,open,done])=>`<button class="bas-item${done?" done":""}" data-b="mode" data-m="${k}">
-      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${right}</button>`).join("")}</div>${pbMenu()}
-  </section>`}
+      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${right}</button>`).join("")}</div>${pbMenu()}</section>`}
 function basLearn(){return `<section class="stack view bas">${basBack()}<div class="eyebrow">Lesson 1</div><h1>Learn the board</h1>
   <div class="card bas-tip stack"><p><b>Columns</b> are called files: <b>a</b> to <b>h</b>. <b>Rows</b> are called ranks: <b>1</b> to <b>8</b>. A square's name is its file, then its rank, like <b>e4</b>.</p>
   <p><b>Remember:</b> light square on the right. The corner on your right, at your side of the board, is always a light square.</p></div>
@@ -3167,18 +3139,12 @@ function render(){
     return;
   }
   const [v,a]=VIEWS[r];$("#app").innerHTML=v();a&&a();boardKeyboard(previous);
-  const tab=r==="review"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?(prBackToBasics(prTopic(PRS.tid))?"basics":"practice"):(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="doctor"||r==="analysis")?"puzzles":r;
+  const tab=r==="review"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="doctor"||r==="analysis")?"puzzles":r;
   document.querySelectorAll("#tabs a").forEach(x=>{if(x.getAttribute("href")==="#"+tab)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
   $("#tabs a[href='#basics']").onclick=r==="basics"&&location.hash==="#basics"?e=>{e.preventDefault();basGo("menu");window.scrollTo(0,0)}:null;
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
 }
 let catalogError=null,basicsEntry=null;
 const workerReady="serviceWorker" in navigator?navigator.serviceWorker.register("/sw.js").catch(()=>null):null;
-window.addEventListener("hashchange",()=>{
-  catalogError=null;
-  const current=route();
-  if(current!=="basics")basicsEntry=null;
-  if((current==="basics"||current==="practice")&&PRS?.tid===BASICS_PRACTICE.id)PRS=null;
-  render();window.scrollTo(0,0);
-});
+window.addEventListener("hashchange",()=>{catalogError=null;if(route()!=="basics")basicsEntry=null;render();window.scrollTo(0,0)});
 authCheck();
