@@ -2384,6 +2384,8 @@ function basBoard(o){let h="";
     h+=`<button class="${cls.join(" ")}" data-s="${s}" aria-label="${o.coords?s:"square"}">${o.coords&&r===7?`<span class="coord f">${BF[f]}</span>`:""}${o.coords&&c===0?`<span class="coord r">${rk+1}</span>`:""}</button>`}
   return `<div class="board live bas-board" id="basBoard">${h}</div>`}
 const basBack=()=>`<button class="back" data-b="back">← Basics</button>`;
+const LICHESS_LEARN="https://lichess.org/learn";
+const LICHESS_PIECE_LESSON={r:1,b:2,q:3,k:4,n:5,p:6};
 function basMenu(){const p=p0(),n=p.name||{},f=p.find||{},t=p.timed||{};
   const L=[
     ["learn","1","Learn the board","Files, ranks and square names",!!p.learn?`<span class="pill done">Done</span>`:"",true,!!p.learn],
@@ -2392,8 +2394,18 @@ function basMenu(){const p=p0(),n=p.name||{},f=p.find||{},t=p.timed||{};
     ["timed","4","Find it fast","30 seconds. How many can you tap?",t.best?`<span class="pill">Best ${t.best}</span>`:"",f.pct>=80,!!t.best]];
   return `<section class="stack view bas"><div class="eyebrow">Phase 0 · Part A</div><h1>Square names</h1>
     <p class="li-m">Learn where every square is. About 3 to 5 minutes. Get 80% or more to earn stars.</p>
+    <section class="card stack">
+      <h2>Play on Lichess</h2>
+      <p class="li-m">Official Lichess lessons open in a new tab.</p>
+      <div class="row">
+        <a class="btn ghost" href="${LICHESS_LEARN}" target="_blank" rel="noopener noreferrer">All Lichess lessons</a>
+        <a class="btn ghost" href="${LICHESS_LEARN}#/7" target="_blank" rel="noopener noreferrer">Capture on Lichess</a>
+        <a class="btn ghost" href="${LICHESS_LEARN}#/9" target="_blank" rel="noopener noreferrer">Combat on Lichess</a>
+      </div>
+    </section>
     <div class="bas-list">${L.map(([k,num,t1,t2,right,open,done])=>`<button class="bas-item${done?" done":""}" data-b="mode" data-m="${k}">
-      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${right}</button>`).join("")}</div>${pbMenu()}</section>`}
+      <span class="bas-n">${done?ico("check"):num}</span><span class="stack"><b>${t1}</b><span class="li-m">${t2}</span></span>${right}</button>`).join("")}</div>${pbMenu()}
+  </section>`}
 function basLearn(){return `<section class="stack view bas">${basBack()}<div class="eyebrow">Lesson 1</div><h1>Learn the board</h1>
   <div class="card bas-tip stack"><p><b>Columns</b> are called files: <b>a</b> to <b>h</b>. <b>Rows</b> are called ranks: <b>1</b> to <b>8</b>. A square's name is its file, then its rank, like <b>e4</b>.</p>
   <p><b>Remember:</b> light square on the right. The corner on your right, at your side of the board, is always a light square.</p></div>
@@ -2535,6 +2547,7 @@ function pbHub(){const x=pbPD(BP.k),e=pbGet(BP.k),lr=!!e.learn,n=x.name.toLowerC
       <div class="stack pbh-id"><span class="eyebrow">Learn the piece</span><h1>${x.name}</h1><div class="row pbh-meta"><span class="pill">Worth ${pbWorth(x)}</span>${basStars(e.stars||0)}</div></div>
       <div class="pbh-ring">${ring(pct,76,8)}<span><b>${pct}%</b><small>score</small></span></div>
       <button class="btn big pbh-cta" ${cont.attr}>${ni===0&&!lr?"Start":"Continue"}: ${cont.t} →</button></div>
+    <div class="row"><a class="btn ghost" href="${LICHESS_LEARN}#/${LICHESS_PIECE_LESSON[x.t]}" target="_blank" rel="noopener noreferrer">Play the ${n} lesson on Lichess (new tab)</a></div>
     <div class="pbh-sec"><div class="pbh-h"><h2>Lessons</h2><span class="pill${nd===4?" done":""}">${nd} of 4 done</span></div>
       <p class="li-m">Get 80% or more on the 3 games to pass the ${n}.</p>
       <div class="pbh-path">${G.map(row).join("")}</div></div>
