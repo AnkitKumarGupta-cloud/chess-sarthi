@@ -75,7 +75,13 @@ with sync_playwright() as playwright:
         expect(board.locator(".pb-star")).to_have_count(level)
         expect(page.locator(".pb-challenge-stats div").filter(has_text="Best").locator("dd")).to_have_text(str(level))
         if level == 4:
-            for start, end in [("b5", "b4"), ("b4", "g4"), ("g4", "g7"), ("g7", "h7")]:
+            board.locator('[data-s="b5"]').click()
+            expect(board.locator(".sq.dot, .sq.capd")).to_have_count(2)
+            board.locator('[data-s="b7"]').click()
+            page.get_by_role("button", name="Hint", exact=True).click()
+            expect(page.locator(".pb-challenge-status")).to_contain_text("This route is stuck")
+            page.get_by_role("button", name="Undo", exact=True).click()
+            for start, end in [("b5", "b4"), ("b4", "b7"), ("b7", "g7"), ("g7", "h7")]:
                 board.locator(f'[data-s="{start}"]').click()
                 board.locator(f'[data-s="{end}"]').click()
             expect(page.locator(".ln-win")).to_be_visible()
@@ -85,6 +91,7 @@ with sync_playwright() as playwright:
     expect(board.locator(".sq.warn").first).to_be_visible()
     page.get_by_role("button", name="Restart", exact=True).click()
     expect(board.locator(".sq.warn")).to_have_count(0)
+    page.evaluate("() => lnOpen('rook', 5)")
     bad = page.evaluate("() => { const d=[...lDanger(LNS.st)]; return lMoves(LNS.st).find(x=>d.includes(x)); }")
     board.locator(f'[data-s="{page.evaluate("LNS.st.at")}"]').click()
     board.locator(f'[data-s="{bad}"]').click()

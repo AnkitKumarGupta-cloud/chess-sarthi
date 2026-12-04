@@ -7,8 +7,8 @@ const require = createRequire(import.meta.url);
 const { Chess } = require("chess.js");
 const ctx = { Chess, p0: () => ({}), console };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(new URL("../public/app/learn.js", import.meta.url), "utf8") + ";this.LN_ST=LN_ST;this.lParse=lParse;this.lSolve=lSolve;this.lDanger=lDanger;this.lnSolutions=lnSolutions;this.lnGoal=lnGoal;", ctx);
-const { LN_ST, lParse, lSolve, lDanger, lnSolutions } = ctx;
+vm.runInContext(fs.readFileSync(new URL("../public/app/learn.js", import.meta.url), "utf8") + ";Object.assign(this,{LN_ST,lParse,lSolve,lDanger,lMoves,lPlay,lnSolutions});", ctx);
+const { LN_ST, lParse, lSolve, lDanger, lMoves, lPlay, lnSolutions } = ctx;
 let n = 0;
 const ids = new Set();
 for (const s of LN_ST) {
@@ -30,6 +30,13 @@ for (const s of LN_ST) {
         assert.equal(st.stars.length, i + 1, tag + " has one star per level number");
         assert.equal(new Set(st.stars).size, st.stars.length, tag + " has no duplicate stars");
         assert.equal(r.par, st.stars.length, tag + " collects one star per move on the shortest route");
+        if (i < 5) {
+          const choices = lMoves(st).filter(to => st.stars.includes(to) || st.en[to]).map(to => lPlay(st, to));
+          assert.equal(choices.length, 2, tag + " offers two opening choices");
+          assert.ok(choices.every(choice => !choice.lost.length), tag + " both choices are safe");
+          assert.equal(choices.filter(choice => choice.won || lSolve(choice.st, r.par - 1)).length, 1,
+            tag + " offers exactly one opening that can collect every star in time");
+        }
       }
       if (i > 0) { const prev = lSolve(lParse(s.lv[i - 1]), 30).par; assert.ok(r.par >= Math.min(prev, 4) - 1, tag + " does not get much easier than the level before"); }
     } else {

@@ -47,11 +47,11 @@ const LN_ST=[
  {id:"rook",cat:0,pc:"r",name:"The rook",sub:"Straight lines, any distance",kind:"go",
   intro:"The rook slides up, down and sideways as far as it likes. It never moves diagonally.",
   lv:[
-    go("Ra2","a5"),
-    go("Rh1","h4 e4"),
-    go("Rc2","f2 f6 b6"),
-    go("Rb5","b4 g4 g7 h7"),
-    go("Rg5","g7 d7 d8 a8 a6","bc5"),
+    go("Ra2","a5","pb2"),
+    go("Rh1","h4 e4","ng1"),
+    go("Rc2","f2 b2 b6"),
+    go("Rb5","b4 b7 g7 h7"),
+    go("Rg5","g7 d7 d8 a8 a6","bc5 pf5"),
     go("Rd8","d7 g7 g5 h5 h3 e3","be4"),
     go("Rb2","b3 e3 e5 h5 h7 f7 f8","na8"),
     go("Rh6","h4 e4 e7 b7 b6 d6 d3 g3","be8")
@@ -59,11 +59,11 @@ const LN_ST=[
  {id:"bishop",cat:0,pc:"b",name:"The bishop",sub:"Diagonals only",kind:"go",
   intro:"The bishop slides diagonally. It stays on the same colour of square for the whole game.",
   lv:[
-    go("Bb2","d4"),
-    go("Bf1","d3 b1"),
-    go("Bc1","e3 g1 h2"),
-    go("Be2","c4 a2 b1 d3"),
-    go("Bh5","f3 d5 b3 a4 c6","ne8"),
+    go("Bb2","d4","ne5"),
+    go("Bf1","d3 b1","ng2"),
+    go("Bc1","e3 f4 h2"),
+    go("Be2","b5 a2 b1 d3"),
+    go("Bh5","f3 d5 b3 a4 c6","ne8 ng6"),
     go("Bg1","e3 c1 a3 b4 d6 f4","nd8"),
     go("Bf2","d4 b6 a7 c5 e7 g5 h6","nh8"),
     go("Bh5","f3 d5 b3 a4 c6 e4 g2 h3","na8")
@@ -71,11 +71,11 @@ const LN_ST=[
  {id:"queen",cat:0,pc:"q",name:"The queen",sub:"Rook plus bishop",kind:"go",
   intro:"The queen moves like a rook and a bishop together: any distance, in any straight line.",
   lv:[
-    go("Qd1","d6"),
-    go("Qa1","a5 e5"),
-    go("Qd4","a7 a5 e5"),
-    go("Qb6","e6 e3 g5 g8"),
-    go("Qf8","f6 c6 c3 h3 h5","na8"),
+    go("Qd1","d6","ne1"),
+    go("Qa1","a5 e5","pa2"),
+    go("Qd4","d6 a5 e5"),
+    go("Qb6","d4 e3 g5 g8"),
+    go("Qf8","f6 c6 c3 h3 h5","na8 nc8"),
     go("Qh6","h3 e3 c5 c8 e8 e5","bh4"),
     go("Qc5","c7 e7 f8 h6 h3 g2 g5","rb1"),
     go("Qf1","b1 b5 e8 h5 h3 e3 c5 c7","bg8")
@@ -83,10 +83,10 @@ const LN_ST=[
  {id:"king",cat:0,pc:"k",name:"The king",sub:"One step at a time",kind:"go",
   intro:"The king moves one square in any direction. It may never step onto a square a black piece attacks.",
   lv:[
-    go("Ke1","e2"),
-    go("Kd2","c3 b4"),
-    go("Kb1","b2 c3 d2"),
-    go("Kd3","e4 f5 g4 h3"),
+    go("Ke1","e2","nf1"),
+    go("Kd2","c3 b4","pe2"),
+    go("Kb1","b2 c2 d2"),
+    go("Kd3","e4 f5 g4 e3"),
     go("Kg6","h6 h7 g8 f8 e7","nc4"),
     go("Kb2","c3 d4 e5 f6 e7 d8","na8"),
     go("Kc2","d3 e4 f4 g3 h4 g5 h6","bh8"),
@@ -95,11 +95,11 @@ const LN_ST=[
  {id:"knight",cat:0,pc:"n",name:"The knight",sub:"The L-shaped jump",kind:"go",
   intro:"The knight jumps in an L: two squares one way, then one to the side. It hops over anything in between.",
   lv:[
-    go("Nb1","c3"),
-    go("Ng1","f3 e5"),
-    go("Na2","b4 d5 f6"),
-    go("Nd2","e4 c5 b7 a5"),
-    go("Nf6","h7 f8 e6 c5 a4","pb7"),
+    go("Nb1","c3","pd2"),
+    go("Ng1","f3 e5","ph3"),
+    go("Na2","b4 d5 f6","pc3"),
+    go("Nd2","e4 c5 b3 a5"),
+    go("Nf6","h7 f8 d7 c5 a4","pb7"),
     go("Nc5","e6 f8 h7 g5 f3 d4","na8"),
     go("Na7","c8 e7 f5 h4 f3 d4 b5","rg6"),
     go("Nc7","e8 f6 g4 h2 f1 d2 b3 a5","nh8")
@@ -107,11 +107,11 @@ const LN_ST=[
  {id:"pawn",cat:0,pc:"p",name:"The pawn",sub:"Forward, and capture diagonally",kind:"go",
   intro:"Pawns move straight ahead, two squares on their first move. They capture one square diagonally forward. On the last row a pawn becomes a queen.",
   lv:[
-    go("Pe2","e4"),
-    go("Pg2","f3 f4","nf3"),
-    go("Pb3","b4 b5 b6"),
-    go("Pa4","b5 b6 b7 b8","nb5"),
-    go("Pe3","f4 f5 f6 f7 f8","nf4"),
+    go("Pe2","e4","nd3"),
+    go("Pg3","g4 g5","nf4"),
+    go("Pc2","c4 b5 b6","nb3 nb5"),
+    go("Pf2","f4 g5 g6 g7","ng3 ng5"),
+    go("Pe2","e4 d5 d6 d7 d8","nd3 nd5"),
     go("Pc2","d3 d4 d5 d6 d7 d8","nd3"),
     go("Pf2","f3 f4 f5 f6 f7 f8 h8"),
     go("Pb2","b3 b4 b5 b6 b7 b8 e8 h5")
@@ -248,12 +248,21 @@ function lnSave(stars){const a=lnStars()[LNS.id]||(lnStars()[LNS.id]=[]);if(star
 function lnWin(stars,line){LNS.lock=true;LNS.fin={stars,line};lnSave(stars);sfx("win");render()}
 
 /* ---------- piece stages ---------- */
-function lnGoTargets(){const st=LNS.st,s=LNS.st.at;return lMoves(st).filter(x=>x!==s)}
+function lnOpeningChoice(){return !LNS.st.cap&&LNS.i<5}
+function lnGoTargets(){
+  const st=LNS.st,moves=lMoves(st);
+  if(!lnOpeningChoice())return moves;
+  if(LNS.moves>=LNS.par)return [];
+  return moves.filter(s=>st.stars.includes(s)||st.en[s]);
+}
 function lnGoTap(sq){if(LNS.lock||LNS.fin)return;const st=LNS.st,n=lnName(st.t);
+  if(lnOpeningChoice()&&LNS.moves>=LNS.par)return;
   if(sq===st.at){LNS.sel=LNS.sel?"":sq;LNS.msg="";render();return}
   if(!LNS.sel){if(LNS.B[sq])return;LNS.sel=st.at}
-  const ok=lMoves(st).includes(sq);
-  if(!ok){LNS.msg=LNS.B[sq]&&!st.en[sq]?"":`The ${n} can't move there.`;sfx("wrong");render();return}
+  if(!lnGoTargets().includes(sq)){
+    LNS.msg=lnOpeningChoice()&&lMoves(st).includes(sq)?"Choose a star or capture a piece.":`The ${n} can't move there.`;
+    sfx("wrong");render();return
+  }
   const r=lPlay(st,sq);LNS.arrow=null;LNS.warn=[];
   if(r.lost.length){const g=r.lost[0],gt=lnName(st.en[g]);
     if(st.t==="k"){LNS.msg=`Your king can't step onto ${sq}: the ${gt} on ${g} attacks it.`;sfx("wrong");render();return}
@@ -266,9 +275,10 @@ function lnGoTap(sq){if(LNS.lock||LNS.fin)return;const st=LNS.st,n=lnName(st.t);
   if(st.stars.includes(sq))LNS.pop=sq;lnAnim(before);sfx(st.en[sq]?"capture":"move");
   if(st.t==="p"&&r.st.t==="q")LNS.msg="Your pawn reached the last row and became a queen!";
   if(r.won){const p=LNS.par,m=LNS.moves,s=m<=p&&LNS.hint<2?3:m<=p+Math.max(1,Math.ceil(p/4))?2:1;lnWin(LNS.hint&&s===3?2:s);return}
+  if(lnOpeningChoice()&&!lnGoTargets().length)LNS.msg="This route leaves stars behind. Undo a move or restart.";
   render()}
 function lnAnim(before){if(LNS.dragged){LNS.anim=null;LNS.gone=null;return}const d=pbDiff(before,LNS.B);LNS.anim=d.anim;LNS.gone=d.gone}
-function lnGoHint(){const r=lSolve(LNS.st,30);LNS.hint++;LNS.sel="";
+function lnGoHint(){const r=lSolve(LNS.st,lnOpeningChoice()?LNS.par-LNS.moves:30);LNS.hint++;LNS.sel="";
   if(!r){LNS.msg="This route is stuck. Press Undo or Restart.";render();return}
   if(LNS.hint===1){LNS.warn=[...lDanger(LNS.st)];LNS.msg=Object.keys(LNS.st.en).length?"Red squares are guarded. Landing there loses your piece.":`The best route takes ${r.par} more move${r.par===1?"":"s"}.`;
     if(!Object.keys(LNS.st.en).length){LNS.arrow=r.path[0];LNS.hint=2}}
@@ -332,7 +342,7 @@ function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnS
   else{goal=L.t;
     stats=[["Tries",LNS.miss],["Hints",LNS.hint]];
     board=lnBoard({B:LNS.B,flip:LNS.flip,sel:LNS.sel,dots:LNS.sel?lnFenTargets(LNS.sel).map(m=>m.to):[],last:LNS.last,hi:LNS.hint===1&&!LNS.arrow?LNS.hiFrom:"",bad:LNS.g.in_check()?lnKing(LNS.B,LNS.g.turn()):"",anim:LNS.anim,gone:LNS.gone,arrow:LNS.arrow})}
-  const status=f?"":LNS.msg||(go?(LNS.sel?"Tap a dot to move.":`Tap or drag your ${lnName(LNS.st.t)}.`):LNS.phase===1?"Now checkmate!":"Your move.");
+  const status=f?"":LNS.msg||(go?(LNS.sel?(lnOpeningChoice()?"Choose a star or capture a piece.":"Tap a dot to move."):`Tap or drag your ${lnName(LNS.st.t)}.`):LNS.phase===1?"Now checkmate!":"Your move.");
   const idx=LN_ST.indexOf(s),nextStage=LN_ST[idx+1];
   return `<section class="view pb-challenge ln-play">
     <header class="pb-challenge-head">
