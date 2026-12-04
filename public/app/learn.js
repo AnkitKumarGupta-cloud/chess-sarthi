@@ -185,11 +185,11 @@ function lnWhy(lv,before,m,after){const t=lv.g.split(" "),k=t[0],has=x=>t.includ
 let LNS={v:"map",id:"",i:0};
 function lnOpen(id,i){const s=lnStage(id);if(!s)return;BAS.tok++;BAS.mode="ln";const done=lnStars()[id]||[];
   LNS={v:"play",id,i:i!=null?i:Math.max(0,s.lv.findIndex((_,j)=>!done[j]))};if(LNS.i<0)LNS.i=0;lnLoad();render();window.scrollTo(0,0)}
-function lnLoad(){const s=lnStage(LNS.id),L=s.lv[LNS.i];Object.assign(LNS,{fin:null,msg:"",hint:0,miss:0,moves:0,hist:[],sel:"",lock:false,anim:null,gone:null,pop:"",arrow:null,warn:[],last:[],promo:null,phase:0});
+function lnLoad(){const s=lnStage(LNS.id),L=s.lv[LNS.i];Object.assign(LNS,{seq:(LNS.seq||0)+1,fin:null,msg:"",hint:0,miss:0,moves:0,hist:[],sel:"",lock:false,anim:null,gone:null,pop:"",arrow:null,warn:[],last:[],promo:null,phase:0});
   if(s.kind==="go"){LNS.st=lParse(L);LNS.par=lSolve(LNS.st,30).par;LNS.B=lnGoBoard(LNS.st);LNS.flip=false}
   else{LNS.g=new Chess(L.fen);LNS.B=lnBoardMap(LNS.g);LNS.flip=LNS.g.turn()==="b";LNS.me=LNS.g.turn()}}
 function lnGoBoard(st){const B={};Object.entries(st.en).forEach(([s,t])=>B[s]="b"+t.toUpperCase());B[st.at]="w"+st.t.toUpperCase();return B}
-function lnLater(fn,ms){const k=BAS.tok;setTimeout(()=>{if(k===BAS.tok&&BAS.mode==="ln"&&route()==="basics")fn()},ms)}
+function lnLater(fn,ms){const k=BAS.tok,me=LNS,q=LNS.seq;setTimeout(()=>{if(k===BAS.tok&&me===LNS&&q===LNS.seq&&BAS.mode==="ln"&&route()==="basics")fn()},ms)}
 function lnSave(stars){const a=lnStars()[LNS.id]||(lnStars()[LNS.id]=[]);if(stars>(a[LNS.i]||0))a[LNS.i]=stars;save()}
 function lnWin(stars,line){LNS.lock=true;LNS.fin={stars,line};lnSave(stars);sfx("win");render()}
 

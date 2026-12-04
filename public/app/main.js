@@ -82,7 +82,6 @@ function sfx(kind){const c=ac();if(!c)return;sndLoad();const t=c.currentTime+.01
 const SOLVED_DELAY=380; /* after the ~200ms knock has finished, so the two never overlap */
 function moveSound(m,g){if(!m)return;if(g&&g.in_checkmate())return sfx("mate");if(g&&g.in_check())return sfx("check");
   if(m.flags&&(m.flags.includes("k")||m.flags.includes("q")))return sfx("castle");sfx(m.captured?"capture":"move")}
-function sanSound(san){if(!san)return;if(san.includes("#"))sfx("mate");else if(san.includes("+"))sfx("check");else if(san.startsWith("O-O"))sfx("castle");else if(san.includes("x"))sfx("capture");else sfx("move")}
 
 /* ---------- Board ---------- */
 const FILES="abcdefgh";
@@ -93,6 +92,9 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* Line icons (paths from Lucide, ISC licence) so rewards match the outline icons in the menu */
 const UI_ICONS={
+ download:'<path d="M12 15V3"/> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/> <path d="m7 10 5 5 5-5"/>',
+ repeat:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/> <path d="M21 3v5h-5"/> <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/> <path d="M8 16H3v5"/>',
+ bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/> <path d="M9 18h6"/> <path d="M10 22h4"/>',
  search:'<path d="m21 21-4.34-4.34"/> <circle cx="11" cy="11" r="8"/>',
  scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/> <path d="M17 3h2a2 2 0 0 1 2 2v2"/> <path d="M21 17v2a2 2 0 0 1-2 2h-2"/> <path d="M7 21H5a2 2 0 0 1-2-2v-2"/> <path d="M7 12h10"/>',
  play:'<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
@@ -109,6 +111,7 @@ const UI_ICONS={
  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
  star:'<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
  medal:'<circle cx="12" cy="14" r="6"/><path d="M8.2 9.3 5 2h4l3 6 3-6h4l-3.2 7.3"/><path d="m12 11.5.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>'};
+{const fy=document.getElementById("footYear");if(fy)fy.textContent=new Date().getFullYear()}
 const ico=(k,c="")=>`<svg class="ic${c?" "+c:""}" viewBox="0 0 24 24" aria-hidden="true">${UI_ICONS[k]||""}</svg>`;
 /* Grey placeholder shapes shown while a page's data loads */
 const skel=(kind)=>`<section class="stack view sk-page" role="status" aria-label="Loading"><div class="sk sk-e"></div><div class="sk sk-h"></div>${kind==="board"?`<div class="sk-split"><div class="sk sk-board"></div><div class="stack" style="gap:12px;flex:1"><div class="sk sk-l"></div><div class="sk sk-l s"></div><div class="sk sk-btn"></div></div></div>`:kind==="rows"?[1,2,3,4,5].map(()=>`<div class="sk sk-row"></div>`).join(""):`<div class="sk-grid">${[1,2,3,4,5,6].map(()=>`<div class="sk sk-card"></div>`).join("")}</div>`}</section>`;
@@ -128,7 +131,6 @@ const points=()=>PUZZLES.reduce((a,p)=>a+(S.puzzles[p.id]?p.pts:0),0);
 const bestTest=()=>S.tests.length?Math.max(...S.tests.map(t=>t.score)):null;
 const movesLeft=p=>Math.ceil(p.line.length/2);
 const label=p=>p.line.length===1?(p.mate?"Checkmate in 1":"Win a piece"):`Checkmate in ${movesLeft(p)}`;
-const fmt=ms=>{const s=Math.round(ms/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`};
 
 /* ---------- XP, rank and streak (Duolingo / Chess.com style) ---------- */
 const RANKS=[{n:"Pawn",xp:0,g:"♟"},{n:"Knight",xp:150,g:"♞"},{n:"Bishop",xp:450,g:"♝"},{n:"Rook",xp:1000,g:"♜"},{n:"Queen",xp:2000,g:"♛"},{n:"King",xp:3500,g:"♚"}];
@@ -167,8 +169,8 @@ function vHome(){
       <div class="tile-art" aria-hidden="true">♞</div>
     </article>`}
     <div id="studentAssignments"></div>
-    ${isStudent()&&"serviceWorker" in navigator?`<article class="tile stack"><h3>Offline practice</h3><p class="li-m">Save the chess engine on this device. Progress will sync when you reconnect.</p><button class="btn ghost" id="dlPractice">Save for offline</button><span class="li-m" id="dlPracticeStatus" role="status"></span></article>`:""}
-    ${isStudent()?`<article class="tile stack"><h3>Daily review</h3><p class="li-m">Revisit tricky puzzles, recall an opening, and practise one mistake from a game.</p><a class="btn ghost" href="#review">Open daily review</a></article>`:""}
+    ${isStudent()&&"serviceWorker" in navigator?`<article class="tile t-row"><span class="scan-i">${ico("download")}</span><div class="t-row-txt"><h3>Offline practice</h3><p class="li-m">Save the chess engine on this device. Progress syncs when you reconnect.</p><span class="li-m" id="dlPracticeStatus" role="status"></span></div><button class="btn ghost" id="dlPractice">Save for offline</button></article>`:""}
+    ${isStudent()?`<article class="tile t-row"><span class="scan-i">${ico("repeat")}</span><div class="t-row-txt"><h3>Daily review</h3><p class="li-m">Tricky puzzles, one opening and one mistake from a game.</p></div><a class="btn ghost" href="#review">Open review</a></article>`:""}
     ${docPill()}${weakTile()}${scTile()}${trTile()}
     <div class="b-pair">
     <article class="tile t-goal">
@@ -188,9 +190,11 @@ function vHome(){
       <div class="kpi"><b>${prState().r}</b><span>Puzzle rating</span></div>
       <div class="kpi"><b>${bestTest()??"–"}${bestTest()!=null?`<small>/${TEST_N}</small>`:""}</b><span>Best test</span></div>
     </article>
-    <a class="tile t-scan" href="#basics"><span class="scan-i">${ico("target")}</span><div><h3>Chess basics</h3><p class="li-m">New to chess? Squares, pieces and special rules, one short game at a time.</p></div></a>
-    <a class="tile t-scan" href="/reader/"><span class="scan-i">${ico("scan")}</span><div><h3>Scan a score sheet</h3><p class="li-m">Photo of your tournament sheet → the game on a board, ready to analyse.</p></div></a>
-    <a class="tile t-scan" href="#doctor"><span class="scan-i">${ico("search")}</span><div><h3>Game doctor</h3><p class="li-m">Paste a game. We find your biggest mistakes and give you puzzles for them.</p></div></a>
+    <div class="b-trio">
+    <a class="tile t-scan" href="#basics"><span class="scan-i">${ico("target")}</span><div><h3>Chess basics</h3><p class="li-m">Pieces and rules, one short level at a time.</p></div></a>
+    <a class="tile t-scan" href="/reader/"><span class="scan-i">${ico("scan")}</span><div><h3>Scan a score sheet</h3><p class="li-m">Turn a tournament sheet into a game to analyse.</p></div></a>
+    <a class="tile t-scan" href="#doctor"><span class="scan-i">${ico("search")}</span><div><h3>Game doctor</h3><p class="li-m">Find your biggest mistakes in a game.</p></div></a>
+    </div>
   </div><div class="b-col b-side">
     <article class="tile t-rank">
       <div class="rank-g" aria-hidden="true">${rk.cur.g}</div>
@@ -643,7 +647,6 @@ const HINT1={mateIn1:"There is a checkmate in one move. Which of your pieces can
   sacrifice:"Giving up a piece can win more later. Think about what the sacrifice opens up.",deflection:"One enemy piece is guarding something important. Can you force it to leave?",attraction:"Can you lure the enemy king or a piece onto a bad square?",
   capturingDefender:"One defender holds their position together. What happens if you take it away?",promotion:"One of your pawns is close to becoming a queen. Can you help it get there?",
   zugzwang:"Every move they make can make things worse. Can you wait with a useful move?",xRayAttack:"Look along the line, through the first piece. What is behind it?"};
-const HINT_GENERIC="Before you move, look at all checks, captures and threats, for you and for your opponent. What is your opponent trying to do?";
 let AI_OFF=false;
 /* The coach works on three screens: puzzle levels (LVS), Practice (PRS) and Tests (TT, one chat per question). */
 const coNew=()=>({msg:"",busy:false,log:[],seq:0,last:null});
@@ -1322,8 +1325,8 @@ function scBind(){const c=LVS.chk,its=scItems(),it=c&&its[c.i];
     LVS.chk=null;LVS.checked=true;S.sc=S.sc||{on:1,used:1};S.sc.n=(S.sc.n||0)+1;save();render()}}
 // "Try the checklist" card on Home, shown once to students who have never chosen
 function scTile(){if(!isStudent()||S.sc)return "";
-  return `<article class="tile t-sc"><div class="tile-top"><span class="eyebrow">New</span></div><h3 class="tile-h">Think first</h3>
-    <p class="li-m">Before each puzzle move, pause and ask 3 quick questions: checks, captures, threats. Good players do this every move.</p>
+  return `<article class="tile t-row t-sc"><span class="scan-i">${ico("bulb")}</span><div class="t-row-txt"><h3>Think first <span class="pill level">New</span></h3>
+    <p class="li-m">Before each puzzle move, check three things: checks, captures, threats.</p></div>
     <div class="row"><button class="btn" id="scOn" type="button">Turn on</button><button class="btn ghost" id="scNo" type="button">Not now</button></div></article>`}
 function scTileBind(){const a=$("#scOn"),b=$("#scNo");
   if(a)a.onclick=()=>{scSet(true);toast("Think first is on. Try a puzzle!");render()};
@@ -1699,13 +1702,15 @@ function afterProgressTeacher(){
   document.querySelectorAll("[data-tpb]").forEach(b=>b.onclick=()=>{TPROG.batch=b.dataset.tpb;render()});
   document.querySelectorAll("[data-tp]").forEach(tr=>{const go=()=>{TPROG.open=TPROG.open===tr.dataset.tp?null:tr.dataset.tp;render()};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
 }
-function basicsCard(){const p=p0(),st=x=>basStars((x&&x.stars)||0);
-  const row=(n,r)=>`<tr><td>${n}</td><td class="num">${r}</td></tr>`;
-  return `<div class="card" style="overflow-x:auto"><h2 style="margin-bottom:8px">Chess basics</h2>
-    <table><thead><tr><th>Lesson</th><th style="text-align:right">Stars</th></tr></thead><tbody>
-    ${row("Learn the board",p.learn?"Done":"–")}${row("What is this square called?",st(p.name))}${row("Find the square",st(p.find))}${row("Find it fast",p.timed&&p.timed.best!=null?"Best "+p.timed.best:"–")}
-    ${LN_ST.map(s=>row(s.name,`★ ${lnStageStars(s)} / ${s.lv.length*3}`)).join("")}
-    </tbody></table></div>`}
+function basicsCard(){const p=p0(),st=x=>(x&&x.stars)||0;
+  const row=(n,v,done)=>`<li class="${done?"on":""}"><span>${n}</span><b>${v}</b></li>`;
+  return `<div class="card bc"><h2>Chess basics</h2>
+    <div class="bc-top"><span class="ln-tot">★ ${lnTotal()} <small>of ${lnMax()}</small></span><span class="li-m">${LN_ST.filter(lnDone).length} of ${LN_ST.length} stages finished</span></div>
+    <div class="ln-bar"><i style="width:${Math.round(lnTotal()/lnMax()*100)}%"></i></div>
+    <ul class="bc-list">
+    ${row("Learn the board",p.learn?"Done":"–",p.learn)}${row("Square names",st(p.name)?"★".repeat(st(p.name)):"–",st(p.name))}${row("Find the square",st(p.find)?"★".repeat(st(p.find)):"–",st(p.find))}${row("Find it fast",p.timed&&p.timed.best!=null?"Best "+p.timed.best:"–",p.timed&&p.timed.best)}
+    ${LN_ST.map(s=>row(s.name,`${lnStageStars(s)}/${s.lv.length*3}`,lnDone(s))).join("")}
+    </ul></div>`}
 function vProgress(){
   if(AUTH.state==="in"&&AUTH.user&&AUTH.user.role==="teacher")return vProgressTeacher();
   if(isParent())return vProgressParent();
@@ -1992,7 +1997,7 @@ function accountCard(a){return `<div class="acct"><div><b>${esc(a.name)}</b> <sp
 function liveHome(root){
   const u=AUTH.user,teacher=u.role==="teacher",cs=LV.classes||[],users=LV.users||[];
   const now=cs.filter(c=>c.live),next=cs.filter(c=>!c.live&&!c.ended).reverse(),past=cs.filter(c=>!c.live&&c.ended);
-  const group=(t,list,empty)=>`<section class="stack"><h2>${t}</h2>${list.length?`<div class="grid g2">${list.map(c=>classCard(c,u)).join("")}</div>`:`<p class="li-m">${empty}</p>`}</section>`;
+  const group=(t,list,empty)=>`<section class="stack"><h2>${t}</h2>${list.length?`<div class="grid g2">${list.map(c=>classCard(c,u)).join("")}</div>`:`<div class="empty-card"><span class="scan-i">${ico(t.startsWith("Upcoming")?"play":"repeat")}</span><p class="li-m">${empty}</p></div>`}</section>`;
   const batches=[...new Set([...cs.map(c=>c.batchName||c.batch),...users.map(x=>x.batchName||x.batch)].filter(Boolean))];
   const lists=`${now.length?group("Live now",now,""):""}
   ${group("Upcoming classes",next,teacher?"No classes scheduled. Add one below.":"No upcoming classes yet. Your teacher will add them here.")}`;
@@ -2142,7 +2147,6 @@ async function opLoad(all){
     OPN={};OPG.forEach(o=>o.lines.forEach(l=>l.moves.forEach((m,i)=>{const k=l.moves.slice(0,i+1).join(" ");if(!(k in OPN))OPN[k]=l.notes[i]})))}
   if(all&&!OPA)OPA=(await loadCatalog("/openings/all.json?v=1")).families;
 }
-const opSide=s=>s==="w"?"White":"Black";
 const opMovesText=(ms,n)=>{const a=ms.slice(0,n||ms.length);return a.map((m,i)=>(i%2?"":((i/2+1)+". "))+m).join(" ")+(n&&ms.length>n?" …":"")};
 const OP_PIECE={p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"};
 /* A plain description of a move, used when there is no written note for it. */
@@ -2513,7 +2517,7 @@ function render(){
     if(!step){basGo("menu");return}
     if(step==="board"||step==="find"){basGo(step==="board"?"learn":"find");return}
     const id=LN_LEGACY[step]||step;
-    if(lnStage(id)){BAS.mode="ln";const done=lnStars()[id]||[],s=lnStage(id);LNS={v:"play",id,i:Math.max(0,s.lv.findIndex((_,j)=>!done[j]))};lnLoad()}
+    if(lnStage(id)){BAS.tok++;BAS.mode="ln";const done=lnStars()[id]||[],s=lnStage(id);LNS={v:"play",id,i:Math.max(0,s.lv.findIndex((_,j)=>!done[j]))};lnLoad()}
   }
   const catalog=({puzzles:["levels",lvLoad,()=>LVD],plevel:["levels",lvLoad,()=>LVD],wdrill:["levels",lvLoad,()=>LVD],review:["levels",lvLoad,()=>LVD],tests:["levels",lvLoad,()=>LVD],practice:["practice",prLoad,()=>PR],drill:["practice",prLoad,()=>PR],
     openings:["openings",()=>opLoad(false),()=>OPG],ofam:["openings",()=>opLoad(true),()=>OPG&&OPA],opening:["openings",()=>opLoad(!opHq("id")),()=>OPG&&(opHq("id")||OPA)]})[r];
