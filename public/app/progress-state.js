@@ -1,6 +1,7 @@
 function mergeBasics(a,b){
   const best=(x,y,key)=>!x?y:!y?x:(x[key]||0)>=(y[key]||0)?x:y;
   const merged={...a,...b,learn:Math.max(a.learn||0,b.learn||0),rules:{...a.rules,...b.rules},rpz:{...a.rpz,...b.rpz},pieces:{}};
+  merged.ln={};for(const src of [a.ln||{},b.ln||{}])for(const [id,stars] of Object.entries(src)){if(!Array.isArray(stars))continue;const m=merged.ln[id]||(merged.ln[id]=[]);stars.forEach((v,i)=>{if((v||0)>(m[i]||0))m[i]=v})}
   merged.firstGame=Math.max(a.firstGame||0,b.firstGame||0);
   merged.review={...a.review,...b.review};
   for(const [id,value] of Object.entries(a.review||{})){

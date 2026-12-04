@@ -38,7 +38,8 @@ function cleanLvs(a) {
 function cleanBs(x) {
   if (!x || typeof x !== "object") return null;
   return { learn: num(x.learn, 1), name: num(x.name, 3), find: num(x.find, 3), timed: num(x.timed, 999), pieces: arr(x.pieces).slice(0, 6).map((v) => num(v, 3)),
-    lv: num(x.lv, 108), rules: num(x.rules, 6), rpz: num(x.rpz, 42), pname: num(x.pname, 3) };
+    lv: num(x.lv, 108), rules: num(x.rules, 6), rpz: num(x.rpz, 42), pname: num(x.pname, 3),
+    ln: num(x.ln, 999), lnm: num(x.lnm, 999), lnd: num(x.lnd, 40) };
 }
 // Why points are lost: counts per mistake type, split by where it happened [puzzles, practice, tests], plus the latest ones.
 const MK_TYPES = ["hung", "allowedMate", "missedMate", "missedCapture", "lostMaterial", "bigMistake"], MK_SRC = ["pz", "pr", "ts"];

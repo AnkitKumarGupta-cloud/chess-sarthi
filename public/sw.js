@@ -1,6 +1,6 @@
-const CACHE = "chess-sathi-learning-v2";
+const CACHE = "chess-sathi-learning-v3";
 const CORE = ["/", "/vendor/chess-0.10.3.min.js", "/levels.json?v=3", "/practice.json?v=6",
-  "/app/main.css", "/app/board.js", "/app/catalogs.js", "/app/progress-state.js", "/app/review.js", "/app/main.js"];
+  "/app/main.css", "/app/board.js", "/app/catalogs.js", "/app/progress-state.js", "/app/review.js", "/app/learn.js", "/app/main.js"];
 const PRACTICE = ["/stockfish/stockfish-18-lite-single.js", "/stockfish/stockfish-18-lite-single.wasm"];
 const assets = new Set([...CORE, ...PRACTICE].map(path => new URL(path, self.location.origin).pathname));
 

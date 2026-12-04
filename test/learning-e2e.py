@@ -58,174 +58,31 @@ with sync_playwright() as playwright:
     }""") == [2, 3, 0]
     assert page.evaluate("async () => { await lvLoad(); return lvPart(1).filter(x=>x==='ok').length; }") == 2
 
-    page.goto("/#basics?step=p")
-    page.get_by_role("button", name=re.compile(r"^How it moves")).click()
-    for start, end in zip(["e2", "e4", "e5", "e6", "e7"], ["e4", "e5", "e6", "e7", "e8"]):
-        page.locator(f'.pb-board [data-s="{start}"]').click()
-        page.locator(f'.pb-board [data-s="{end}"]').click()
-    chooser = page.get_by_role("group", name="Choose a piece")
-    expect(chooser).to_be_visible()
-    chooser.get_by_role("button", name="Knight").click()
-    expect(page.locator('.pb-board [data-s="e8"]')).to_have_accessible_name("e8 white knight")
-    page.locator('.pb-board [data-s="e8"]').focus()
-    page.keyboard.press("ArrowLeft")
-    expect(page.locator('.pb-board [data-s="d8"]')).to_be_focused()
-    assert page.evaluate("document.documentElement.scrollWidth") == 390
-
-    assert page.evaluate("""() => PB_P.every(({t}) =>
-      PB_CAPTURE[t].length===5 && PB_CAPTURE[t].every((_,i) => {
-        const {start,board,solution}=pbCaptureBoard(t,i);
-        const planning=i>=3;
-        if(solution.length!==(planning?3:i===0?1:2))return false;
-        const used=new Set([start]);
-        const routes=(position,from,left) => {
-          if(!left)return [[]];
-          if(t==="k"&&Object.entries(position).some(([sq,piece])=>piece[0]==="b" &&
-            pbAtt(piece[1].toLowerCase(),"b",sq,position).includes(from)))return [];
-          const off={...position};
-          delete off[from];
-          return pbMoves(t,"w",from,position).cp.flatMap(to => {
-            used.add(to);
-            const guards=Object.entries(off).filter(([sq,piece])=>sq!==to&&piece[0]==="b" &&
-              pbAtt(piece[1].toLowerCase(),"b",sq,off).includes(to));
-            guards.forEach(([sq])=>used.add(sq));
-            if(guards.length)return [];
-            return routes({...off,[to]:position[from]},to,left-1).map(tail=>[to,...tail]);
-          });
-        };
-        const wins=routes(board,start,solution.length);
-        const choices=pbCaptureChoices(t,board,start);
-        const hasDeadEnd=Object.entries(choices).some(([to,guards])=>!guards.length&&!wins.some(route=>route[0]===to));
-        return wins.some(route=>route.join()===solution.join())&&wins.every(route=>route[0]===solution[0])&&
-          Object.keys(board).every(sq=>used.has(sq))&&
-          (planning?hasDeadEnd:i===0?Object.keys(choices).length===1:Object.keys(choices).length>=2);
-      }))""")
-    board = page.locator("#pbBoard")
-    marks = board.locator(".pb-guide-arrow, .sq.hi, .sq.bad, .sq.dot, .sq.capd, .sq.dz, .sq.ok")
-    for piece in "kqrbnp":
-        page.goto(f"/#basics?step={piece}")
-        page.locator('.pbh-lv[data-i="0"]').click()
-        expect(board.locator(".pb-star")).to_have_count(1)
-        board.locator(".pb-draggable").click()
-        expect(marks).to_have_count(0)
-        page.get_by_role("button", name=re.compile(r"^Back to the .* lesson$")).click()
-        page.locator('[data-p="game"][data-g="c"]').click()
-        board.locator(".pb-draggable").click()
-        expect(marks).to_have_count(0)
-
-    page.goto("/#basics?step=k")
-    page.locator('[data-p="game"][data-g="c"]').click()
-    expect(page.get_by_role("heading", name="Safe Captures")).to_be_visible()
-    expect(page.get_by_role("link", name="Learn", exact=True)).to_have_attribute("aria-current", "page")
-    expect(marks).to_have_count(0)
-    page.get_by_role("button", name="Show me a hint").click()
-    expect(board.locator(".pb-guide-arrow")).to_be_visible()
-    board.locator('[data-s="c4"]').click()
-    board.locator('[data-s="d4"]').click()
-    expect(page.get_by_text("Level 2 of 5", exact=True)).to_be_visible()
-    expect(board.locator(".pb-guide-arrow")).to_have_count(0)
-    page.get_by_role("button", name="Show me a hint").click()
-    expect(page.get_by_role("status").filter(has_text="guards e4")).to_be_visible()
-    board.locator('[data-s="f3"]').click()
-    board.locator('[data-s="f4"]').click()
-    expect(board.locator('[data-s="f4"]')).to_have_accessible_name("f4 white king")
-    expect(page.get_by_role("button", name="Restart challenge")).to_be_enabled()
-    expect(board.locator('[data-s="f5"]')).to_have_accessible_name("f5 black pawn")
-    page.get_by_role("button", name="Restart challenge").click()
-    expect(board.locator('[data-s="f3"]')).to_have_accessible_name("f3 white king")
-    expect(board.locator('[data-s="f4"]')).to_have_accessible_name("f4 black pawn")
-    assert page.evaluate("document.documentElement.scrollWidth") == 390
-    for route in [("f3", "f4", "f5"), ("d4", "e4", "f4")]:
-        for start, end in zip(route, route[1:]):
-            board.locator(f'[data-s="{start}"]').click()
-            board.locator(f'[data-s="{end}"]').click()
-            expect(page.get_by_role("button", name="Restart challenge")).to_be_enabled()
-    expect(page.get_by_text("Level 4 of 5", exact=True)).to_be_visible()
-    board.locator('[data-s="d4"]').click()
-    board.locator('[data-s="c4"]').click()
-    expect(page.get_by_role("status").filter(has_text="That capture is safe")).to_be_visible()
-    expect(board.locator('[data-s="d4"]')).to_have_accessible_name("d4 white king")
-    expect(marks).to_have_count(0)
-    for start, end in [("d4", "e4"), ("e4", "f4"), ("f4", "g4")]:
-        if not page.evaluate("BP.sel"):
-            board.locator(f'[data-s="{start}"]').click()
-        board.locator(f'[data-s="{end}"]').click()
-        expect(page.get_by_role("button", name="Restart challenge")).to_be_enabled()
-    expect(page.get_by_text("Level 5 of 5", exact=True)).to_be_visible()
-
-    page.set_viewport_size({"width": 1280, "height": 850})
-    wide_board = board.bounding_box()
-    panel = page.locator(".pb-challenge-panel").bounding_box()
-    assert wide_board["width"] > 350 and wide_board["x"] < panel["x"], (wide_board, panel)
-    page.get_by_role("button", name="Back to the king lesson").click()
-    expect(page.locator('[data-p="game"]')).to_have_count(1)
-    page.locator('.pbh-lv[data-i="0"]').click()
-    expect(page.get_by_role("heading", name="Star Collector")).to_be_visible()
-    expect(board.locator(".pb-star")).to_have_count(1)
-    board.locator('[data-s="b2"]').click()
-    expect(marks).to_have_count(0)
-    page.get_by_role("button", name="Show me a hint").click()
-    expect(page.get_by_role("status").filter(has_text="Follow the arrow from b2 to c3")).to_be_visible()
-    board.locator('[data-s="b2"]').click()
-    board.locator('[data-s="e5"]').click()
-    expect(board.locator('[data-s="b2"]')).to_have_accessible_name("b2 white king")
-    expect(marks).to_have_count(0)
-    start = board.locator('[data-s="b2"]').bounding_box()
-    end = board.locator('[data-s="c2"]').bounding_box()
-    page.mouse.move(start["x"] + start["width"]/2, start["y"] + start["height"]/2)
-    page.mouse.down()
-    page.mouse.move(end["x"] + end["width"]/2, end["y"] + end["height"]/2, steps=5)
-    expect(board.locator(".pb-dragging")).to_have_count(1)
-    expect(marks).to_have_count(0)
-    page.mouse.up()
-    expect(board.locator('[data-s="c2"]')).to_have_accessible_name("c2 white king")
-    expect(page.get_by_label("0 of 1 targets collected")).to_be_visible()
-    page.get_by_role("button", name="Restart challenge").click()
-    for start, end in [("b2", "c3"), ("c3", "d4")]:
+    # Basics course: stage map, a piece level played along the best route, a lost piece, and a position level.
+    page.goto("/#basics")
+    expect(page.locator(".ln-stage")).to_have_count(page.evaluate("LN_ST.length"))
+    page.goto("/#basics?step=q")
+    board = page.locator("#lnBoard")
+    expect(board).to_be_visible()
+    assert page.evaluate("LNS.id") == "queen"
+    for start, end in page.evaluate("lSolve(LNS.st,30).path"):
         board.locator(f'[data-s="{start}"]').click()
         board.locator(f'[data-s="{end}"]').click()
-    page.get_by_role("button", name="Next level").click()
-    expect(board.locator(".pb-guide-arrow")).to_have_count(0)
-    page.get_by_role("button", name="Show me a hint").click()
-    expect(board.locator(".pb-guide-arrow")).to_be_visible()
-    page.goto("/#basics?step=q")
-    page.locator('[data-p="game"][data-g="c"]').click()
-    board.locator('[data-s="b3"]').click()
-    board.locator('[data-s="e6"]').click()
-    expect(page.get_by_text("Level 2 of 5", exact=True)).to_be_visible()
-    board.locator('[data-s="e5"]').click()
-    board.locator('[data-s="e7"]').click()
-    expect(board.locator('[data-s="e7"]')).to_have_accessible_name("e7 black rook")
-    expect(board.locator('[data-s="e5"]')).to_have_accessible_name("e5 white queen")
-    expect(marks).to_have_count(0)
+    expect(page.locator(".ln-win")).to_be_visible()
+    assert page.evaluate("lnStars().queen[0]") == 3
+    page.evaluate("() => lnOpen('rook', 5)")
+    bad = page.evaluate("() => { const d=[...lDanger(LNS.st)]; return lMoves(LNS.st).find(x=>d.includes(x)); }")
+    board.locator(f'[data-s="{page.evaluate("LNS.st.at")}"]').click()
+    board.locator(f'[data-s="{bad}"]').click()
+    expect(page.locator(".pb-challenge-status")).to_contain_text("takes your rook")
     page.goto("/#basics?step=mate")
+    assert page.evaluate("LNS.id") == "mate1"
     board.locator('[data-s="a1"]').click()
-    expect(marks).to_have_count(0)
-    board.locator('[data-s="b2"]').click()
-    expect(page.get_by_text("That move isn’t legal. Try another square.", exact=True)).to_be_visible()
-    expect(marks).to_have_count(0)
-    page.get_by_role("button", name="Hint", exact=True).click()
-    expect(board.locator(".sq.hi")).to_have_count(1)
     board.locator('[data-s="a8"]').click()
-    expect(page.get_by_text("Yes! Back-rank checkmate!", exact=True)).to_be_visible()
-    assert page.evaluate("""() => PB_S.length===42 && Object.entries(PB_LV).every(([t, levels]) =>
-      levels.length===6 && levels[0].tg.length===1 && levels[1].tg.length===2 &&
-      levels.slice(0,3).every((l,i)=>i===0||l.par>levels[i-1].par) &&
-      levels.every(l=>pbLSolve(t,l.start,l.blk,l.tg,30,l.gd)?.par===l.par)) &&
-      PB_S.every(p=>{const g=new Chess(p.fen);return g.moves({verbose:true}).some(v=>{
-        const m=g.move(v);const won=p.goal(m,g);g.undo();return won;
-      })})""")
-
-    page.evaluate("() => { BAS.mode='pb'; BP.k='q'; pbLvStart(0); }")
-    expect(board.locator(".pb-draggable")).to_have_count(1)
-    path = page.evaluate("pbLSolve(BP.k,BP.lv.start,BP.lv.blk,BP.lv.tg,30,BP.lv.gd).path")
-    for start, end in path:
-        page.locator(f'.pb-board [data-s="{start}"]').click()
-        page.locator(f'.pb-board [data-s="{end}"]').click()
+    expect(page.locator(".ln-win")).to_be_visible()
     page.evaluate("location.hash='home'")
-    assert page.evaluate("pbGet('q').lv[0]") == 3
     page.wait_for_function("progLoaded && !progBusy && !progT")
-    assert api.get("/api/progress", headers=auth(student)).json()["progress"]["state"]["p0"]["pieces"]["q"]["lv"][0] == 3
+    assert api.get("/api/progress", headers=auth(student)).json()["progress"]["state"]["p0"]["ln"]["queen"][0] == 3
 
     page.route("**/levels.json*", lambda route: route.fulfill(status=503, body="fixture outage"))
     page.goto("/?test=retry#tests")

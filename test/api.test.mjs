@@ -135,7 +135,7 @@ assert.deepEqual(row.summary.insight.first, [6, 3, 1, 1]); assert.deepEqual(row.
 assert.deepEqual(row.summary.insight.misses, [[2, 4, "s", "2026-11-15"], [1, 0, "w", ""]]); assert.equal(row.summary.insight.extra, undefined);
 assert.equal(row.summary.puzzlesSolved, 12); assert.equal(row.summary.lastTest.score, 7); assert.equal(row.summary.evil, undefined);
 assert.deepEqual(row.summary.lvs, [[1, "3"], [2, "oso--"]], "level puzzle list is cleaned");
-assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 3, 2, 1, 0, 3], lv: 108, rules: 4, rpz: 42, pname: 2 }, "chess basics summary is cleaned and limited");
+assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces: [3, 3, 2, 1, 0, 3], lv: 108, rules: 4, rpz: 42, pname: 2, ln: 0, lnm: 0, lnd: 0 }, "chess basics summary is cleaned and limited");
 {
   const writes = await Promise.all([1, 2].map(i => call("progress", { method: "POST", auth: S,
     body: { revision: saved.revision, state: { ...mine.state, p0: { learn: i } }, summary: row.summary } })));

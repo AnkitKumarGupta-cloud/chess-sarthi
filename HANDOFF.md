@@ -53,7 +53,8 @@ Vercel Deployment Protection must stay **off** for `chess-sathi-live`, or studen
 - Pieces: "cburnett" set (Colin M.L. Burnett, GPLv2+). Board: our own brown colours. Move sounds: wooden knocks from Kenney "Impact Sounds" (CC0) in `public/sounds/` (move, capture, castle = two knocks); the small chimes for check/right/wrong/solved are generated in the browser.
 - Credits are no longer shown in the app; they stay in code comments, in `public/stockfish/` (licence file) and here. Lichess puzzles and practice positions are CC0.
 
-- **Chess basics (Dec 2026 update):** 36 special-move puzzles (6 per rule, easy to hard), each checked with an engine library: legal position and at least one move meets the goal. Star levels are now fixed levels in `PB_LV` (king 4, other pieces 6), Lichess-style: level 1 glows the route, later levels need detours (no white blocker pawns); best score from `pbLSolve`; stars = 3 at par, 2 within max(1, par/8) extra moves, else 1. "Find the square" hides the coordinates and turns the board for the last 5 questions; "Find it fast" hides coordinates and has a back button. All lessons stay open (copy no longer promises unlocks).
+- **Chess basics:** replaced by the original course in `public/app/learn.js` (see "Basics course" at the end). Old notes kept for history:
+- **Chess basics (Dec 2026 update, superseded):** 36 special-move puzzles (6 per rule, easy to hard), each checked with an engine library: legal position and at least one move meets the goal. Star levels are now fixed levels in `PB_LV` (king 4, other pieces 6), Lichess-style: level 1 glows the route, later levels need detours (no white blocker pawns); best score from `pbLSolve`; stars = 3 at par, 2 within max(1, par/8) extra moves, else 1. "Find the square" hides the coordinates and turns the board for the last 5 questions; "Find it fast" hides coordinates and has a back button. All lessons stay open (copy no longer promises unlocks).
 
 ## How to change things
 
@@ -277,3 +278,11 @@ Code: `src/pip.jsx`, used from `src/class.jsx`; styles are the `.pip…` and `.p
 - Every clear mistake gets a type from `mkType()` (hung, allowedMate, missedMate, missedCapture, lostMaterial, bigMistake), saved in `S.mk` (synced; `mk` in PROG_KEYS / STATE_KEYS; `cleanMk` in api/progress.js). Parent view shows "Why points are lost", students see "Your mistake patterns", teachers get a one-line summary in the insight box.
 - `/api/coach` accepts `where`, `goal`, `mk`, `played.mateIn` and `played.best` (what the better move does, never its name) and trims answers to 3 sentences.
 - Basics board screens: text column + board are one centred group (no dead gap); drill/analysis screens use the full width so the side panel never spills off-screen.
+
+## Basics course (Dec 4 2026) — `public/app/learn.js`
+- Original (not copied from Lichess Learn, which is AGPL) stage map: 6 piece stages, Capture, Check, Out of check, Mate in one, Mate in two, Castling, En passant, Promotion, Stalemate. 16 stages, 104 levels, 312 stars.
+- Piece levels: one white piece collects stars; black pieces stand still. Landing on a square a black piece attacks loses the piece and restarts the level (the king just can't step there). Red squares show danger on early levels. Best = shortest route (`lSolve`); 3 stars at best, 2 within a couple of extra moves, else 1.
+- Position levels use chess.js. Goals are strings checked by `lnGoal` (mate, check, disc, escape, castle, ep, promo, stalemate-avoid, win piece, etc.). Mate in two plays Black's best defence. 3 stars first try, 2 after one miss/hint, else 1.
+- Progress: `S.p0.ln[stageId] = [stars per level]`; merged per level by max in `mergeBasics`; teacher summary `bs.ln / bs.lnm / bs.lnd`.
+- Legacy links `#basics?step=k|q|r|b|n|p|mate` open the matching stage. "Learn the board" + square drills unchanged.
+- `node test/learn.test.mjs` (part of `npm test`) checks every level: legal, solvable, par matches, position levels have few correct answers.
