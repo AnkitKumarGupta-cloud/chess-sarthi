@@ -997,6 +997,7 @@ body:has(.pb-challenge) .topbar { background: var(--surface); }
 .ln-win b{font-size:1.4rem}.ln-win .row{justify-content:center;flex-wrap:wrap;gap:8px;margin-top:6px}
 .ln-win-st .stars{font-size:2rem}
 .ln-board .sq.warn::before{content:"";position:absolute;inset:0;background:var(--accent);opacity:.35;z-index:1;pointer-events:none}
+.ln-board .pb-star.occupied{inset:3% 4% auto auto;font-size:max(12px,3.5cqw)}
 .ln-board .sq.last::after{content:"";position:absolute;inset:0;background:var(--sq-hi);opacity:.4}
 .ln-promo{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 @media (max-width:720px){.ln-top{grid-template-columns:1fr;gap:10px}.ln-grid{grid-template-columns:1fr}}

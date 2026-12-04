@@ -70,6 +70,15 @@ with sync_playwright() as playwright:
         board.locator(f'[data-s="{end}"]').click()
     expect(page.locator(".ln-win")).to_be_visible()
     assert page.evaluate("lnStars().queen[0]") == 3
+    for level in (4, 7, 8):
+        page.evaluate("(level) => lnOpen('rook', level - 1)", level)
+        expect(board.locator(".pb-star")).to_have_count(level)
+        expect(page.locator(".pb-challenge-stats div").filter(has_text="Best").locator("dd")).to_have_text(str(level))
+        if level == 4:
+            for start, end in [("b5", "b4"), ("b4", "g4"), ("g4", "g7"), ("g7", "h7")]:
+                board.locator(f'[data-s="{start}"]').click()
+                board.locator(f'[data-s="{end}"]').click()
+            expect(page.locator(".ln-win")).to_be_visible()
     page.evaluate("() => lnOpen('rook', 4)")
     expect(board.locator(".sq.warn")).to_have_count(0)
     page.get_by_role("button", name="Hint", exact=True).click()

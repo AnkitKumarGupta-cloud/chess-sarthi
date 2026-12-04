@@ -46,22 +46,76 @@ const go=(w,s,b,x)=>({w,s,b:b||"",...x});
 const LN_ST=[
  {id:"rook",cat:0,pc:"r",name:"The rook",sub:"Straight lines, any distance",kind:"go",
   intro:"The rook slides up, down and sideways as far as it likes. It never moves diagonally.",
-  lv:[go("Ra1","a7"),go("Rh1","c1 c6"),go("Rb2","b7 g7 g2"),go("Rb5","g7 g4 h7 c8"),go("Rg5","d7 a5","bc5"),go("Rd8","d4 c7 h4","be4"),go("Rd6","a8 e2 c1","na3 ne7"),go("Rh6","c4 g1 c7 d2","be8 bc6")]},
+  lv:[
+    go("Ra2","a5"),
+    go("Rh1","h4 e4"),
+    go("Rc2","f2 f6 b6"),
+    go("Rb5","b4 g4 g7 h7"),
+    go("Rg5","g7 d7 d8 a8 a6","bc5"),
+    go("Rd8","d7 g7 g5 h5 h3 e3","be4"),
+    go("Rb2","b3 e3 e5 h5 h7 f7 f8","na8"),
+    go("Rh6","h4 e4 e7 b7 b6 d6 d3 g3","be8")
+  ]},
  {id:"bishop",cat:0,pc:"b",name:"The bishop",sub:"Diagonals only",kind:"go",
   intro:"The bishop slides diagonally. It stays on the same colour of square for the whole game.",
-  lv:[go("Bc1","h6"),go("Bf1","b5 e8"),go("Bc1","a3 f8 h6"),go("Be2","a4 e4 a8 b1"),go("Bh5","h3 b1","rf2"),go("Bg1","c1 c7 h8","rf6"),go("Bf2","b8 h8 d8","rc6 rc5"),go("Bh5","a2 g4 f7 a6","rc1 nc4")]},
+  lv:[
+    go("Bb2","d4"),
+    go("Bf1","d3 b1"),
+    go("Bc1","e3 g1 h2"),
+    go("Be2","c4 a2 b1 d3"),
+    go("Bh5","f3 d5 b3 a4 c6","ne8"),
+    go("Bg1","e3 c1 a3 b4 d6 f4","nd8"),
+    go("Bf2","d4 b6 a7 c5 e7 g5 h6","nh8"),
+    go("Bh5","f3 d5 b3 a4 c6 e4 g2 h3","na8")
+  ]},
  {id:"queen",cat:0,pc:"q",name:"The queen",sub:"Rook plus bishop",kind:"go",
   intro:"The queen moves like a rook and a bishop together: any distance, in any straight line.",
-  lv:[go("Qd1","d7"),go("Qa1","h8 h2"),go("Qd4","a7 g1 h8"),go("Qb6","g5 g8 h4 c3"),go("Qf8","e1 c8","nd8"),go("Qh6","b3 h1 a5","bh4"),go("Qc5","f1 g8 b3","rh5 nd5"),go("Qf1","g8 b3 h4 h5","nd5 bb7")]},
+  lv:[
+    go("Qd1","d6"),
+    go("Qa1","a5 e5"),
+    go("Qd4","a7 a5 e5"),
+    go("Qb6","e6 e3 g5 g8"),
+    go("Qf8","f6 c6 c3 h3 h5","na8"),
+    go("Qh6","h3 e3 c5 c8 e8 e5","bh4"),
+    go("Qc5","c7 e7 f8 h6 h3 g2 g5","rb1"),
+    go("Qf1","b1 b5 e8 h5 h3 e3 c5 c7","bg8")
+  ]},
  {id:"king",cat:0,pc:"k",name:"The king",sub:"One step at a time",kind:"go",
   intro:"The king moves one square in any direction. It may never step onto a square a black piece attacks.",
-  lv:[go("Ke1","e3"),go("Kd2","f3 f5"),go("Kb1","c3 e3 e5"),go("Kd3","c6 b8 a4 a5"),go("Kg6","d8 b6","rf5"),go("Kb2","e8 d5 b6","rf7"),go("Kc2","d7 g5 a5","ba8 bd4"),go("Kc7","c6 f1 b8 e4","bf8 bg8")]},
+  lv:[
+    go("Ke1","e2"),
+    go("Kd2","c3 b4"),
+    go("Kb1","b2 c3 d2"),
+    go("Kd3","e4 f5 g4 h3"),
+    go("Kg6","h6 h7 g8 f8 e7","nc4"),
+    go("Kb2","c3 d4 e5 f6 e7 d8","na8"),
+    go("Kc2","d3 e4 f4 g3 h4 g5 h6","bh8"),
+    go("Kc7","d6 e5 f4 g3 h2 h1 g1 f1","ra8")
+  ]},
  {id:"knight",cat:0,pc:"n",name:"The knight",sub:"The L-shaped jump",kind:"go",
   intro:"The knight jumps in an L: two squares one way, then one to the side. It hops over anything in between.",
-  lv:[go("Nb1","c3"),go("Ng1","f3 e5"),go("Nb1","d2 f3 h4"),go("Na2","g4 c6 c3 h3"),go("Nf6","a4 f2","qd5"),go("Nc5","f7 e1 g1","bg2"),go("Na7","d7 d1 a1","rg6 rb3"),go("Nc7","d4 f6 f2 g7","qh3 rh5")]},
+  lv:[
+    go("Nb1","c3"),
+    go("Ng1","f3 e5"),
+    go("Na2","b4 d5 f6"),
+    go("Nd2","e4 c5 b7 a5"),
+    go("Nf6","h7 f8 e6 c5 a4","pb7"),
+    go("Nc5","e6 f8 h7 g5 f3 d4","na8"),
+    go("Na7","c8 e7 f5 h4 f3 d4 b5","rg6"),
+    go("Nc7","e8 f6 g4 h2 f1 d2 b3 a5","nh8")
+  ]},
  {id:"pawn",cat:0,pc:"p",name:"The pawn",sub:"Forward, and capture diagonally",kind:"go",
   intro:"Pawns move straight ahead, two squares on their first move. They capture one square diagonally forward. On the last row a pawn becomes a queen.",
-  lv:[go("Pe2","e4"),go("Pd2","e4","ne3"),go("Pc2","d4 d6","nd3"),go("Pe2","c5 c7","rd3 nc4"),go("Pd5","d8 h4"),go("Pd5","h3","nc6"),go("Pf2","g6 e8","ng3"),go("Pg2","c6 b8 e7","ne4 rh3")]},
+  lv:[
+    go("Pe2","e4"),
+    go("Pg2","f3 f4","nf3"),
+    go("Pb3","b4 b5 b6"),
+    go("Pa4","b5 b6 b7 b8","nb5"),
+    go("Pe3","f4 f5 f6 f7 f8","nf4"),
+    go("Pc2","d3 d4 d5 d6 d7 d8","nd3"),
+    go("Pf2","f3 f4 f5 f6 f7 f8 h8"),
+    go("Pb2","b3 b4 b5 b6 b7 b8 e8 h5")
+  ]},
  {id:"capture",cat:1,pc:"x",name:"Capture",sub:"Take pieces without losing yours",kind:"go",
   intro:"Take every black piece. Black's pieces protect each other: never capture a piece that is guarded.",
   lv:[go("Ra1","","na7",{cap:1}),go("Rc5","","bb3 ng4",{cap:1}),go("Bb6","","ph4 pc3",{cap:1}),go("Nf1","","rb4 bc8",{cap:1}),go("Qd1","","nd6 bf5 pb5",{cap:1}),go("Re8","","pb2 nc1 ba3",{cap:1}),go("Kh5","","nd6 ng4 be1",{cap:1}),go("Nb7","","rh3 ba2 bh5",{cap:1})]},
@@ -254,7 +308,7 @@ function lnBoard(o){const flip=o.flip,B=o.B,mv={};let h="";
     if((f+rk)%2===0)cls.push("d");if(o.sel===s)cls.push("sel");if((o.dots||[]).includes(s))cls.push(p?"capd":"dot");if((o.warn||[]).includes(s))cls.push("warn");if((o.last||[]).includes(s))cls.push("last");if(o.hi===s)cls.push("hi");if(o.bad===s)cls.push("bad");
     const pc=p?`<span class="pc ${p[0]} pk-${p[1].toLowerCase()}${mv[s]?" slide":""}"${mv[s]?` style="--dx:${mv[s][0]};--dy:${mv[s][1]}"`:""}></span>`:"",
       gh=(o.gone||{})[s]?`<span class="pc ${o.gone[s][0]} pk-${o.gone[s][1].toLowerCase()} ghost"></span>`:"",
-      st=(o.stars||[]).includes(s)||o.pop===s?`<span class="pb-star${o.pop===s?" pop":""}">★</span>`:"";
+      st=(o.stars||[]).includes(s)||o.pop===s?`<span class="pb-star${o.pop===s?" pop":p?" occupied":""}">★</span>`:"";
     h+=`<button class="${cls.join(" ")}" data-s="${s}" aria-label="${s}${p?(p[0]==="w"?" white ":" black ")+lnName(p[1].toLowerCase()):" empty"}${(o.stars||[]).includes(s)?", star":""}">${gh}${pc}${st}${r===7?`<span class="coord f">${LF[f]}</span>`:""}${c===0?`<span class="coord r">${rk+1}</span>`:""}</button>`}
   let ar="";if(o.arrow){const P=s=>{const [x,y]=lxy(s);return flip?[7-x,y]:[x,7-y]},[a,b]=P(o.arrow[0]),[c,d]=P(o.arrow[1]),len=Math.hypot(c-a,d-b)||1,ux=(c-a)/len,uy=(d-b)/len;
     ar=`<svg class="pb-guide-arrow" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="ln-tip" markerUnits="userSpaceOnUse" markerWidth=".35" markerHeight=".35" refX=".31" refY=".175" orient="auto"><path d="M0 0 .35 .175 0 .35Z" fill="currentColor"/></marker></defs><line x1="${a+.5+.3*ux}" y1="${b+.5+.3*uy}" x2="${c+.5-.24*ux}" y2="${d+.5-.24*uy}" stroke="currentColor" stroke-width=".085" stroke-linecap="round" marker-end="url(#ln-tip)"/></svg>`}
@@ -270,8 +324,9 @@ function lnMap(){const tot=lnTotal(),max=lnMax(),pct=Math.round(tot/max*100);
 function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnStars()[s.id]||[],go=s.kind==="go",f=LNS.fin;
   let goal,stats,board;
   if(go){const st=LNS.st,left=st.stars.length,en=Object.keys(st.en).length;
+    const total=lParse(L).stars.length;
     goal=st.cap?`Capture all ${Object.keys(lParse(L).en).length} black pieces. Never take a piece that is guarded.`:
-      `Collect ${lParse(L).stars.length===1?"the star":"all "+lParse(L).stars.length+" stars"}${en?". Don't land where a black piece can take you":""}.`;
+      `Collect ${total===1?"the star":"all "+total+" stars"} in ${total} move${total===1?"":"s"}.${en?" Watch for guarded squares.":""}`;
     stats=[["Moves",LNS.moves],["Best",LNS.par],[st.cap?"Pieces left":"Stars left",st.cap?en:left]];
     board=lnBoard({B:LNS.B,sel:LNS.sel,dots:LNS.sel?lnGoTargets():[],stars:st.stars,warn:LNS.warn,anim:LNS.anim,gone:LNS.gone,pop:LNS.pop,arrow:LNS.arrow})}
   else{goal=L.t;

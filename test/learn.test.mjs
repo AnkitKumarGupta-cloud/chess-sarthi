@@ -22,11 +22,15 @@ for (const s of LN_ST) {
       const st = lParse(L);
       const d = lDanger(st);
       assert.ok(!d.has(st.at), tag + ": start square is not attacked");
-      st.stars.forEach(x => { assert.ok(!d.has(x) && !st.en[x], tag + ": star " + x + " is safe"); });
+      st.stars.forEach(x => { assert.ok(!d.has(x), tag + ": star " + x + " is safe"); });
       const r = lSolve(st, 30);
       assert.ok(r, tag + " is solvable");
       if (L.cap) assert.ok(Object.keys(st.en).length > 0, tag + " has pieces to capture");
-      else assert.ok(st.stars.length > 0, tag + " has stars");
+      else {
+        assert.equal(st.stars.length, i + 1, tag + " has one star per level number");
+        assert.equal(new Set(st.stars).size, st.stars.length, tag + " has no duplicate stars");
+        assert.equal(r.par, st.stars.length, tag + " collects one star per move on the shortest route");
+      }
       if (i > 0) { const prev = lSolve(lParse(s.lv[i - 1]), 30).par; assert.ok(r.par >= Math.min(prev, 4) - 1, tag + " does not get much easier than the level before"); }
     } else {
       const g = new Chess(L.fen);
