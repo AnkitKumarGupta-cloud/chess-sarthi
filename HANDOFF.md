@@ -281,7 +281,7 @@ Code: `src/pip.jsx`, used from `src/class.jsx`; styles are the `.pip…` and `.p
 
 ## Basics course (Dec 4 2026) — `public/app/learn.js`
 - Original (not copied from Lichess Learn, which is AGPL) stage map: 6 piece stages, Capture, Check, Out of check, Mate in one, Mate in two, Castling, En passant, Promotion, Stalemate. 15 stages, 104 levels, 312 stars.
-- Piece levels: one white piece collects stars; black pieces stand still. Landing on a square a black piece attacks loses the piece and restarts the level (the king just can't step there). Red squares show danger on early levels. Best = shortest route (`lSolve`); 3 stars at best, 2 within a couple of extra moves, else 1.
+- Piece levels: one white piece collects stars; black pieces stand still. Landing on a square a black piece attacks loses the piece and restarts the level (the king just can't step there). Hint can reveal guarded squares on request. Best = shortest route (`lSolve`); 3 stars at best, 2 within a couple of extra moves, else 1.
 - Position levels use chess.js. Goals are strings checked by `lnGoal` (mate, check, disc, escape, castle, ep, promo, stalemate-avoid, win piece, etc.). Mate in two plays Black's best defence. 3 stars first try, 2 after one miss/hint, else 1.
 - Progress: `S.p0.ln[stageId] = [stars per level]`; merged per level by max in `mergeBasics`; teacher summary `bs.ln / bs.lnm / bs.lnd`.
 - Legacy links `#basics?step=k|q|r|b|n|p|mate` open the matching stage. "Learn the board" + square drills unchanged.

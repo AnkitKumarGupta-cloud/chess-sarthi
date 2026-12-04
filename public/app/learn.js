@@ -46,19 +46,19 @@ const go=(w,s,b,x)=>({w,s,b:b||"",...x});
 const LN_ST=[
  {id:"rook",cat:0,pc:"r",name:"The rook",sub:"Straight lines, any distance",kind:"go",
   intro:"The rook slides up, down and sideways as far as it likes. It never moves diagonally.",
-  lv:[go("Ra1","a7"),go("Rh1","c1 c6"),go("Rb2","b7 g7 g2"),go("Rb5","g7 g4 h7 c8"),go("Rg5","d7 a5","bc5",{show:1}),go("Rd8","d4 c7 h4","be4"),go("Rd6","a8 e2 c1","na3 ne7"),go("Rh6","c4 g1 c7 d2","be8 bc6")]},
+  lv:[go("Ra1","a7"),go("Rh1","c1 c6"),go("Rb2","b7 g7 g2"),go("Rb5","g7 g4 h7 c8"),go("Rg5","d7 a5","bc5"),go("Rd8","d4 c7 h4","be4"),go("Rd6","a8 e2 c1","na3 ne7"),go("Rh6","c4 g1 c7 d2","be8 bc6")]},
  {id:"bishop",cat:0,pc:"b",name:"The bishop",sub:"Diagonals only",kind:"go",
   intro:"The bishop slides diagonally. It stays on the same colour of square for the whole game.",
-  lv:[go("Bc1","h6"),go("Bf1","b5 e8"),go("Bc1","a3 f8 h6"),go("Be2","a4 e4 a8 b1"),go("Bh5","h3 b1","rf2",{show:1}),go("Bg1","c1 c7 h8","rf6"),go("Bf2","b8 h8 d8","rc6 rc5"),go("Bh5","a2 g4 f7 a6","rc1 nc4")]},
+  lv:[go("Bc1","h6"),go("Bf1","b5 e8"),go("Bc1","a3 f8 h6"),go("Be2","a4 e4 a8 b1"),go("Bh5","h3 b1","rf2"),go("Bg1","c1 c7 h8","rf6"),go("Bf2","b8 h8 d8","rc6 rc5"),go("Bh5","a2 g4 f7 a6","rc1 nc4")]},
  {id:"queen",cat:0,pc:"q",name:"The queen",sub:"Rook plus bishop",kind:"go",
   intro:"The queen moves like a rook and a bishop together: any distance, in any straight line.",
-  lv:[go("Qd1","d7"),go("Qa1","h8 h2"),go("Qd4","a7 g1 h8"),go("Qb6","g5 g8 h4 c3"),go("Qf8","e1 c8","nd8",{show:1}),go("Qh6","b3 h1 a5","bh4"),go("Qc5","f1 g8 b3","rh5 nd5"),go("Qf1","g8 b3 h4 h5","nd5 bb7")]},
+  lv:[go("Qd1","d7"),go("Qa1","h8 h2"),go("Qd4","a7 g1 h8"),go("Qb6","g5 g8 h4 c3"),go("Qf8","e1 c8","nd8"),go("Qh6","b3 h1 a5","bh4"),go("Qc5","f1 g8 b3","rh5 nd5"),go("Qf1","g8 b3 h4 h5","nd5 bb7")]},
  {id:"king",cat:0,pc:"k",name:"The king",sub:"One step at a time",kind:"go",
   intro:"The king moves one square in any direction. It may never step onto a square a black piece attacks.",
-  lv:[go("Ke1","e3"),go("Kd2","f3 f5"),go("Kb1","c3 e3 e5"),go("Kd3","c6 b8 a4 a5"),go("Kg6","d8 b6","rf5",{show:1}),go("Kb2","e8 d5 b6","rf7"),go("Kc2","d7 g5 a5","ba8 bd4"),go("Kc7","c6 f1 b8 e4","bf8 bg8")]},
+  lv:[go("Ke1","e3"),go("Kd2","f3 f5"),go("Kb1","c3 e3 e5"),go("Kd3","c6 b8 a4 a5"),go("Kg6","d8 b6","rf5"),go("Kb2","e8 d5 b6","rf7"),go("Kc2","d7 g5 a5","ba8 bd4"),go("Kc7","c6 f1 b8 e4","bf8 bg8")]},
  {id:"knight",cat:0,pc:"n",name:"The knight",sub:"The L-shaped jump",kind:"go",
   intro:"The knight jumps in an L: two squares one way, then one to the side. It hops over anything in between.",
-  lv:[go("Nb1","c3"),go("Ng1","f3 e5"),go("Nb1","d2 f3 h4"),go("Na2","g4 c6 c3 h3"),go("Nf6","a4 f2","qd5",{show:1}),go("Nc5","f7 e1 g1","bg2"),go("Na7","d7 d1 a1","rg6 rb3"),go("Nc7","d4 f6 f2 g7","qh3 rh5")]},
+  lv:[go("Nb1","c3"),go("Ng1","f3 e5"),go("Nb1","d2 f3 h4"),go("Na2","g4 c6 c3 h3"),go("Nf6","a4 f2","qd5"),go("Nc5","f7 e1 g1","bg2"),go("Na7","d7 d1 a1","rg6 rb3"),go("Nc7","d4 f6 f2 g7","qh3 rh5")]},
  {id:"pawn",cat:0,pc:"p",name:"The pawn",sub:"Forward, and capture diagonally",kind:"go",
   intro:"Pawns move straight ahead, two squares on their first move. They capture one square diagonally forward. On the last row a pawn becomes a queen.",
   lv:[go("Pe2","e4"),go("Pd2","e4","ne3"),go("Pc2","d4 d6","nd3"),go("Pe2","c5 c7","rd3 nc4"),go("Pd5","d8 h4"),go("Pd5","h3","nc6"),go("Pf2","g6 e8","ng3"),go("Pg2","c6 b8 e7","ne4 rh3")]},
@@ -202,11 +202,11 @@ function lnGoTap(sq){if(LNS.lock||LNS.fin)return;const st=LNS.st,n=lnName(st.t);
   if(!ok){LNS.msg=LNS.B[sq]&&!st.en[sq]?"":`The ${n} can't move there.`;sfx("wrong");render();return}
   const r=lPlay(st,sq);LNS.arrow=null;LNS.warn=[];
   if(r.lost.length){const g=r.lost[0],gt=lnName(st.en[g]);
-    if(st.t==="k"){LNS.msg=`Your king can't step onto ${sq}: the ${gt} on ${g} attacks it.`;LNS.warn=[sq];sfx("wrong");render();return}
+    if(st.t==="k"){LNS.msg=`Your king can't step onto ${sq}: the ${gt} on ${g} attacks it.`;sfx("wrong");render();return}
     const before={...LNS.B};LNS.B=lnGoBoard(r.st);LNS.B[sq]="w"+r.st.t.toUpperCase();lnAnim(before);LNS.lock=true;LNS.sel="";render();
-    lnLater(()=>{const b2={...LNS.B};LNS.B[sq]=b2[g];delete LNS.B[g];lnAnim(b2);sfx("capture");LNS.warn=[sq];
+    lnLater(()=>{const b2={...LNS.B};LNS.B[sq]=b2[g];delete LNS.B[g];lnAnim(b2);sfx("capture");
       LNS.msg=`The ${gt} on ${g} takes your ${n}! The level starts again.`;render();
-      lnLater(()=>{const m=LNS.msg;lnLoad();LNS.msg=m;LNS.warn=[sq];render()},1500)},380);return}
+      lnLater(()=>{const m=LNS.msg;lnLoad();LNS.msg=m;render()},1500)},380);return}
   LNS.hist.push({st:LNS.st,moves:LNS.moves});
   const before={...LNS.B};LNS.st=r.st;LNS.B=lnGoBoard(r.st);LNS.moves++;LNS.sel="";LNS.msg="";
   if(st.stars.includes(sq))LNS.pop=sq;lnAnim(before);sfx(st.en[sq]?"capture":"move");
@@ -220,7 +220,7 @@ function lnGoHint(){const r=lSolve(LNS.st,30);LNS.hint++;LNS.sel="";
     if(!Object.keys(LNS.st.en).length){LNS.arrow=r.path[0];LNS.hint=2}}
   else{LNS.arrow=r.path[0];LNS.msg=`Try ${r.path[0][0]} to ${r.path[0][1]}.`}
   render()}
-function lnGoUndo(){const h=LNS.hist.pop();if(!h)return;const before={...LNS.B};LNS.st=h.st;LNS.moves=h.moves;LNS.B=lnGoBoard(h.st);LNS.sel="";LNS.msg="";LNS.arrow=null;lnAnim(before);render()}
+function lnGoUndo(){const h=LNS.hist.pop();if(!h)return;const before={...LNS.B};LNS.st=h.st;LNS.moves=h.moves;LNS.B=lnGoBoard(h.st);LNS.sel="";LNS.msg="";LNS.arrow=null;LNS.warn=[];lnAnim(before);render()}
 
 /* ---------- position stages ---------- */
 function lnFenTargets(from){return LNS.g.moves({square:from,verbose:true})}
@@ -273,7 +273,7 @@ function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnS
     goal=st.cap?`Capture all ${Object.keys(lParse(L).en).length} black pieces. Never take a piece that is guarded.`:
       `Collect ${lParse(L).stars.length===1?"the star":"all "+lParse(L).stars.length+" stars"}${en?". Don't land where a black piece can take you":""}.`;
     stats=[["Moves",LNS.moves],["Best",LNS.par],[st.cap?"Pieces left":"Stars left",st.cap?en:left]];
-    board=lnBoard({B:LNS.B,sel:LNS.sel,dots:LNS.sel?lnGoTargets():[],stars:st.stars,warn:(L.show&&!LNS.moves?[...lDanger(st)]:[]).concat(LNS.warn),anim:LNS.anim,gone:LNS.gone,pop:LNS.pop,arrow:LNS.arrow})}
+    board=lnBoard({B:LNS.B,sel:LNS.sel,dots:LNS.sel?lnGoTargets():[],stars:st.stars,warn:LNS.warn,anim:LNS.anim,gone:LNS.gone,pop:LNS.pop,arrow:LNS.arrow})}
   else{goal=L.t;
     stats=[["Tries",LNS.miss],["Hints",LNS.hint]];
     board=lnBoard({B:LNS.B,flip:LNS.flip,sel:LNS.sel,dots:LNS.sel?lnFenTargets(LNS.sel).map(m=>m.to):[],last:LNS.last,hi:LNS.hint===1&&!LNS.arrow?LNS.hiFrom:"",bad:LNS.g.in_check()?lnKing(LNS.B,LNS.g.turn()):"",anim:LNS.anim,gone:LNS.gone,arrow:LNS.arrow})}

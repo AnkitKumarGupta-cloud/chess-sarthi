@@ -70,11 +70,17 @@ with sync_playwright() as playwright:
         board.locator(f'[data-s="{end}"]').click()
     expect(page.locator(".ln-win")).to_be_visible()
     assert page.evaluate("lnStars().queen[0]") == 3
-    page.evaluate("() => lnOpen('rook', 5)")
+    page.evaluate("() => lnOpen('rook', 4)")
+    expect(board.locator(".sq.warn")).to_have_count(0)
+    page.get_by_role("button", name="Hint", exact=True).click()
+    expect(board.locator(".sq.warn").first).to_be_visible()
+    page.get_by_role("button", name="Restart", exact=True).click()
+    expect(board.locator(".sq.warn")).to_have_count(0)
     bad = page.evaluate("() => { const d=[...lDanger(LNS.st)]; return lMoves(LNS.st).find(x=>d.includes(x)); }")
     board.locator(f'[data-s="{page.evaluate("LNS.st.at")}"]').click()
     board.locator(f'[data-s="{bad}"]').click()
     expect(page.locator(".pb-challenge-status")).to_contain_text("takes your rook")
+    expect(board.locator(".sq.warn")).to_have_count(0)
     page.goto("/#basics?step=mate")
     assert page.evaluate("LNS.id") == "mate1"
     board.locator('[data-s="a1"]').click()
