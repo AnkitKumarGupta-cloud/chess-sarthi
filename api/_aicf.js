@@ -1,4 +1,4 @@
-// Reads the public "all events" page of the All India Chess Federation and keeps the Karnataka tournaments.
+// Reads the public "all events" page of the All India Chess Federation.
 //   https://aicf.in/all-events/   each event has: name, event code, start date, end date, place, brochure link.
 // There is no API or feed, so we read the page's HTML. That can break if AICF redesigns the page, so:
 //  * the reader tries a TABLE layout first, then a plain-TEXT layout;
@@ -21,14 +21,21 @@ const text = (html) => decode(String(html).replace(/<[^>]*>/g, " ")).replace(/\s
 
 // "16-08-2026", "16/08/2026" or "16.08.2026" -> "2026-08-16", or null
 export function isoDate(s) {
-  const m = String(s || "").match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  const m = String(s || "").match(/^\s*-?(\d{1,2})[-/.](\d{1,2})[-/.=](\d{4})\s*$/);
   if (!m) return null;
   const d = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   return validDay(d) ? d : null;
 }
 const DATE_RE = "\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{4}";
 const hrefs = (html) => [...String(html).matchAll(/<a\s[^>]*href\s*=\s*["']([^"']+)["']/gi)].map((m) => decode(m[1]));
-const bestLink = (list) => { for (const u of list.reverse()) { const c = cleanLink(u); if (c) return c; } return null; };
+const bestLink = (list) => {
+  for (const raw of list) {
+    const link = cleanLink(/^\/(?!\/)/.test(raw) ? new URL(raw, SOURCE_URL).href : raw);
+    if (link) return link;
+  }
+  return null;
+};
+const officialLink = (link) => link && /^https?:\/\/(?:www\.)?aicf\.in\//i.test(link);
 
 // ---- layout 1: <tr><td>name</td><td>code</td><td>start</td><td>end</td><td>place</td><td><a>brochure</a></td></tr>
 function fromTable(html) {
@@ -36,12 +43,11 @@ function fromTable(html) {
   for (const tr of String(html).matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const cells = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => c[1]);
     if (cells.length < 4) continue;
-    const plain = cells.map(text), di = plain.map((c, i) => (new RegExp("^" + DATE_RE + "$").test(c) ? i : -1)).filter((i) => i >= 0);
-    if (!di.length) continue;                                   // the header row, or something that is not an event
-    const start = isoDate(plain[di[0]]), end = di[1] != null ? isoDate(plain[di[1]]) : null;
-    const code = plain.slice(0, di[0]).find((c) => /^\d{4,8}$/.test(c)) || "";
-    const place = plain[(di[1] != null ? di[1] : di[0]) + 1] || "";
-    rows.push({ name: plain[0], code, start, end, place, link: bestLink(hrefs(tr[1])) });
+    const [name, rawCode, first, last, place] = cells.map(text);
+    const start = isoDate(first);
+    if (!start) continue;
+    const code = /^\d{4,8}$/.test(rawCode) ? rawCode : "";
+    rows.push({ name, code, start, end: isoDate(last), place, link: bestLink(hrefs(cells[5])), page: bestLink(hrefs(cells[0])) });
   }
   return rows;
 }
@@ -58,7 +64,7 @@ function fromText(html) {
     if (!m) continue;
     const links = [...line.matchAll(/\[\[([^\]]+)\]\]/g)].map((x) => x[1]);
     const place = m[5].replace(/\[\[[^\]]*\]\]/g, "").replace(/\b(download|brochure|view|pdf)\b/gi, "").replace(/\s+/g, " ").trim();
-    rows.push({ name: m[1].replace(/\[\[[^\]]*\]\]/g, "").trim(), code: m[2] || "", start: isoDate(m[3]), end: m[4] ? isoDate(m[4]) : null, place, link: bestLink(links) });
+    rows.push({ name: m[1].replace(/\[\[[^\]]*\]\]/g, "").trim(), code: m[2] || "", start: isoDate(m[3]), end: m[4] ? isoDate(m[4]) : null, place, link: bestLink(links.reverse()) });
   }
   return rows;
 }
@@ -68,16 +74,23 @@ export function parseEvents(html) {
   let raw = fromTable(html);
   if (raw.length < MIN_ROWS) { const alt = fromText(html); if (alt.length > raw.length) raw = alt; }
   const seen = new Set(), list = [];
-  for (const r of raw) { const e = cleanEvent(r); if (e && !seen.has(e.id)) { seen.add(e.id); list.push(e); } }
+  for (const r of raw) {
+    const e = cleanEvent(r);
+    if (!e || seen.has(e.id)) continue;
+    seen.add(e.id);
+    const target = encodeURIComponent(e.code || r.name).replace(/-/g, "%2D");
+    const eventUrl = [r.page, e.link].find(officialLink) || SOURCE_URL + "#:~:text=" + target;
+    list.push({ ...e, eventUrl });
+  }
   return { rows: raw.length, list };
 }
 
-// Fetch + parse + keep Karnataka. Throws an Error with a plain message when the page cannot be used.
-export async function fetchKarnataka({ today, fetchFn = fetch, url = SOURCE_URL } = {}) {
+// Keep the upcoming federation calendar and the previous week for saved plans.
+export async function fetchAicfEvents({ today, fetchFn = fetch, url = SOURCE_URL } = {}) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
   let html;
   try {
-    const r = await fetchFn(url, { signal: ctl.signal, headers: { "User-Agent": "ChessSathi/1.0 (academy tournament list; links back to AICF)", Accept: "text/html" } });
+    const r = await fetchFn(url, { signal: ctl.signal, headers: { "User-Agent": "ChessSathi/1.0 (academy tournament list; links back to AICF)", Accept: "text/html", "Cache-Control": "no-cache" } });
     if (!r.ok) throw new Error("The AICF page answered with status " + r.status + ".");
     html = await r.text();
   } catch (e) {
@@ -86,6 +99,6 @@ export async function fetchKarnataka({ today, fetchFn = fetch, url = SOURCE_URL 
   const { rows, list } = parseEvents(html);
   if (list.length < MIN_ROWS) throw new Error("The AICF page looks different from before (" + list.length + " events could be read). The old list is kept.");
   // events that ended more than a week ago are not worth keeping
-  const keep = list.filter((e) => inKarnataka(e) && (!today || e.end >= new Date(Date.parse(today + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10)));
-  return { total: list.length, rows, list: keep.slice(0, 400) };
+  const cutoff = today && new Date(Date.parse(today + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
+  return { total: list.length, rows, list: cutoff ? list.filter((e) => e.end >= cutoff) : list };
 }

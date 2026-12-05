@@ -817,6 +817,10 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .trn-tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .trn-rem .trn-tab{flex:0 1 auto;font-size:.82rem;padding:8px 12px}
 .trn-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.trn-event-link{color:inherit;text-decoration:none;border-radius:6px}
+.trn-event-link .tile-h{text-decoration:underline;text-underline-offset:.18em}
+.trn-event-link:hover .tile-h{color:var(--accent)}
+.trn-event-link>div{min-width:0;overflow-wrap:anywhere}
 .trn-top .pill{flex:none;white-space:nowrap}
 .trn-go{color:var(--good);border-color:currentColor}
 .trn-when{color:var(--ink)}

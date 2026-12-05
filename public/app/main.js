@@ -1103,12 +1103,12 @@ function afterProgressParent(){
     try{await liveApi("/attempts",{method:"DELETE"});PAR.ask=false;PAR.state="idle";PAR.data=null;toast("Data erased");render()}catch(err){toast(err.message);y.disabled=false;y.textContent="Yes, erase"}}}
 
 /* ---------- Tournament planner (Phase 5) ----------
-   Karnataka tournaments are read once a day from the AICF "all events" page by the server (api/_aicf.js). A PARENT picks the ones
+   The AICF calendar is refreshed by the server (api/_aicf.js). A PARENT picks the events
    the child is going to ("We're going" / "Maybe"), ticks a small checklist, chooses reminders and later writes the result.
    The child can look but not change; the teacher only looks after the shared list (hide wrong ones, add missing ones).
    Reminders: in the app (the cards on Progress / Home, worked out here from today's date) and by email (the daily server job).
    Nothing here is public. The family's plan is erased with the child's data. */
-let TR={state:"idle",data:null,msg:"",tab:"mine",adding:false,askDel:null,emailEdit:false,busy:false};
+let TR={state:"idle",data:null,msg:"",tab:null,adding:false,askDel:null,emailEdit:false,busy:false};
 const trD=s=>new Date(s+"T12:00:00");
 const trLeft=s=>Math.round((trD(s)-trD(dayKey()))/864e5);
 const trWhen=d=>d<0?"Over":d===0?"Today":d===1?"Tomorrow":"in "+d+" days";
@@ -1116,12 +1116,20 @@ const trFmt=(a,b)=>{const f=(d,o)=>trD(d).toLocaleDateString(undefined,o);
   if(!b||b===a)return f(a,{weekday:"short",day:"numeric",month:"short"});
   return f(a,{day:"numeric",month:"short"})+" – "+f(b,{day:"numeric",month:"short"})};   // e.g. "Dec 11 – Dec 12": clear in every language
 const trTeacher=()=>AUTH.user&&AUTH.user.role==="teacher";
-function trLoad(after){TR.state="loading";liveApi("/tournaments").then(j=>{TR.data=j;TR.state="ok"}).catch(e=>{TR.state="err";TR.msg=e.message}).finally(()=>{if(after)after()})}
+function trLoad(after){const state=TR;state.state="loading";liveApi("/tournaments").then(j=>{state.data=j;state.state="ok"}).catch(e=>{state.state="err";state.msg=e.message}).finally(()=>{if(TR!==state)return;if(route()==="tourney")render();else if(after)after()})}
 async function trReload(){TR.data=await liveApi("/tournaments");TR.state="ok";render()}
 // One change to the server, then reload the list. Shows the server's plain message if it says no.
 async function trSend(body,msg){if(TR.busy)return null;TR.busy=true;
   try{const j=await liveApi("/tournaments",{method:"POST",body});await trReload();if(msg)toast(msg);return j}catch(e){toast(e.message);return null}finally{TR.busy=false}}
 const trSoon=()=>((TR.data&&TR.data.mine)||[]).filter(t=>t.status==="going"&&trLeft(t.end)>=0).sort((a,b)=>a.start.localeCompare(b.start))[0];
+const trUrl=t=>t.eventUrl||t.link;
+const trExternal=url=>`href="${esc(url)}" target="_blank" rel="noopener"`;
+function trHeader(t,detail,badge){
+  const url=trUrl(t),content=`<div><h3 class="tile-h">${esc(t.name)}</h3><p class="li-m">${detail}</p></div>${badge}`;
+  return url?`<a class="trn-top trn-event-link" ${trExternal(url)}>${content}</a>`:`<div class="trn-top">${content}</div>`;
+}
+const trArea=()=>`<div class="trn-rem" role="group" aria-label="Tournament region">${[["all","All India"],["ka","Karnataka"]].map(([id,label])=>`<button class="trn-tab" data-tr="area" data-v="${id}" aria-pressed="${(TR.area||"all")===id}" type="button">${label}</button>`).join("")}</div>`;
+const trEvents=d=>TR.area==="ka"?d.events.filter(e=>e.karnataka):d.events;
 
 // The little "next tournament" card on the parent's Progress screen
 function trCard(){
@@ -1130,12 +1138,14 @@ function trCard(){
   const t=trSoon();
   return `<a class="card trn-card" href="#tourney"><span class="eyebrow">Tournaments</span>
     <b>${t?esc(t.name):"Plan the next tournament"}</b>
-    <span class="li-m">${t?`${trFmt(t.start,t.end)} · ${trWhen(Math.max(0,trLeft(t.start)))}`:"Pick from the Karnataka list"}</span></a>`}
-// The same, as a tile on a child's Home screen (only when a tournament is planned)
+    <span class="li-m">${t?`${trFmt(t.start,t.end)} · ${trWhen(Math.max(0,trLeft(t.start)))}`:"Browse upcoming AICF events"}</span></a>`}
+// Students can open their next tournament directly or browse the calendar.
 function trTile(){if(!isStudent())return "";
-  if(TR.state==="idle"){trLoad(()=>{if(route()==="home")render()});return ""}
-  const t=TR.state==="ok"?trSoon():null;if(!t||trLeft(t.start)>45)return "";
-  return `<a class="tile t-trn" href="#tourney"><span class="eyebrow">Tournament</span><b>${esc(t.name)}</b><span class="li-m">${trFmt(t.start,t.end)} · ${trWhen(Math.max(0,trLeft(t.start)))}</span></a>`}
+  if(TR.state==="idle")trLoad(()=>{if(route()==="home")render()});
+  const t=trSoon();
+  if(!t||trLeft(t.start)>45)return `<a class="tile t-trn" href="#tourney"><b>Tournaments</b><span class="li-m">Browse upcoming AICF events</span></a>`;
+  const url=trUrl(t);
+  return `<a class="tile t-trn" ${url?trExternal(url):'href="#tourney"'}><span class="eyebrow">Tournament</span><b>${esc(t.name)}</b><span class="li-m">${trFmt(t.start,t.end)} · ${trWhen(Math.max(0,trLeft(t.start)))}</span></a>`}
 
 const TR_TODO=[["entry","Entry fee paid"],["travel","Travel and stay sorted"],["kit","Clock, notation sheet and ID packed"]];
 const TR_REM=[[7,"7 days before"],[1,"1 day before"],[0,"On the day"]];
@@ -1151,8 +1161,7 @@ function trEmailCard(d){
 
 function trMineCard(t,edit){
   const left=trLeft(t.start),over=trLeft(t.end)<0,going=t.status==="going";
-  const head=`<div class="trn-top"><div><h3 class="tile-h">${esc(t.name)}</h3><p class="li-m">${trFmt(t.start,t.end)}${t.place?" · "+esc(t.place):""}</p></div><span class="pill${over?"":" trn-when"}">${over?"Over":trWhen(left)}</span></div>`;
-  const link=t.link?`<a class="link" href="${esc(t.link)}" target="_blank" rel="noopener">Brochure</a>`:"<span></span>";
+  const head=trHeader(t,`${trFmt(t.start,t.end)}${t.place?" · "+esc(t.place):""}`,`<span class="pill${over?"":" trn-when"}">${over?"Over":trWhen(left)}</span>`);
   let body="";
   if(over){
     body=edit?`<label class="fld"><span>Result (for example 4/7)</span><input data-f="result" maxlength="40" value="${esc(t.result)}"></label>
@@ -1167,17 +1176,16 @@ function trMineCard(t,edit){
   }
   const del=!edit?"":TR.askDel===t.id?`<div class="par-ask" role="alertdialog"><p><b>Remove this tournament?</b></p><div class="row"><button class="btn" data-tr="delYes" data-id="${t.id}" type="button">Yes, remove</button><button class="btn ghost" data-tr="delNo" type="button">Keep it</button></div></div>`
     :`<button class="link trn-del" data-tr="del" data-id="${t.id}" type="button">Remove</button>`;
-  return `<article class="card stack trn-c${over?" past":""}">${head}${body}<div class="row" style="justify-content:space-between;align-items:center">${link}${del}</div></article>`}
+  return `<article class="card stack trn-c${over?" past":""}">${head}${body}${del?`<div class="row">${del}</div>`:""}</article>`}
 
 function trEventCard(e,d){
   const on=(d.mine||[]).find(t=>t.ref===e.id);
   const act=!d.canEdit?"":on?`<span class="pill ${on.status==="going"?"trn-go":""}">On your plan: ${on.status==="going"?"Going":"Maybe"}</span>`
     :`<div class="row"><button class="btn" data-tr="pick" data-id="${e.id}" data-v="going" type="button">We're going</button><button class="btn ghost" data-tr="pick" data-id="${e.id}" data-v="maybe" type="button">Maybe</button></div>`;
-  return `<article class="card stack trn-c"><div class="trn-top"><div><h3 class="tile-h">${esc(e.name)}</h3><p class="li-m">${trFmt(e.start,e.end)}${e.place?" · "+esc(e.place):""}</p></div><span class="pill">${trWhen(Math.max(0,trLeft(e.start)))}</span></div>
-    ${act}${e.link?`<a class="link" href="${esc(e.link)}" target="_blank" rel="noopener">Brochure (AICF)</a>`:""}</article>`}
+  return `<article class="card stack trn-c">${trHeader(e,`${trFmt(e.start,e.end)}${e.place?" · "+esc(e.place):""}`,`<span class="pill">${trWhen(Math.max(0,trLeft(e.start)))}</span>`)}${act}</article>`}
 
 const trMonth=s=>trD(s).toLocaleDateString(undefined,{month:"long",year:"numeric"});
-const trSource=d=>`<p class="li-m trn-src">${d.updated?`List updated ${esc(new Date(d.updated).toLocaleDateString(undefined,{day:"numeric",month:"short"}))} from the`:"The list fills in every morning from the"} <a href="https://aicf.in/all-events/" target="_blank" rel="noopener">All India Chess Federation (AICF) events page</a>. Dates and fees can change, so always check the brochure.</p>`;
+const trSource=d=>`<p class="li-m trn-src">${d.stale?"AICF could not be reached. ":""}${d.updated?`Last updated ${esc(new Date(d.updated).toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))}. `:""}<a href="https://aicf.in/all-events/" target="_blank" rel="noopener">Official AICF calendar</a></p>`;
 function trAddForm(){return `<article class="card stack"><h2 class="par-h">Add my own tournament</h2>
   <label class="fld"><span>Name</span><input id="trName" maxlength="120"></label>
   <label class="fld"><span>Date</span><input id="trStart" type="date"></label>
@@ -1187,24 +1195,23 @@ function trAddForm(){return `<article class="card stack"><h2 class="par-h">Add m
 
 function vTrFamily(d){
   const mine=d.mine||[],coming=mine.filter(t=>trLeft(t.end)>=0),past=mine.filter(t=>trLeft(t.end)<0).reverse();
-  const soon=trSoon(),tabBtn=(k,l,n)=>`<button class="trn-tab" role="tab" aria-selected="${TR.tab===k}" aria-pressed="${TR.tab===k}" data-tr="tab" data-v="${k}" type="button">${l} (${n})</button>`;
+  const tab=TR.tab||(isStudent()&&!mine.length?"list":"mine"),soon=trSoon(),tabBtn=(k,l,n)=>`<button class="trn-tab" role="tab" aria-selected="${tab===k}" aria-pressed="${tab===k}" data-tr="tab" data-v="${k}" type="button">${l} (${n})</button>`;
   let main;
-  if(TR.tab==="mine"){
-    main=(coming.length?coming.map(t=>trMineCard(t,d.canEdit)).join(""):`<article class="card stack"><p class="li-m">${d.canEdit?"Nothing planned yet. Pick a tournament from the Karnataka list.":"No tournament planned yet. Your parent can add one."}</p>${d.canEdit?`<div class="row"><button class="btn" data-tr="tab" data-v="list" type="button">See the Karnataka list</button></div>`:""}</article>`)
+  if(tab==="mine"){
+    main=(coming.length?coming.map(t=>trMineCard(t,d.canEdit)).join(""):`<article class="card stack"><p class="li-m">${d.canEdit?"Nothing planned yet. Pick a tournament from the AICF calendar.":"No tournament planned yet. Your parent can add one."}</p></article>`)
       +(past.length?`<h2 class="trn-mo">Past tournaments</h2>${past.map(t=>trMineCard(t,d.canEdit)).join("")}`:"");
   }else{
-    let last="";
-    main=(d.events.length?d.events.map(e=>{const m=trMonth(e.start),h=m!==last?`<h2 class="trn-mo">${esc(m)}</h2>`:"";last=m;return h+trEventCard(e,d)}).join(""):`<article class="card stack"><p class="li-m">No tournaments on the list yet.</p></article>`)+trSource(d);
+    const events=trEvents(d);let last="";
+    main=trArea()+trSource(d)+(events.length?events.map(e=>{const m=trMonth(e.start),h=m!==last?`<h2 class="trn-mo">${esc(m)}</h2>`:"";last=m;return h+trEventCard(e,d)}).join(""):`<article class="card stack"><p class="li-m">No upcoming tournaments in this list.</p></article>`);
     if(d.canEdit)main+=TR.adding?trAddForm():`<div class="row"><button class="btn ghost" data-tr="addOpen" type="button">Add my own tournament</button></div>`;
   }
   return `<section class="stack view trn"><div><div class="eyebrow">Tournaments</div><h1>Plan the next one</h1>
-    <p class="li-m">${soon?`${esc(soon.name)} ${trLeft(soon.start)<=0?"is on now":"is "+trWhen(trLeft(soon.start))}.`:"Karnataka tournaments, picked by you."}</p></div>
+    ${soon?`<p class="li-m">${esc(soon.name)} ${trLeft(soon.start)<=0?"is on now":"is "+trWhen(trLeft(soon.start))}.</p>`:""}</div>
     ${trEmailCard(d)}
-    <div class="trn-tabs" role="tablist">${tabBtn("mine","My plan",mine.length)}${tabBtn("list","Karnataka list",d.events.length)}</div>${main}</section>`}
+    <div class="trn-tabs" role="tablist">${tabBtn("mine","My plan",mine.length)}${tabBtn("list","AICF calendar",d.events.length)}</div>${main}</section>`}
 
 function vTrTeacher(d){
-  return `<section class="stack view trn"><div><div class="eyebrow">Tournaments</div><h1>Karnataka list</h1>
-    <p class="li-m">Read from AICF every morning. Hide wrong ones, add missing ones. Parents choose from this list; their plans are private and not shown here.</p></div>
+  return `<section class="stack view trn"><div><div class="eyebrow">Tournaments</div><h1>AICF calendar</h1></div>
     ${d.err?`<article class="card stack"><p><b>The last update failed.</b></p><p class="li-m">${esc(d.err)} Parents still see the older list.</p></article>`:""}
     <div class="row"><button class="btn" data-tr="refresh" type="button">Refresh now</button><button class="btn ghost" data-tr="addOpen" type="button">Add an event</button></div>
     <p class="li-m">${d.updated?"Last updated "+esc(new Date(d.updated).toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+".":"Not loaded yet."} ${d.emailReady?"Email reminders are on.":"Email reminders are off (RESEND_API_KEY is not set)."}</p>
@@ -1213,11 +1220,11 @@ function vTrTeacher(d){
       <label class="fld"><span>Last day (optional)</span><input id="trEnd" type="date"></label><label class="fld"><span>Place</span><input id="trPlace" maxlength="60"></label>
       <label class="fld"><span>Link to details (optional)</span><input id="trLink" type="url" inputmode="url"></label>
       <div class="row"><button class="btn" data-tr="addEvent" type="button">Add</button><button class="btn ghost" data-tr="addNo" type="button">Cancel</button></div></article>`:""}
-    ${d.events.map(e=>`<article class="card stack trn-c${e.hidden?" past":""}"><div class="trn-top"><div><h3 class="tile-h">${esc(e.name)}</h3><p class="li-m">${trFmt(e.start,e.end)}${e.place?" · "+esc(e.place):""}${e.mine?" · added by you":""}</p></div>${e.hidden?`<span class="pill">Hidden</span>`:""}</div>
+    ${trArea()}${trEvents(d).map(e=>`<article class="card stack trn-c${e.hidden?" past":""}">${trHeader(e,`${trFmt(e.start,e.end)}${e.place?" · "+esc(e.place):""}${e.mine?" · added by you":""}`,e.hidden?`<span class="pill">Hidden</span>`:"")}
       <div class="row"><button class="btn ghost" data-tr="${e.hidden?"show":"hide"}" data-id="${e.id}" type="button">${e.hidden?"Show to parents":"Hide from parents"}</button>${e.mine?`<button class="btn ghost" data-tr="rmEvent" data-id="${e.id}" type="button">Delete</button>`:""}</div></article>`).join("")||`<article class="card"><p class="li-m">No events yet. Press Refresh now.</p></article>`}</section>`}
 
 function vTourney(){
-  if(TR.state==="idle")trLoad(()=>{if(route()==="tourney")render()});
+  if(TR.state==="idle")trLoad();
   if(TR.state==="idle"||TR.state==="loading")return skel("cards");
   if(TR.state==="err")return `<section class="stack view"><div class="eyebrow">Tournaments</div><h1>Tournaments</h1><div class="card stack"><p class="li-m">${esc(TR.msg)}</p><button class="btn" id="trRetry" type="button">Try again</button></div></section>`;
   return trTeacher()?vTrTeacher(TR.data):vTrFamily(TR.data)}
@@ -1227,6 +1234,7 @@ function afterTourney(){
   const app=$("#app"),val=id=>{const e=$(id);return e?e.value.trim():""};
   app.onclick=async ev=>{const b=ev.target.closest("[data-tr]");if(!b)return;const a=b.dataset.tr,id=b.dataset.id,t=((TR.data&&TR.data.mine)||[]).find(x=>x.id===id);
     if(a==="tab"){TR.tab=b.dataset.v;TR.adding=false;render()}
+    else if(a==="area"){TR.area=b.dataset.v;render();app.querySelector('[data-tr="area"][aria-pressed="true"]')?.focus()}
     else if(a==="addOpen"){TR.adding=true;render();const n=$("#trName");if(n)n.focus()}
     else if(a==="addNo"){TR.adding=false;render()}
     else if(a==="pick"){await trSend({action:"add",eventId:id,status:b.dataset.v},b.dataset.v==="going"?"Added to your plan":"Saved as maybe")}
@@ -1244,7 +1252,7 @@ function afterTourney(){
     else if(a==="emailSave"){if(await trSend({action:"email",email:val("#trEmail")},val("#trEmail")?"Email saved":"Email removed"))TR.emailEdit=false}
     else if(a==="emailDel"){if(await trSend({action:"email",email:""},"Email removed"))TR.emailEdit=false}
     // teacher
-    else if(a==="refresh"){b.disabled=true;b.textContent="Reading AICF…";const j=await trSend({action:"refresh"});if(j)toast(j.ok?`Updated: ${j.count} Karnataka events`:j.error)}
+    else if(a==="refresh"){b.disabled=true;b.textContent="Reading AICF…";const j=await trSend({action:"refresh"});if(j)toast(j.ok?`Updated: ${j.count} upcoming AICF events`:j.error)}
     else if(a==="hide"||a==="show")trSend({action:"hide",id,hidden:a==="hide"});
     else if(a==="rmEvent")trSend({action:"removeEvent",id},"Deleted");
     else if(a==="addEvent"){if(!val("#trName")||!val("#trStart"))return toast("Please enter a name and a date.");
@@ -1720,7 +1728,7 @@ function vProgress(){
   if(AUTH.state==="in"&&AUTH.user&&AUTH.user.role==="teacher")return vProgressTeacher();
   if(isParent())return vProgressParent();
   const xp=totalXP(),rk=rankOf(xp),wk=week(),maxw=Math.max(DAILY_GOAL,...wk.map(w=>w.xp)),wsum=wk.reduce((a,w)=>a+w.xp,0);
-  return `<section class="stack view"><div class="eyebrow">Progress</div><h1>Your report card</h1></section>
+  return `<section class="stack view"><div class="eyebrow">Progress</div><div class="row" style="justify-content:space-between;align-items:end"><h1>Your report card</h1>${isStudent()?'<a class="btn ghost" href="#tourney">Tournament list</a>':""}</div></section>
   ${(wt=>wt?`<section class="view weak-wrap">${wt}</section>`:"")(weakTile())}
   <section class="bento bento-p view">
     <article class="tile t-rankbig">
@@ -1877,7 +1885,7 @@ window.addEventListener("online",()=>{if(isStudent())progPush()});
 // Teacher: everyone's progress for the Progress tab.
 let TPROG={state:"idle",list:[],batch:"all",open:null};
 async function loadTeacherProgress(){TPROG.state="loading";try{TPROG.list=(await liveApi("/progress")).students||[];TPROG.state="ok"}catch(e){TPROG.state="err";TPROG.msg=e.message}if(route()==="progress")render()}
-function signOut(){if(progT&&progLoaded)progPush();clearTimeout(progT);progT=null;progLoaded=false;progRevision=null;TPROG={state:"idle",list:[],batch:"all",open:null};TR={state:"idle",data:null,msg:"",tab:"mine",adding:false,askDel:null,emailEdit:false,busy:false};PAR={state:"idle",data:null,msg:"",ask:false};AUTH={state:"out",user:null,msg:""};S.liveToken="";S.liveUser=null;resetDoctor();save();resetLive();location.hash="#home";render()}
+function signOut(){if(progT&&progLoaded)progPush();clearTimeout(progT);progT=null;progLoaded=false;progRevision=null;TPROG={state:"idle",list:[],batch:"all",open:null};TR={state:"idle",data:null,msg:"",tab:null,adding:false,askDel:null,emailEdit:false,busy:false};PAR={state:"idle",data:null,msg:"",ask:false};AUTH={state:"out",user:null,msg:""};S.liveToken="";S.liveUser=null;resetDoctor();save();resetLive();location.hash="#home";render()}
 
 function authView(){
   if(AUTH.state==="check")return `<section class="login"><div class="card login-card stack" style="text-align:center"><div class="spin" aria-hidden="true"></div><p class="li-m" role="status">Opening Chess Sathi…</p></div></section>`;
@@ -2545,5 +2553,5 @@ function render(){
 }
 let catalogError=null,basicsEntry=null;
 const workerReady="serviceWorker" in navigator?navigator.serviceWorker.register("/sw.js").catch(()=>null):null;
-window.addEventListener("hashchange",()=>{catalogError=null;if(route()!=="basics")basicsEntry=null;render();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{catalogError=null;if(route()!=="basics")basicsEntry=null;if(route()==="tourney"&&AUTH.state==="in"&&(TR.state==="ok"||TR.state==="err"))trLoad();render();window.scrollTo(0,0)});
 authCheck();

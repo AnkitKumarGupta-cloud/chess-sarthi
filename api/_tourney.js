@@ -1,7 +1,7 @@
 // Pure logic for the tournament planner (no database, no network), so it is easy to test.
 //
 // Two kinds of record:
-//  * An EVENT is a public tournament from the shared Karnataka list (read from the AICF site, see _aicf.js):
+//  * An EVENT is a public tournament from the shared calendar (read from the AICF site, see _aicf.js):
 //      { id, name, code, start:"YYYY-MM-DD", end:"YYYY-MM-DD", place, link }
 //  * A TOURNAMENT is one a parent has chosen for their child (private, stored in t:<student>):
 //      { id, ref, name, start, end, place, link, status:"going"|"maybe", rem:[7,1,0], sent:[days], todo:{entry,travel,kit}, result, note }
@@ -80,6 +80,7 @@ export function makeTournament(body, from) {
   if (!base) return null;
   return {
     id: newId(), ref: from ? from.id : "", name: base.name, start: base.start, end: base.end, place: base.place, link: base.link,
+    ...(base.eventUrl ? { eventUrl: base.eventUrl } : {}),
     status: b.status === "maybe" ? "maybe" : "going", rem: cleanRem(b.rem), sent: [], todo: cleanTodo(b.todo), result: "", note: "",
   };
 }

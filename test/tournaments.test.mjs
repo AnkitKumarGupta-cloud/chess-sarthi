@@ -23,11 +23,11 @@ const RS = await login(rohan.username, rohan.password), RP = await login(rohanP.
 const post = (auth, body) => call("tournaments", { method: "POST", auth, body });
 const get = (auth) => call("tournaments", { auth });
 
-// ---------- the shared Karnataka list ----------
+// ---------- the shared AICF calendar ----------
 aicf.html = fs.readFileSync("test/fixtures/aicf-table.html", "utf8");
-assert.equal((await get(RP)).events.length, 0, "empty before the first refresh");
+assert.equal((await get(RP)).events.length, 3, "the first visit loads the AICF calendar");
 let r = await post(T, { action: "refresh" });
-assert.equal(r.ok, true); assert.equal(r.count, 4, "4 Karnataka events not over for more than a week"); assert.equal(r.total, 12);
+assert.equal(r.ok, true); assert.equal(r.count, 3, "3 ongoing or upcoming events"); assert.equal(r.total, 12);
 let g = await get(RP);
 assert.deepEqual(g.events.map((e) => e.name.slice(0, 7)), ["Khannur", "Inventi", "Mysuru "], "the one that ended on the 14th is not offered; soonest first");
 assert.equal(g.canEdit, true); assert.equal(g.email, ""); assert.equal(g.emailReady, true); assert.deepEqual(g.mine, []);
@@ -35,6 +35,8 @@ assert.ok(g.updated > 0);
 const mysuru = g.events.find((e) => /Mysuru/.test(e.name)), khannur = g.events.find((e) => /Khannur/.test(e.name));
 assert.equal(khannur.link, null, "the placeholder link was dropped");
 const sg = await get(RS); assert.equal(sg.canEdit, false, "the child can look"); assert.equal(sg.email, "", "the child never sees the parent address");
+assert.equal(sg.events.find(e => e.id === khannur.id).eventUrl, "https://aicf.in/all-events/#:~:text=501318");
+assert.equal((await get(T)).events.find(e => e.id === mysuru.id).eventUrl, mysuru.eventUrl);
 assert.equal((await call("tournaments")).status, 401, "sign-in is needed");
 assert.equal((await get("demo")).status, 401);
 
@@ -158,5 +160,20 @@ await runMigrations({ dry: true, log() {} }); assert.ok(!db.has("tl:ka"), "--dry
 await runMigrations({ log() {} }); assert.deepEqual(JSON.parse(db.get("tl:ka")), { v: 1, at: 0, total: 0, list: [] }); assert.equal(db.get("schema:version"), "4");
 await runMigrations({ log() {} });   // safe to run twice
 
+// Browsing refreshes a stale calendar even without the daily job or a teacher.
+const previous = (await get(T)).updated;
+aicf.html = aicf.html.replace("20-10-2026</td><td>22-10-2026", "26-11-2026</td><td>27-11-2026");
+assert.ok(!(await get(T)).events.some(e => e.code === "502500"), "a fresh calendar is reused");
+Date.now = () => previous + 60 * 60 * 1000;
+const refreshed = await get(T);
+assert.ok(refreshed.updated > previous);
+assert.equal(refreshed.events.find(e => e.code === "502500").karnataka, false);
+aicf.status = 503;
+Date.now = () => previous + 120 * 60 * 1000;
+const stale = await get(RS);
+assert.equal(stale.updated, refreshed.updated, "keep the last successful refresh time");
+assert.equal(stale.stale, true);
+assert.ok(stale.events.some(e => e.code === "502500"), "keep the last good list on failure");
+aicf.status = 200;
 Date.now = REAL_NOW;
 console.log("Tournament planner API checks passed.");

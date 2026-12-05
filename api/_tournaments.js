@@ -1,12 +1,12 @@
 import { handler, HttpError, whoIs, kv, getUser } from "./_lib.js";
-import { fetchKarnataka } from "./_aicf.js";
+import { fetchAicfEvents, inKarnataka } from "./_aicf.js";
 import { MAX_TOURNAMENTS, cleanEvent, mergeEvents, makeTournament, updateTournament, todayIST, emailOk } from "./_tourney.js";
 import { mailReady } from "./_mail.js";
 import { updateRecords } from "./_storage.js";
 
 // Tournament planner.
 //  GET     (parent / student / teacher)  -> { today, events, updated, mine?, email?, emailReady, ... }
-//            events = the shared Karnataka list (read from the AICF site once a day, see _aicf.js and _reminders.js)
+//            events = the shared AICF calendar, refreshed on demand and by the daily job
 //            mine   = the child's own chosen tournaments (parent, or the child read-only). The teacher never sees these.
 //  POST    (parent)  { action:"add", eventId | name,start,end,place,link, status, rem }   choose a tournament for the child
 //                    { action:"update", id, status?, rem?, todo?, result?, note?, (name,start,end,place,link for typed-in ones) }
@@ -22,14 +22,27 @@ const readMod = raw => { const m = parse(raw); return { hidden: Array.isArray(m?
 const readAuto = raw => { const r = parse(raw); return r && Array.isArray(r.list) ? r : { v: 1, at: 0, total: 0, list: [] }; };
 const loadMod = async () => readMod(await kv("GET", KEY_MOD));
 const loadAuto = async () => readAuto(await kv("GET", KEY_LIST));
+const REFRESH_INTERVAL = 60 * 60 * 1000;
+const RETRY_INTERVAL = 5 * 60 * 1000;
+let pendingRefresh;
 
-// Read the AICF page and store the Karnataka events. If it fails, the last good list is kept and the reason is remembered.
-// Used by the daily job and by the teacher's "Refresh now" button.
+async function loadCurrentAuto() {
+  const auto = await loadAuto(), now = Date.now();
+  if (auto.errAt && now - auto.errAt < RETRY_INTERVAL) return auto;
+  if (!auto.err && auto.v === 2 && now - auto.at < REFRESH_INTERVAL) return auto;
+  if (!pendingRefresh) pendingRefresh = refreshList({ now }).finally(() => { pendingRefresh = null; });
+  await pendingRefresh;
+  return loadAuto();
+}
+
+const listedEvent = (e) => ({ ...e, karnataka: inKarnataka(e) });
+
+// Keep the last good calendar and record failed attempts for retry throttling.
 export async function refreshList({ now = Date.now(), fetchFn } = {}) {
   let update;
   try {
-    const r = await fetchKarnataka({ today: todayIST(now), fetchFn });
-    update = { data: { v: 1, at: now, total: r.total, list: r.list }, result: { ok: true, count: r.list.length, total: r.total } };
+    const today = todayIST(now), r = await fetchAicfEvents({ today, fetchFn });
+    update = { data: { v: 2, at: now, total: r.total, list: r.list }, result: { ok: true, count: r.list.filter(e => e.end >= today).length, total: r.total } };
   } catch (e) {
     update = { result: { ok: false, error: e.message } };
   }
@@ -80,18 +93,20 @@ export default handler(async ({ req, body, query }) => {
       });
     }
     if (req.method !== "GET") throw new HttpError(405, "Use GET or POST.");
-    const [auto, mod] = await Promise.all([loadAuto(), loadMod()]);
-    const events = mergeEvents(auto.list, { hidden: [], extra: mod.extra }, today).map((e) => ({ ...e, hidden: mod.hidden.includes(e.id), mine: mod.extra.some((x) => x.id === e.id) }));
+    const [auto, mod] = await Promise.all([loadCurrentAuto(), loadMod()]);
+    const events = mergeEvents(auto.list, { hidden: [], extra: mod.extra }, today).map((e) => ({ ...listedEvent(e), hidden: mod.hidden.includes(e.id), mine: mod.extra.some((x) => x.id === e.id) }));
     return { today, events, updated: auto.at || null, err: auto.err || null, emailReady: mailReady() };
   }
 
   /* ----- parent / student ----- */
   const child = await childOf(me), parent = me.role === "parent";
   if (req.method === "GET") {
-    const [auto, mod, mine, urec] = await Promise.all([loadAuto(), loadMod(), loadMine(child), parent ? getUser(me.id) : null]);
+    const [auto, mod, mine, urec] = await Promise.all([loadCurrentAuto(), loadMod(), loadMine(child), parent ? getUser(me.id) : null]);
+    const currentById = new Map(auto.list.map(e => [e.id, e.eventUrl]));
     return {
-      today, events: mergeEvents(auto.list, mod, today), updated: auto.at || null,
-      mine: mine.list.slice().sort(byStart), canEdit: parent, email: parent && urec && urec.email ? urec.email : "", emailReady: mailReady(),
+      today, events: mergeEvents(auto.list, mod, today).map(listedEvent), updated: auto.at || null, stale: !!auto.err,
+      mine: mine.list.map(t => ({ ...t, eventUrl: currentById.get(t.ref) || t.eventUrl })).sort(byStart),
+      canEdit: parent, email: parent && urec && urec.email ? urec.email : "", emailReady: mailReady(),
     };
   }
   if (!parent) throw new HttpError(403, "Ask your parent to change the tournament plan.");

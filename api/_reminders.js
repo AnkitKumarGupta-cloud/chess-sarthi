@@ -6,7 +6,7 @@ import { sendMail } from "./_mail.js";
 import { updateRecords } from "./_storage.js";
 
 // The daily job (Vercel Cron, see vercel.json). It does two things, once a day, around 8 AM in Bangalore:
-//  1. refreshes the shared Karnataka tournament list from the AICF site;
+//  1. refreshes the shared tournament calendar from the AICF site;
 //  2. emails the parents of every child whose tournament has a reminder due today (7 days / 1 day / the day itself, as the parent chose).
 // Vercel Cron sends  Authorization: Bearer <CRON_SECRET>.  Without CRON_SECRET set, the job refuses to run, so nobody else can trigger emails.
 // Every reminder is recorded on the tournament (sent:[days]), so a second run the same day sends nothing new.
