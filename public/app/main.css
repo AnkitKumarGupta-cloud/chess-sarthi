@@ -1103,3 +1103,57 @@ body[data-route=live] main section.stack{gap:10px}
   .bas-menu .ln-stage:nth-child(3n+1):nth-last-child(2),.bas-menu .ln-stage:nth-child(3n+2):last-child{grid-column:span 6}
   .bas-menu .ln-stage:nth-child(3n+1):last-child{grid-column:span 12}
 }
+/* ================= Premium finish (final polish, Dec 2026) ================= */
+/* 1. Background: soft warm light instead of a flat blank page */
+body:not([data-route=puzzles]):not(:has(.pb-challenge)){
+  background:
+    radial-gradient(1100px 600px at 100% -8%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 62%),radial-gradient(800px 480px at 30% -12%,color-mix(in srgb,var(--gold) 7%,transparent),transparent 65%),
+    radial-gradient(1000px 560px at 40% 112%,color-mix(in srgb,var(--gold) 10%,transparent),transparent 60%),
+    var(--bg);
+  background-attachment:fixed}
+body:has(.pb-challenge){background:radial-gradient(1000px 520px at 100% -10%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 62%),var(--bg);background-attachment:fixed}
+/* 2. Cards: one consistent surface, hairline edge and soft depth */
+:root{--edge:color-mix(in srgb,var(--line) 75%,transparent);--lift:0 1px 2px rgba(27,30,37,.04),0 10px 28px -14px rgba(27,30,37,.14);--lift-h:0 2px 4px rgba(27,30,37,.05),0 18px 36px -16px rgba(27,30,37,.22)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--lift:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.6);--lift-h:0 2px 4px rgba(0,0,0,.45),0 18px 36px -16px rgba(0,0,0,.7)}}
+:root[data-theme=dark]{--lift:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.6);--lift-h:0 2px 4px rgba(0,0,0,.45),0 18px 36px -16px rgba(0,0,0,.7)}
+.card,.tile,.prcard,.classcard,.ln-stage,.op-card,.bas-item,.ln-top,.pb-challenge-board,.pb-challenge-panel,.empty-card{
+  border:1px solid var(--edge)!important;box-shadow:var(--lift)!important;border-radius:18px}
+.empty-card{border-style:dashed!important;box-shadow:none!important;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+button.tile,a.tile,.prcard,.ln-stage,.op-card,button.bas-item,.classcard[role=button]{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+@media (hover:hover){button.tile:hover,a.tile:hover,.prcard:hover,.ln-stage:hover,.op-card:hover,button.bas-item:hover{transform:translateY(-2px);box-shadow:var(--lift-h)!important;border-color:color-mix(in srgb,var(--accent) 35%,var(--line))!important}}
+.ln-stage.cur{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--glow),var(--lift)!important}
+/* 3. Page rhythm: consistent heading spacing and section gaps */
+main>section.view>.eyebrow,main>section>.eyebrow{letter-spacing:.12em;font-size:.74rem;font-weight:700;color:var(--muted)}
+main h1{letter-spacing:-.025em;line-height:1.08}
+main .view>h2,main section>h2{letter-spacing:-.01em}
+/* 4. Form controls: selects and inputs match the rest of the app */
+select{appearance:none;-webkit-appearance:none;font:inherit;font-weight:400;font-size:1rem;color:var(--ink);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;border:1px solid var(--line);border-radius:10px;padding:12px 40px 12px 13px;min-height:46px;width:100%;cursor:pointer}
+select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fld input,select,.doc textarea,.trn textarea{transition:border-color .15s,box-shadow .15s}
+.fld input:focus,select:focus{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 0 0 4px var(--glow)}
+/* 5. Buttons: crisper ghost buttons and a softer primary shadow */
+.btn.ghost{border:1px solid var(--line);background:var(--surface)}
+.btn.ghost:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.btn:not(.ghost):not(:disabled){box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 8px 18px -8px color-mix(in srgb,var(--accent) 70%,transparent)}
+/* 6. Openings: roomier cards, titles no longer squeezed */
+.op-grid{grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.op-card{padding:14px;gap:16px;align-items:center;min-height:128px}
+.op-thumb{width:92px;border-radius:10px;box-shadow:0 0 0 1px var(--edge)}
+.op-card-t b,.op-card-t h3{line-height:1.25}
+/* 7. Tests: a little wider, answers breathe */
+.tcol{max-width:720px!important;margin-inline:auto;width:100%}
+.opt{transition:border-color .15s,background .15s,transform .15s}
+@media (hover:hover){.opt:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent) 40%,var(--line));transform:translateX(2px)}}
+/* 8. Live: empty states read as calm placeholders, header lines up */
+body[data-route=live] main section.stack{gap:12px}
+body[data-route=live] main h2{margin-top:10px}
+/* 9. Sidebar + footer blend into the page */
+@media (min-width:1100px){.topbar{background:color-mix(in srgb,var(--surface) 82%,transparent)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}}
+nav.tabs a{border-radius:12px;transition:background .15s,color .15s}
+nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink)}
+.site-foot{background:transparent;border-top:1px solid var(--edge)}
+/* 10. Stats rows: aligned numbers */
+.stat .n,.t-stats b,.ln-tot{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.t-row .btn,.t-row>.row .btn{display:inline-flex;justify-content:center;text-align:center}
+.tcol>.card{padding:24px 24px 22px}.tcol>.card h2,.tcol>.card h3{margin-bottom:6px}
