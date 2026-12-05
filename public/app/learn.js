@@ -330,7 +330,7 @@ function lnMap(lead=""){const tot=lnTotal(),max=lnMax(),pct=Math.round(tot/max*1
     ${next?`<button class="btn" data-ln="open" data-id="${next.id}">${tot?"Continue":"Start"}: ${next.name}</button>`:'<span class="pill done">Course complete</span>'}</div></div>
   ${LN_CATS.map((c,ci)=>`<h2 class="ln-cat">${c}</h2><div class="ln-grid">${LN_ST.filter(s=>s.cat===ci).map(s=>{const n=lnStageStars(s),m=s.lv.length*3,done=lnDone(s),cur=next===s;
     return `<button class="ln-stage${done?" done":""}${cur?" cur":""}" data-ln="open" data-id="${s.id}"><span class="ln-ic">${lnIcon(s)}</span><span class="stack ln-txt"><b>${s.name}</b><span class="li-m">${s.sub}</span>
-      <span class="ln-meta"><span>${s.lv.length} levels</span><span class="ln-sc">★ ${n}/${m}</span></span></span>${done?'<span class="ln-ok" aria-label="Done">✓</span>':cur?'<span class="pill">Next</span>':""}</button>`}).join("")}</div>`).join("")}`}
+      <span class="ln-meta"><span>${s.lv.length} levels</span><span class="ln-sc">★ ${n}/${m}</span></span></span><span class="ln-prog" aria-hidden="true"><i style="width:${Math.round(n/m*100)}%"></i></span>${done?'<span class="ln-ok" aria-label="Done">✓</span>':cur?'<span class="pill">Next</span>':""}</button>`}).join("")}</div>`).join("")}`}
 function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnStars()[s.id]||[],go=s.kind==="go",f=LNS.fin;
   let goal,stats,board;
   if(go){const st=LNS.st,left=st.stars.length,en=Object.keys(st.en).length;

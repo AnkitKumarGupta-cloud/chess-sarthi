@@ -1087,3 +1087,19 @@ body[data-route=live] main section.stack{gap:10px}
 /* Basics level panel hugs its content: no stretched gap above the buttons */
 @media (min-width:913px){.ln-play .pb-challenge-grid{align-items:start}}
 .ln-play .pb-challenge-panel>.pb-challenge-actions,.ln-play .pb-challenge-panel>.ln-win{margin-top:4px}
+
+/* Basics map layout (v2): stacked header, compact cards, no orphan gaps */
+.bm-head{flex-direction:column;align-items:flex-start;gap:4px}
+.ln-stage{overflow:hidden;min-height:0;padding:14px 16px 16px}
+.ln-stage .ln-ic{width:52px;height:52px}
+.ln-prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--surface-2)}
+.ln-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--accent))}
+.ln-stage.done .ln-prog i{background:var(--good)}
+.bas-menu .ln-cat{margin:24px 0 10px}
+@media (min-width:1000px){
+  .bas-menu .ln-grid{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .bas-menu .ln-stage{grid-column:span 4}
+  .bas-menu .ln-grid:has(>:nth-child(4):last-child)>.ln-stage{grid-column:span 3}
+  .bas-menu .ln-stage:nth-child(3n+1):nth-last-child(2),.bas-menu .ln-stage:nth-child(3n+2):last-child{grid-column:span 6}
+  .bas-menu .ln-stage:nth-child(3n+1):last-child{grid-column:span 12}
+}
