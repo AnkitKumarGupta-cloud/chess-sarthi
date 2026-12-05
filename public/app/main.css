@@ -1084,3 +1084,6 @@ body[data-route=live] main section.stack{gap:10px}
 @media (min-width:1000px){.bas-menu .ln-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1400px){.bas.bas-menu{max-width:1240px}main:has(>.bas-menu){max-width:1300px}}
 @media (max-width:860px){.bm-top{grid-template-columns:1fr}}
+/* Basics level panel hugs its content: no stretched gap above the buttons */
+@media (min-width:913px){.ln-play .pb-challenge-grid{align-items:start}}
+.ln-play .pb-challenge-panel>.pb-challenge-actions,.ln-play .pb-challenge-panel>.ln-win{margin-top:4px}
