@@ -315,7 +315,7 @@ function lnFenHint(){const L=lnStage(LNS.id).lv[LNS.i],sol=LNS.phase===1?lnMates
 function lnBoard(o){const flip=o.flip,B=o.B,mv={};let h="";
   (o.anim||[]).forEach(([f,t])=>{const [a,b]=lxy(f),[c,d]=lxy(t);mv[t]=flip?[c-a,b-d]:[a-c,d-b]});
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){const f=flip?7-c:c,rk=flip?r:7-r,s=LF[f]+(rk+1),p=B[s],cls=["sq"];
-    if((f+rk)%2===0)cls.push("d");if(o.sel===s)cls.push("sel");if((o.dots||[]).includes(s))cls.push(p?"capd":"dot");if((o.warn||[]).includes(s))cls.push("warn");if((o.last||[]).includes(s))cls.push("last");if(o.hi===s)cls.push("hi");if(o.bad===s)cls.push("bad");
+    if((f+rk)%2===0)cls.push("d");if(o.sel===s)cls.push("sel");if((o.dots||[]).includes(s))cls.push(p?"capd":"dot");if((o.warn||[]).includes(s))cls.push("warn");if((o.last||[]).includes(s))cls.push("last");if(o.hi===s)cls.push("hi");if(o.bad===s)cls.push("bad");if(o.check===s)cls.push("check");
     const pc=p?`<span class="pc ${p[0]} pk-${p[1].toLowerCase()}${mv[s]?" slide":""}"${mv[s]?` style="--dx:${mv[s][0]};--dy:${mv[s][1]}"`:""}></span>`:"",
       gh=(o.gone||{})[s]?`<span class="pc ${o.gone[s][0]} pk-${o.gone[s][1].toLowerCase()} ghost"></span>`:"",
       st=(o.stars||[]).includes(s)||o.pop===s?`<span class="pb-star${o.pop===s?" pop":p?" occupied":""}">★</span>`:"";
@@ -341,7 +341,7 @@ function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnS
     board=lnBoard({B:LNS.B,sel:LNS.sel,dots:LNS.sel?lnGoTargets():[],stars:st.stars,warn:LNS.warn,anim:LNS.anim,gone:LNS.gone,pop:LNS.pop,arrow:LNS.arrow})}
   else{goal=L.t;
     stats=[["Tries",LNS.miss],["Hints",LNS.hint]];
-    board=lnBoard({B:LNS.B,flip:LNS.flip,sel:LNS.sel,dots:LNS.sel?lnFenTargets(LNS.sel).map(m=>m.to):[],last:LNS.last,hi:LNS.hint===1&&!LNS.arrow?LNS.hiFrom:"",bad:LNS.g.in_check()?lnKing(LNS.B,LNS.g.turn()):"",anim:LNS.anim,gone:LNS.gone,arrow:LNS.arrow})}
+    board=lnBoard({B:LNS.B,flip:LNS.flip,sel:LNS.sel,dots:LNS.sel?lnFenTargets(LNS.sel).map(m=>m.to):[],last:LNS.last,hi:LNS.hint===1&&!LNS.arrow?LNS.hiFrom:"",check:LNS.g.in_check()?lnKing(LNS.B,LNS.g.turn()):"",anim:LNS.anim,gone:LNS.gone,arrow:LNS.arrow})}
   const status=f?"":LNS.msg||(go?(LNS.sel?(lnOpeningChoice()?"Choose a star or capture a piece.":"Tap a dot to move."):`Tap or drag your ${lnName(LNS.st.t)}.`):LNS.phase===1?"Now checkmate!":"Your move.");
   const idx=LN_ST.indexOf(s),nextStage=LN_ST[idx+1];
   return `<section class="view pb-challenge ln-play">

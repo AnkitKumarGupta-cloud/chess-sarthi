@@ -1,5 +1,5 @@
 function drawBoard(el,fen,o={}){
-  const pos=parseFen(fen),flip=o.flip;el.innerHTML="";el.classList.toggle("live",!!o.onSquare);
+  const pos=parseFen(fen),flip=o.flip;el.innerHTML="";const chk=o.check===undefined?checkSquare(fen):o.check;el.classList.toggle("live",!!o.onSquare);
   for(let r=0;r<8;r++)for(let f=0;f<8;f++){
     const file=flip?7-f:f, rank=flip?r+1:8-r, name=FILES[file]+rank;
     const s=document.createElement(o.onSquare?"button":"div");
@@ -8,6 +8,7 @@ function drawBoard(el,fen,o={}){
     if(o.hint&&o.hint.includes(name))s.classList.add("hint");
     if(o.mark&&o.mark.includes(name))s.classList.add("mark");
     if(o.sel===name)s.classList.add("sel");
+    if(chk===name)s.classList.add("check");
     if(o.bad&&o.bad.includes(name))s.classList.add("bad");
     if(o.dots&&o.dots.includes(name))s.classList.add("dot");
     const p=pos.b[name];
@@ -41,3 +42,7 @@ function boardKeyboard(previous){
     if(previous?.board===board.id&&current.dataset.s===previous.square)current.focus({preventScroll:true});
   }
 }
+
+// The king of the side to move, when it is in check ("" otherwise). Every board shows it the same way.
+function checkSquare(fen){try{if(typeof Chess!=="function"||!fen||fen.split(" ").length<2)return "";const g=new Chess();if(!g.load(fen)||!g.in_check())return "";
+  const t=g.turn(),b=g.board();for(let i=0;i<8;i++)for(let f=0;f<8;f++){const x=b[i][f];if(x&&x.type==="k"&&x.color===t)return "abcdefgh"[f]+(8-i)}}catch(e){}return ""}

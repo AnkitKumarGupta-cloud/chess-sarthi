@@ -1071,3 +1071,5 @@ body[data-route=progress] .grid.g2{align-items:start}
 body[data-route=live] main section.stack{gap:10px}
 @media (max-width:720px){.foot-links{display:none}.foot-in{padding-block:18px;gap:8px}
   .ln-stage{min-height:0;padding:12px 14px;gap:12px}.ln-ic{width:46px;height:46px;border-radius:12px}.ln-grid{gap:10px}.ln-cat{margin:20px 0 8px}}
+/* Check: the king in check glows red on every board (Lichess-style) */
+.sq.check{background-image:radial-gradient(ellipse at center,#ff0000 0%,#e70000 25%,rgba(169,0,0,0) 89%,rgba(158,0,0,0) 100%)}

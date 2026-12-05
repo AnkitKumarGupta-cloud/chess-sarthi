@@ -399,6 +399,11 @@ function prSolved(){const t=prTopic(PRS.tid),k=prKey(t,PRS.i);PRS.state="ok";set
     if(t.chapters.every((_,i)=>S.practice[prKey(t,i)]))celebrate("target","Topic complete!",`You finished every position in ${t.title}.`)}render()}
 // The fen before the student's last move is the newest entry in PRS.hist.
 function prCoachLater(mv){const tok=PRS,f=PRS.hist[PRS.hist.length-1];setTimeout(()=>{if(PRS===tok)prCoach(f,mv)},0)}
+// The goal is met: the computer still answers on the board (like a real game), then the win shows.
+function prReplySolved(r,tok){const g=PRS.g;
+  if(!r||!r.best||r.best==="(none)"||prEnd(g))return prSolved();
+  PRS.state="think";PRS.msg="Correct! The computer answers…";render();
+  setTimeout(()=>{if(PRS!==tok)return;prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});prSolved()},550)}
 function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render()}
 function prPlay(m){const mv=PRS.g.move(m);if(!mv)return null;moveSound(mv,PRS.g);PRS.anim=[mv.from,mv.to];PRS.last=[mv.from,mv.to];return mv}
 function prAuto(){const t=prTopic(PRS.tid),c=t.chapters[PRS.i];const u=c.line[PRS.ply];if(!u)return;
@@ -450,10 +455,10 @@ async function prAfterUser(mv){
   const meets=w=>me==="w"?w>=goal.cp:w<=goal.cp;
   PRS.state="think";PRS.msg="Checking your move…";render();
   try{
-    if(type==="eval"&&PRS.moves>=goal.n){const r=await sfAsk(g.fen(),{depth:13});if(PRS!==tok)return;if(meets(r.white))return prSolved();const b=await prBestSan(PRS.hist[PRS.hist.length-1]);if(PRS!==tok)return;prCoachLater(mv);return prFail(b?`That move didn't win enough. The strongest move here was ${b}. Press Take back to undo and try it.`:"That move didn't win enough. Press Take back and look for a check, capture or threat.")}
-    if(type==="promote"&&mv.promotion){const r=await sfAsk(g.fen(),{depth:13});if(PRS!==tok)return;if(meets(r.white))return prSolved();const b=await prBestSan(PRS.hist[PRS.hist.length-1]);if(PRS!==tok)return;return prFail(`You promoted, but the position still isn't winning, because the new piece can be lost or the game drawn.${b?" The strongest move here was "+b+".":""} Press Take back and try again.`)}
+    if(type==="eval"&&PRS.moves>=goal.n){const r=await sfAsk(g.fen(),{depth:13});if(PRS!==tok)return;if(meets(r.white))return prReplySolved(r,tok);const b=await prBestSan(PRS.hist[PRS.hist.length-1]);if(PRS!==tok)return;prCoachLater(mv);return prFail(b?`That move didn't win enough. The strongest move here was ${b}. Press Take back to undo and try it.`:"That move didn't win enough. Press Take back and look for a check, capture or threat.")}
+    if(type==="promote"&&mv.promotion){const r=await sfAsk(g.fen(),{depth:13});if(PRS!==tok)return;if(meets(r.white))return prReplySolved(r,tok);const b=await prBestSan(PRS.hist[PRS.hist.length-1]);if(PRS!==tok)return;return prFail(`You promoted, but the position still isn't winning, because the new piece can be lost or the game drawn.${b?" The strongest move here was "+b+".":""} Press Take back and try again.`)}
     if(type==="mate"&&goal&&goal.n<99&&PRS.moves>=goal.n){prCoachLater(mv);return prFail(`That was not checkmate in ${goal.n}. Press Take back and look for a faster way to trap the king.`)}
-    if((type==="draw"||type==="equalize")&&PRS.moves>=goal.n){const r=await sfAsk(g.fen(),{depth:12});if(PRS!==tok)return;const mine=me==="w"?r.white:-r.white;return mine>-150?prSolved():prFail("You held on for a while, but the position slipped and you are worse now. Press Take back and look for a safer move.")}
+    if((type==="draw"||type==="equalize")&&PRS.moves>=goal.n){const r=await sfAsk(g.fen(),{depth:12});if(PRS!==tok)return;const mine=me==="w"?r.white:-r.white;return mine>-150?prReplySolved(r,tok):prFail("You held on for a while, but the position slipped and you are worse now. Press Take back and look for a safer move.")}
     // How good was YOUR move? Compare the engine score before it with the score after it (from your side).
     const fenBefore=PRS.hist[PRS.hist.length-1];let base=null;
     if(fenBefore){PRS.msg="Checking your move…";render();try{base=await sfAsk(fenBefore,{depth:11,movetime:400})}catch(e){}if(PRS!==tok)return}
