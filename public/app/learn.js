@@ -323,11 +323,11 @@ function lnBoard(o){const flip=o.flip,B=o.B,mv={};let h="";
   let ar="";if(o.arrow){const P=s=>{const [x,y]=lxy(s);return flip?[7-x,y]:[x,7-y]},[a,b]=P(o.arrow[0]),[c,d]=P(o.arrow[1]),len=Math.hypot(c-a,d-b)||1,ux=(c-a)/len,uy=(d-b)/len;
     ar=`<svg class="pb-guide-arrow" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="ln-tip" markerUnits="userSpaceOnUse" markerWidth=".35" markerHeight=".35" refX=".31" refY=".175" orient="auto"><path d="M0 0 .35 .175 0 .35Z" fill="currentColor"/></marker></defs><line x1="${a+.5+.3*ux}" y1="${b+.5+.3*uy}" x2="${c+.5-.24*ux}" y2="${d+.5-.24*uy}" stroke="currentColor" stroke-width=".085" stroke-linecap="round" marker-end="url(#ln-tip)"/></svg>`}
   return `<div class="board live bas-board pb-board ln-board" id="lnBoard">${h}${ar}</div>`}
-function lnMap(){const tot=lnTotal(),max=lnMax(),pct=Math.round(tot/max*100);
+function lnMap(lead=""){const tot=lnTotal(),max=lnMax(),pct=Math.round(tot/max*100);
   const next=LN_ST.find(s=>!lnDone(s));
-  return `<div class="ln-top card"><div class="stack"><span class="eyebrow">Your course</span><b class="ln-tot">★ ${tot} <small>of ${max}</small></b></div>
+  return `<div class="bm-top">${lead}<div class="ln-top card"><div class="stack"><span class="eyebrow">Your course</span><b class="ln-tot">★ ${tot} <small>of ${max}</small></b></div>
     <div class="ln-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-    ${next?`<button class="btn" data-ln="open" data-id="${next.id}">${tot?"Continue":"Start"}: ${next.name}</button>`:'<span class="pill done">Course complete</span>'}</div>
+    ${next?`<button class="btn" data-ln="open" data-id="${next.id}">${tot?"Continue":"Start"}: ${next.name}</button>`:'<span class="pill done">Course complete</span>'}</div></div>
   ${LN_CATS.map((c,ci)=>`<h2 class="ln-cat">${c}</h2><div class="ln-grid">${LN_ST.filter(s=>s.cat===ci).map(s=>{const n=lnStageStars(s),m=s.lv.length*3,done=lnDone(s),cur=next===s;
     return `<button class="ln-stage${done?" done":""}${cur?" cur":""}" data-ln="open" data-id="${s.id}"><span class="ln-ic">${lnIcon(s)}</span><span class="stack ln-txt"><b>${s.name}</b><span class="li-m">${s.sub}</span>
       <span class="ln-meta"><span>${s.lv.length} levels</span><span class="ln-sc">★ ${n}/${m}</span></span></span>${done?'<span class="ln-ok" aria-label="Done">✓</span>':cur?'<span class="pill">Next</span>':""}</button>`}).join("")}</div>`).join("")}`}

@@ -1073,3 +1073,14 @@ body[data-route=live] main section.stack{gap:10px}
   .ln-stage{min-height:0;padding:12px 14px;gap:12px}.ln-ic{width:46px;height:46px;border-radius:12px}.ln-grid{gap:10px}.ln-cat{margin:20px 0 8px}}
 /* Check: the king in check glows red on every board (Lichess-style) */
 .sq.check{background-image:radial-gradient(ellipse at center,#ff0000 0%,#e70000 25%,rgba(169,0,0,0) 89%,rgba(158,0,0,0) 100%)}
+
+/* Basics map: use the full content width instead of a narrow 560px column. */
+.bas.bas-menu{max-width:1080px;gap:12px}
+.bm-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 16px}
+.bm-head h1{margin:0}.bm-head p{margin:0}
+.bm-top{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:12px;align-items:stretch}
+.bm-top>.bas-item,.bm-top>.ln-top{height:100%;min-height:0;margin:0}
+.bas-menu .ln-cat{margin:22px 0 10px}
+@media (min-width:1000px){.bas-menu .ln-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1400px){.bas.bas-menu{max-width:1240px}main:has(>.bas-menu){max-width:1300px}}
+@media (max-width:860px){.bm-top{grid-template-columns:1fr}}

@@ -2389,9 +2389,9 @@ function basBoard(o){let h="";
   return `<div class="board live bas-board" id="basBoard">${h}</div>`}
 const basBack=()=>`<button class="back" data-b="back">← Basics</button>`;
 function basMenu(){
-  return `<section class="stack view bas"><h1>Chess Basics</h1>
-    <button class="bas-item ln-board-item" data-b="mode" data-m="learn"><span class="bas-n">${ico("target")}</span><span class="stack"><b>Learn the board</b><span class="li-m">Files, ranks and square names</span></span>${p0().learn?'<span class="pill done">Done</span>':""}</button>
-    ${lnMap()}
+  const lead=`<button class="bas-item ln-board-item" data-b="mode" data-m="learn"><span class="bas-n">${ico("target")}</span><span class="stack"><b>Learn the board</b><span class="li-m">Files, ranks and square names</span></span>${p0().learn?'<span class="pill done">Done</span>':""}</button>`;
+  return `<section class="stack view bas bas-menu"><div class="bm-head"><h1>Chess Basics</h1><p class="li-m">${LN_ST.length} short stages, from how each piece moves to castling and checkmate.</p></div>
+    ${lnMap(lead)}
   </section>`;
 }
 function basLearn(){return `<section class="stack view bas">${basBack()}<div class="eyebrow">Lesson 1</div><h1>Learn the board</h1>

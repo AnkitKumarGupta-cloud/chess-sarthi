@@ -4,6 +4,9 @@
 //   teacher -> everyone   { t:"start", id, fen, line:[uci...], title }   line[0] is the student's first move
 //   teacher -> everyone   { t:"end", id }                                 reveal the answer
 //   student -> teacher    { t:"res", id, status:"open"|"wrong"|"ok", tries, ms }
+//   student -> teacher    { t:"view", id, fen, flip, last, sel, flash, state, tries, try, hidden, away }   what the student's screen shows right now
+//   teacher -> student    { t:"peek", id }                                send your view again (teacher opened "See board")
+// Views go only to the teacher, so students never see each other's boards.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRoomContext, useParticipants } from "@livekit/components-react";
 import { grabBoardPicture, readBoardPicture } from "./screengrab.js";
@@ -28,13 +31,16 @@ export function sanLine(fen, line) {
 }
 
 // ---------- board ----------
-export function Board({ fen, flip, canMove, onMove, last, flash }) {
+export function Board({ fen, flip, canMove, onMove, last, flash, showSel, onSel }) {
   const game = useMemo(() => { try { return new Chess(fen); } catch { return null; } }, [fen]);
   const [sel, setSel] = useState(null);
   const [focused, setFocused] = useState("");
   useEffect(() => setSel(null), [fen]);
+  useEffect(() => { onSel && onSel(sel); }, [sel]);
   if (!game) return <div className="pzb-bad">That position isn't valid.</div>;
-  const targets = sel ? game.moves({ square: sel, verbose: true }).map((m) => m.to) : [];
+  // A read-only board can still show someone else's selected piece (the teacher watching a student).
+  const shownSel = canMove ? sel : (showSel || null);
+  const targets = shownSel ? game.moves({ square: shownSel, verbose: true }).map((m) => m.to) : [];
   const click = (sq) => {
     if (!canMove) return;
     const p = game.get(sq);
@@ -58,7 +64,7 @@ export function Board({ fen, flip, canMove, onMove, last, flash }) {
     <div className="pzb" role="grid" aria-label="Chess board">
       {ranks.map((r, ri) => files.map((f, fi) => {
         const sq = f + r, p = game.get(sq), dark = (FILES.indexOf(f) + r) % 2 === 0;
-        const cls = ["pzsq", dark ? "d" : "l", last && last.includes(sq) ? "hi" : "", sel === sq ? "sel" : "", flash && flash.includes(sq) ? "bad" : ""].join(" ");
+        const cls = ["pzsq", dark ? "d" : "l", last && last.includes(sq) ? "hi" : "", shownSel === sq ? "sel" : "", flash && flash.includes(sq) ? "bad" : ""].join(" ");
         return (
           <button key={sq} className={cls} onClick={() => click(sq)} onFocus={() => setFocused(sq)} onKeyDown={(e) => moveFocus(e, ri, fi)}
             aria-label={sq + (p ? " " + sideName(p.color) + " " + ({ p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" })[p.type] : " empty") + (targets.includes(sq) ? ", legal move" : "")}
@@ -79,6 +85,8 @@ export function usePuzzle(isTeacher) {
   const room = useRoomContext();
   const [active, setActive] = useState(null);   // { id, fen, line, title, ended }
   const [results, setResults] = useState({});   // teacher: identity -> { status, tries, ms }
+  const [views, setViews] = useState({});       // teacher: identity -> the student's board as they see it
+  const [peekAsk, setPeekAsk] = useState(0);    // student: bumps when the teacher asks for a fresh view
   const activeRef = useRef(null); activeRef.current = active;
 
   const send = (msg, to) => room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)),
@@ -92,9 +100,12 @@ export function usePuzzle(isTeacher) {
       if (isTeacher) {
         if (m.t === "res" && activeRef.current && m.id === activeRef.current.id)
           setResults((r) => ({ ...r, [participant.identity]: { status: m.status, tries: m.tries | 0, ms: m.ms | 0 } }));
+        if (m.t === "view" && activeRef.current && m.id === activeRef.current.id && typeof m.fen === "string")
+          setViews((v) => ({ ...v, [participant.identity]: { ...m, at: Date.now() } }));
       } else if (roleOf(participant) === "teacher") {
         if (m.t === "start" && Array.isArray(m.line)) setActive((cur) => (cur && cur.id === m.id ? cur : { id: m.id, fen: m.fen, line: m.line, title: m.title || "", ended: false }));
         if (m.t === "end") setActive((cur) => (cur && cur.id === m.id ? { ...cur, ended: true } : cur));
+        if (m.t === "peek" && activeRef.current && m.id === activeRef.current.id) setPeekAsk((n) => n + 1);
       }
     };
     // Someone joining (or rejoining) during a puzzle gets it straight away.
@@ -103,12 +114,19 @@ export function usePuzzle(isTeacher) {
     return () => { room.off(RoomEvent.DataReceived, onData); room.off(RoomEvent.ParticipantConnected, onJoin); };
   }, [room, isTeacher]);
 
-  const start = (p) => { const a = { id: newId(), fen: p.fen, line: p.line, title: p.title || "", ended: false }; setActive(a); setResults({}); send({ t: "start", id: a.id, fen: a.fen, line: a.line, title: a.title }); };
+  const start = (p) => { const a = { id: newId(), fen: p.fen, line: p.line, title: p.title || "", ended: false }; setActive(a); setResults({}); setViews({}); send({ t: "start", id: a.id, fen: a.fen, line: a.line, title: a.title }); };
   const end = () => { if (!active) return; send({ t: "end", id: active.id }); setActive({ ...active, ended: true }); };
-  const clear = () => { setActive(null); setResults({}); };
-  const report = (status, tries, ms) => { const a = activeRef.current; const t = room.remoteParticipants && [...room.remoteParticipants.values()].find((p) => roleOf(p) === "teacher");
+  const clear = () => { setActive(null); setResults({}); setViews({}); };
+  const teacherOf = () => room.remoteParticipants && [...room.remoteParticipants.values()].find((p) => roleOf(p) === "teacher");
+  const report = (status, tries, ms) => { const a = activeRef.current, t = teacherOf();
     if (a && t) send({ t: "res", id: a.id, status, tries, ms }, t.identity); };
-  return { active, results, start, end, clear, report, dismiss: () => setActive(null) };
+  // Student: share what the puzzle looks like on this screen, with the teacher only.
+  const shareView = (v) => { const a = activeRef.current, t = teacherOf();
+    if (a && t) room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ t: "view", id: a.id, ...v })),
+      { reliable: true, topic: TOPIC, destinationIdentities: [t.identity] }).catch(() => {}); };
+  // Teacher: ask one student to send their view again.
+  const peek = (identity) => { const a = activeRef.current; if (isTeacher && a) send({ t: "peek", id: a.id }, identity); };
+  return { active, results, views, peekAsk, start, end, clear, report, shareView, peek, dismiss: () => setActive(null) };
 }
 
 // A PGN (a whole game) -> every position in it, so the teacher can pick one as a puzzle.
@@ -276,8 +294,39 @@ function ScreenPosition({ onUse, st, setSt }) {
   );
 }
 
+// ---------- teacher: see one student's board exactly as it looks on their screen ----------
+function StudentView({ pz, person, onBack }) {
+  const v = pz.views[person.identity];
+  const [, tick] = useState(0);
+  useEffect(() => { pz.peek(person.identity); const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [person.identity]);
+  const name = person.name || person.identity;
+  const r = pz.results[person.identity];
+  let note = null;
+  if (!v) note = <p className="pzt-meta" role="status">Waiting for {name}'s board… If nothing shows, they may be on an older version of the class page.</p>;
+  const flags = v ? [
+    v.away ? [`${name} is on another tab or app`, "warn"] : null,
+    v.hidden ? [`${name} closed the puzzle window, so they can't see the board`, "warn"] : null,
+    v.flip ? [`They see the board from Black's side (Black at the bottom)`, ""] : [`They see the board from White's side (White at the bottom)`, ""],
+  ].filter(Boolean) : [];
+  const status = !v ? "" : v.state === "ok" ? "Solved ✓" : v.state === "wrong" ? "Just tried a wrong move" : v.state === "wait" ? "Correct so far, the reply is coming" : v.sel ? `Holding the piece on ${v.sel}` : "Thinking…";
+  return (
+    <div className="pzt sv">
+      <div className="pzt-head"><b>{name}'s screen</b><span>Live: only you can see this</span></div>
+      {note}
+      {v ? <>
+        <div className="pzt-board sv-board"><Board fen={v.fen} flip={!!v.flip} canMove={false} last={v.last} flash={v.flash} showSel={v.sel} /></div>
+        <p className="sv-status" role="status" aria-live="polite">{status}{v.try ? <span> · Last try: <b>{v.try}</b>{v.tryOk ? " ✓" : " ✗"}</span> : null}</p>
+        <ul className="sv-flags">{flags.map(([t, c]) => <li key={t} className={c}>{t}</li>)}</ul>
+        <p className="pzt-meta">{(r && r.tries) ? `${r.tries} wrong ${r.tries === 1 ? "try" : "tries"} so far. ` : ""}Updated {Math.max(0, Math.round((Date.now() - v.at) / 1000))}s ago.</p>
+      </> : null}
+      <button className="chipbtn" onClick={onBack}>← All students</button>
+    </div>
+  );
+}
+
 export function TeacherPuzzle({ pz }) {
   const people = useParticipants();
+  const [watch, setWatch] = useState(null);    // identity of the student whose board the teacher is looking at
   const [mode, setMode] = useState("levels");
   const [level, setLevel] = useState(1);
   const [pick, setPick] = useState(null);
@@ -318,6 +367,8 @@ export function TeacherPuzzle({ pz }) {
   // ----- a puzzle is running -----
   if (pz.active) {
     const a = pz.active, students = people.filter((p) => !p.isLocal && roleOf(p) !== "teacher");
+    const watched = watch && students.find((p) => p.identity === watch);
+    if (watched) return <StudentView pz={pz} person={watched} onBack={() => setWatch(null)} />;
     const res = (p) => pz.results[p.identity] || { status: "none" };
     const solved = students.filter((p) => res(p).status === "ok");
     const order = { ok: 0, wrong: 1, open: 2, none: 3 };
@@ -328,17 +379,20 @@ export function TeacherPuzzle({ pz }) {
         <div className="pzt-head"><b>{a.ended ? "Answer shown" : "Puzzle sent"}</b><span>{a.title}</span></div>
         <div className="pzt-board"><Board fen={a.fen} flip={new Chess(a.fen).turn() === "b"} canMove={false} /></div>
         <div className="pzt-score"><b>{solved.length}</b> of {students.length} solved</div>
+        {new Chess(a.fen).turn() === "b" ? <p className="pzt-meta">Students see this board from Black's side, like here.</p> : null}
+        {students.length ? <p className="pzt-meta">Press <b>See</b> to watch a student's board live, exactly as it looks on their screen.</p> : null}
         <ul className="pzt-list">
           {sorted.map((p) => { const r = res(p); return (
             <li key={p.identity} className={"s-" + r.status}>
-              <span className="pname">{p.name || p.identity}</span>
+              <span className="pname">{p.name || p.identity}{pz.views[p.identity] && pz.views[p.identity].away ? <em className="sv-away" title="On another tab">away</em> : null}</span>
               <span className="pzt-st">{r.status === "ok" ? `✓ ${Math.max(1, Math.round(r.ms / 1000))}s${r.tries ? ` · ${r.tries} wrong` : ""}` : r.status === "wrong" ? `✗ ${r.tries} wrong` : r.status === "open" ? "Solving…" : "Not opened"}</span>
+              <button className="chipbtn sv-see" onClick={() => setWatch(p.identity)} aria-label={"See " + (p.name || p.identity) + "'s board"}>👁 See</button>
             </li>); })}
           {!students.length ? <li className="s-none"><span className="pname">No students in class yet</span></li> : null}
         </ul>
         {a.ended ? <p className="pzt-ans">Answer: <b>{answer.join(" ")}</b></p> : null}
         <div className="pzt-actions">
-          {!a.ended ? <button className="btn" onClick={pz.end}>Show answer to everyone</button> : <button className="btn" onClick={() => { pz.clear(); setPick(null); setCustom(null); setScanSt({ step: "start" }); }}>New puzzle</button>}
+          {!a.ended ? <button className="btn" onClick={pz.end}>Show answer to everyone</button> : <button className="btn" onClick={() => { pz.clear(); setWatch(null); setPick(null); setCustom(null); setScanSt({ step: "start" }); }}>New puzzle</button>}
         </div>
       </div>
     );
@@ -422,11 +476,22 @@ export function StudentPuzzle({ pz }) {
   const [last, setLast] = useState(null);
   const [flash, setFlash] = useState(null);
   const [hidden, setHidden] = useState(false);
+  const [sel, setSel] = useState(null);
+  const [lastTry, setLastTry] = useState(null);   // { san, ok }
+  const [away, setAway] = useState(() => typeof document !== "undefined" && document.hidden);
   const started = useRef(0);
+  useEffect(() => { const f = () => setAway(document.hidden); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
+  // Tell the teacher what this screen shows (only the teacher receives it).
+  useEffect(() => {
+    if (!a || !fen) return;
+    const t = setTimeout(() => pz.shareView({ fen: a.ended ? a.fen : fen, flip: new Chess(a.fen).turn() === "b", last, sel, flash, state: a.ended ? "ended" : state,
+      try: lastTry && lastTry.san, tryOk: lastTry && lastTry.ok, hidden, away }), 60);
+    return () => clearTimeout(t);
+  }, [a && a.id, a && a.ended, fen, last, sel, flash, state, hidden, away, lastTry, pz.peekAsk]);
 
   useEffect(() => {
     if (!a) return;
-    setFen(a.fen); setPly(0); setState("idle"); setTries(0); setLast(null); setFlash(null); setHidden(false);
+    setFen(a.fen); setPly(0); setState("idle"); setTries(0); setLast(null); setFlash(null); setHidden(false); setSel(null); setLastTry(null);
     started.current = Date.now(); pz.report("open", 0, 0);
   }, [a && a.id]);
   if (!a || !fen) return null;
@@ -439,6 +504,7 @@ export function StudentPuzzle({ pz }) {
     if (!m) return;
     const isLast = ply === a.line.length - 1;
     if (uciOf(m) === want || (isLast && g.in_checkmate())) {
+      setLastTry({ san: m.san, ok: true });
       setFen(g.fen()); setLast([m.from, m.to]); const next = ply + 1;
       if (next >= a.line.length) { setState("ok"); setPly(next); pz.report("ok", tries, Date.now() - started.current); return; }
       setState("wait"); setPly(next);
@@ -449,7 +515,7 @@ export function StudentPuzzle({ pz }) {
         setPly(next + 1); setState("idle");
       }, 450);
     } else {
-      const t = tries + 1; setTries(t); setState("wrong"); setFlash([from, to]); pz.report("wrong", t, 0);
+      const t = tries + 1; setTries(t); setState("wrong"); setFlash([from, to]); setLastTry({ san: m.san, ok: false }); pz.report("wrong", t, 0);
       setTimeout(() => setFlash(null), 600);
     }
   };
@@ -465,7 +531,7 @@ export function StudentPuzzle({ pz }) {
     <div className="pz-overlay" role="dialog" aria-label="Puzzle from your teacher">
       <div className="pz-card">
         <div className="pz-top"><b>Puzzle from your teacher</b><button className="iconbtn" onClick={() => (a.ended ? pz.dismiss() : setHidden(true))} aria-label={a.ended ? "Close" : "Hide puzzle"}>✕</button></div>
-        <div className="pz-board"><Board fen={a.ended ? a.fen : fen} flip={color === "b"} canMove={!a.ended && state !== "ok" && state !== "wait"} onMove={onMove} last={last} flash={flash} /></div>
+        <div className="pz-board"><Board fen={a.ended ? a.fen : fen} flip={color === "b"} canMove={!a.ended && state !== "ok" && state !== "wait"} onMove={onMove} last={last} flash={flash} onSel={setSel} /></div>
         <p className={"pz-msg " + (a.ended ? "end" : state)}>{msg}</p>
       </div>
     </div>

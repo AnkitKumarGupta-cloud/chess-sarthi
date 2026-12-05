@@ -71,3 +71,14 @@
 .scan-x::after{transform:rotate(-45deg)}
 .scan-opts{justify-content:space-between}
 .scan-opts>span{font-weight:600;font-size:.88rem}
+
+/* Teacher: a student's board, live */
+.pzt-list .pname{flex:1;min-width:0}
+.sv-see{margin-left:6px;padding:3px 9px;font-size:.78rem;white-space:nowrap}
+.sv-away{margin-left:6px;font-style:normal;font-size:.7rem;font-weight:700;color:#b45309;background:#fef3c7;border-radius:99px;padding:1px 7px}
+.sv-board{outline:3px solid #3b82f6;outline-offset:3px;border-radius:6px}
+.sv-status{margin:6px 0 0;font-weight:700}
+.sv-status span{font-weight:500}
+.sv-flags{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+.sv-flags li{padding:6px 9px;border-radius:8px;background:rgba(127,127,127,.12)}
+.sv-flags li.warn{background:#fef3c7;color:#92400e;font-weight:600}
