@@ -1435,6 +1435,10 @@ function anaOpen(fen,m,c){const b=location.hash.slice(1)||"puzzles";
   location.hash="analysis?fen="+encodeURIComponent(fen)+(m.length?"&m="+m.join(","):"")+"&c="+(c||"w")+"&b="+encodeURIComponent(b)}
 function lvOpenAnalysis(){const R=LVS.show&&LVS.refute;anaOpen(R?R.fen0:LVS.g.fen(),R?[R.u1,R.u2]:[],LVS.color)}
 function pzOpenAnalysis(){const p=PUZZLES.find(x=>x.id===PZ.id),R=PZ.show&&PZ.refute;anaOpen(R?R.fen0:PZ.g.fen(),R?[R.u1,R.u2]:[],p.fen.split(" ")[1])}
+// Level dots: jump back to any puzzle you already solved, or to the next one still to do. A finished level is open in full.
+function lvCanGo(l,i){if(!LVS||i===LVS.k)return false;if(l>0&&lvState().done[l])return true;
+  if(LVS.res[i])return true;const first=LVS.res.findIndex(x=>!x);return i===first}
+function lvJump(i){const l=LVS.l,again=!!LVS.res[i];LVS.complete=null;lvOpen(l,i);if(again){LVS.replay=true;LVS.atDone=true}render()}
 function vPlevel(){
   if(!LVD)return skel("board");
   const D=route()==="wdrill"&&DRILL?DRILL:null;
@@ -1457,7 +1461,7 @@ function vPlevel(){
     <header class="ds-head"><a class="ds-back" href="${D?"#home":"#puzzles"}" aria-label="${D?"Back to home":"Back to puzzles"}">← <span>${D?"Home":"Puzzles"}</span></a><span class="pricon sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3h7z"/></svg></span>
       <div class="ds-ht"><span class="eyebrow">${D?"Practise this":"Puzzles"}</span><h1>${D?esc(tchTh(D.t)?tchTh(D.t).name:themeName(D.t)):"Level "+l}</h1></div>
       <button class="chip sc-sw${scOn()?" on":""}" id="scSw" type="button" aria-pressed="${scOn()}">Think first: ${scOn()?"On":"Off"}</button></header>
-    <div class="lvdots" aria-label="Puzzles in this level">${list.map((_,i)=>`<span class="${LVS.res[i]||""}${i===LVS.k?" cur":""}" title="Puzzle ${i+1}">${LVS.res[i]==="ok"?"✓":LVS.res[i]==="retry"?"•":i+1}</span>`).join("")}</div>
+    <div class="lvdots" aria-label="Puzzles in this level">${list.map((_,i)=>{const go=lvCanGo(l,i);return `<button type="button" data-lvk="${i}" class="${LVS.res[i]||""}${i===LVS.k?" cur":""}" ${go?"":"disabled"} title="Puzzle ${i+1}${go?"":" (solve the earlier puzzles first)"}" aria-label="Puzzle ${i+1}${LVS.res[i]?", solved":""}${i===LVS.k?", current":""}">${LVS.res[i]==="ok"?"✓":LVS.res[i]==="retry"?"•":i+1}</button>`}).join("")}</div>
     ${LVS.chk&&s==="idle"?scPanel():`<div class="ds-status ${scls}" role="status">${stat}</div>`}
     <div class="ds-tools lv-tools">
       <button class="tbtn" id="lvHint" ${s==="idle"||s==="no"?"":"disabled"}><svg viewBox="0 0 24 24"><path d="M9 21h6M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5v1h6v-1c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Hint${LVS.hl?` ${Math.min(2,LVS.hl)}/2`:""}</span></button>
@@ -1506,6 +1510,7 @@ function afterPlevel(){
   const wa=$("#whyAgain");if(wa)wa.onclick=lvTryAgain;
   if(!TCH&&!TCHFAIL)tchLoad().catch(()=>{});
   coachBind();scBind();
+  document.querySelectorAll(".lvdots [data-lvk]").forEach(b=>b.onclick=()=>{if(!b.disabled)lvJump(+b.dataset.lvk)});
   $("#lvNext").onclick=()=>{if(LVS.dcomplete){LVS=null;DRILL=null;location.hash="home";return}
     if(LVS.complete){LVS=null;if(l<LVD.length)location.hash="plevel?l="+(l+1);else location.hash="puzzles";return}
     if(LVS.k<list.length-1){lvOpen(l,LVS.k+1);render()}else{const miss=LVS.res.findIndex(x=>!x);if(miss>=0){lvOpen(l,miss);render()}}};
