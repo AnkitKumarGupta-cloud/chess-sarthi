@@ -445,8 +445,8 @@ async function prFreeMove(mv){const tok=PRS,g=PRS.g,me=PRS.color,f=PRS.hist[PRS.
     PRS.freeMsg=txt;PRS.state="idle";PRS.msg="";render()}
   catch(e){if(PRS!==tok)return;PRS.state="idle";PRS.freeMsg="The chess engine couldn't answer. Try reloading the page.";render()}}
 function prPlay(m){const mv=PRS.g.move(m);if(!mv)return null;moveSound(mv,PRS.g);PRS.anim=[mv.from,mv.to];PRS.last=[mv.from,mv.to];return mv}
-function prAuto(){const t=prTopic(PRS.tid),c=t.chapters[PRS.i];const u=c.line[PRS.ply];if(!u)return;
-  PRS.state="think";PRS.msg="";setTimeout(()=>{if(!PRS||PRS.tid!==t.id)return;prPlay({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});PRS.ply++;
+function prAuto(){const tok=PRS,t=prTopic(tok.tid),c=t.chapters[tok.i];const u=c.line[tok.ply];if(!u)return;
+  PRS.state="think";PRS.msg="";setTimeout(()=>{if(PRS!==tok)return;prPlay({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});PRS.ply++;
     PRS.state=PRS.ply>=c.line.length?"ok":"idle";if(PRS.state==="ok")return prSolved();render()},550)}
 /** Feedback on the player's move (scores are capped at +-6 pawns: any move that keeps a clearly won position counts as good). base = engine result BEFORE the move, after = result for the position AFTER it. Returns {cls,text} or null. */
 function prFeedback(base,after,fenBefore,me,mv){
@@ -539,7 +539,7 @@ function afterDrill(){sfWarm();
   $("#prHint").onclick=async()=>{
     if(PRS.hint&&PRS.g.turn()===PRS.color)return PRS.hn<2?hintMore():0;
     if(PRS.state==="ok"||PRS.state==="fail"){PRS.ended=true;PRS.freeFrom=PRS.freeFrom||PRS.hist.length+1}           // second click (a third does nothing)
-    if(!c.goal&&c.line.length&&!PRS.free)return hintShow(c.line[PRS.ply]);
+    if(!c.goal&&c.line.length&&!PRS.free&&!PRS.ended)return hintShow(c.line[PRS.ply]);
     PRS.state="think";PRS.msg="Looking for a hint…";render();const tok=PRS;
     try{const r=await sfAsk(g.fen(),{depth:14});if(PRS!==tok)return;if(PRS.state!=="think"||PRS.msg==="Looking for a hint…"){PRS.state="idle";PRS.msg=""}if(PRS.ended)PRS.free=true;hintShow(r.best)}catch(e){PRS.state="idle";render()}};
   $("#prAna").onclick=()=>anaOpen(PRS.g.fen(),[],PRS.color);
@@ -626,7 +626,9 @@ function lvParam(){const m=location.hash.match(/[?&]l=(\d+)/);return m?+m[1]:lvS
 function lvPart(l){const saved=lvState().part?.[l]||{};
   return LVD[l-1].map(([id],i)=>saved[id]??saved[i]??null)}
 function lvOpen(l,k){atRecord();const p=lvList(l)[k];const prev=LVS&&LVS.l===l?LVS.res:l===0?DRILL.list.map(()=>null):lvPart(l);
+  const replay=!!prev[k]||l>0&&!!lvState().done[l];
   LVS={l,k,res:prev,g:new Chess(p[1]),moves:p[2].split(" "),ply:0,sel:null,state:"think",msg:"",last:[],bad:[],hint:null,promo:null,anim:null,miss:false,shown:false,hinted:false,wrongs:0};
+  if(replay){LVS.replay=true;LVS.atDone=true}
   LVS.color=LVS.g.turn()==="w"?"b":"w";const tok=LVS;
   setTimeout(()=>{if(LVS!==tok)return;lvPlay(LVS.moves[0]);LVS.ply=1;LVS.state="idle";LVS.t0=Date.now();scStart();render()},650)}
 function lvPlay(u){const mv=LVS.g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(mv){moveSound(mv,LVS.g);LVS.anim=[mv.from,mv.to];LVS.last=[mv.from,mv.to]}return mv}
@@ -668,6 +670,7 @@ function prRate(id,puzzleRating,score){const pr=prState();if(!id||pr.seen[id])re
   const e=1/(1+Math.pow(10,(puzzleRating-pr.r)/400)),k=pr.n<20?40:pr.n<60?24:16,d=Math.round(k*(score-e));
   pr.r=Math.max(100,pr.r+d);pr.n++;pr.seen[id]=1;pr.hist.push(pr.r);if(pr.hist.length>60)pr.hist=pr.hist.slice(-60);return d}
 function lvSolved(){const st=lvState();LVS.state="ok";atRecord();if(LVS.res[LVS.k]==null)LVS.res[LVS.k]=LVS.miss?"retry":"ok";
+  if(LVS.l>0&&st.done[LVS.l]){setTimeout(()=>sfx("solved"),SOLVED_DELAY);render();return}
   const review= LVS.l===0&&DRILL?.t==="review";
   if(review){
     const scores=p0().review||={},id=lvPuz(0,LVS.k)[0],today=dayKey();
@@ -1438,7 +1441,7 @@ function pzOpenAnalysis(){const p=PUZZLES.find(x=>x.id===PZ.id),R=PZ.show&&PZ.re
 // Level dots: jump back to any puzzle you already solved, or to the next one still to do. A finished level is open in full.
 function lvCanGo(l,i){if(!LVS||i===LVS.k)return false;if(l>0&&lvState().done[l])return true;
   if(LVS.res[i])return true;const first=LVS.res.findIndex(x=>!x);return i===first}
-function lvJump(i){const l=LVS.l,again=!!LVS.res[i];LVS.complete=null;lvOpen(l,i);if(again){LVS.replay=true;LVS.atDone=true}render()}
+function lvJump(i){lvOpen(LVS.l,i);render()}
 function vPlevel(){
   if(!LVD)return skel("board");
   const D=route()==="wdrill"&&DRILL?DRILL:null;
@@ -1452,7 +1455,7 @@ function vPlevel(){
   else if(s==="no"){stat=LVS.show?lvShowStat():"Not quite. Try another move!";scls="no"}
   else if(s==="think")stat=LVS.checking?`<span class="spin sm" aria-hidden="true"></span> Checking your move…`:LVS.ply===0?"Watch your opponent's move…":`<span class="spin sm" aria-hidden="true"></span> Opponent is replying…`;
   else stat=LVS.ply<=1?`<i class="tm ${LVS.color}" aria-hidden="true"></i> ${col} to move`:"Good! Keep going.";
-  const nextBtn=LVS.dcomplete?"Back to home":LVS.complete?(l<LVD.length?`Go to Level ${l+1} →`:"Back to puzzles"):LVS.k<list.length-1?"Next puzzle →":D?"Finish practice":"Finish level";
+  const nextBtn=LVS.dcomplete?"Back to home":LVS.complete||st.done[l]&&LVS.k===list.length-1?(l<LVD.length?`Go to Level ${l+1} →`:"Back to puzzles"):LVS.k<list.length-1?"Next puzzle →":D?"Finish practice":"Finish level";
   const canNext=s==="ok"||LVS.complete||LVS.dcomplete;
   return `<section class="drill view" data-sec="puzzles">
   <div class="drill-board"><div class="board" id="lvBoard"></div>
@@ -1512,7 +1515,7 @@ function afterPlevel(){
   coachBind();scBind();
   document.querySelectorAll(".lvdots [data-lvk]").forEach(b=>b.onclick=()=>{if(!b.disabled)lvJump(+b.dataset.lvk)});
   $("#lvNext").onclick=()=>{if(LVS.dcomplete){LVS=null;DRILL=null;location.hash="home";return}
-    if(LVS.complete){LVS=null;if(l<LVD.length)location.hash="plevel?l="+(l+1);else location.hash="puzzles";return}
+    if(LVS.complete||l>0&&lvState().done[l]&&LVS.k===list.length-1){LVS=null;if(l<LVD.length)location.hash="plevel?l="+(l+1);else location.hash="puzzles";return}
     if(LVS.k<list.length-1){lvOpen(l,LVS.k+1);render()}else{const miss=LVS.res.findIndex(x=>!x);if(miss>=0){lvOpen(l,miss);render()}}};
 }
 
