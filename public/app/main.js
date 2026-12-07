@@ -1170,12 +1170,25 @@ async function trSend(body,msg){if(TR.busy)return null;TR.busy=true;
 const trSoon=()=>((TR.data&&TR.data.mine)||[]).filter(t=>t.status==="going"&&trLeft(t.end)>=0).sort((a,b)=>a.start.localeCompare(b.start))[0];
 const trUrl=t=>t.eventUrl||t.link;
 const trExternal=url=>`href="${esc(url)}" target="_blank" rel="noopener"`;
-function trHeader(t,detail,badge){
-  const url=trUrl(t),content=`<div><h3 class="tile-h">${esc(t.name)}</h3><p class="li-m">${detail}</p></div>${badge}`;
+function trHeader(t,badge=""){
+  const day=trD(t.start),url=trUrl(t);
+  const content=`<time class="trn-date" datetime="${esc(t.start)}" aria-hidden="true"><span>${day.toLocaleDateString("en-IN",{month:"short"})}</span><b>${day.getDate()}</b></time>
+    <div class="trn-event-copy"><h3>${esc(t.name)}</h3><p>${trFmt(t.start,t.end)}${t.place?" · "+esc(t.place):""}</p>${badge}</div>
+    ${url?'<span class="trn-out" aria-hidden="true">↗</span>':""}`;
   return url?`<a class="trn-top trn-event-link" ${trExternal(url)}>${content}</a>`:`<div class="trn-top">${content}</div>`;
 }
 const trArea=()=>`<div class="trn-rem" role="group" aria-label="Tournament region">${[["all","All India"],["ka","Karnataka"]].map(([id,label])=>`<button class="trn-tab" data-tr="area" data-v="${id}" aria-pressed="${(TR.area||"all")===id}" type="button">${label}</button>`).join("")}</div>`;
 const trEvents=d=>TR.area==="ka"?d.events.filter(e=>e.karnataka):d.events;
+function trCalendar(d,card){
+  const events=trEvents(d);
+  const status=d.err||d.stale?"AICF is temporarily unavailable. Showing the last saved list.":!d.updated?"Waiting for the first AICF update.":"";
+  const updated=d.updated?new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata",timeZoneName:"short"}).format(d.updated):"";
+  let last="";
+  return `<div class="trn-toolbar"><div class="trn-filters">${trArea()}<span class="trn-count">${events.length} ${events.length===1?"event":"events"}</span></div>
+    <div class="trn-source">${updated?`<span>Last checked <time datetime="${new Date(d.updated).toISOString()}">${esc(updated)}</time></span>`:""}<a href="https://aicf.in/all-events/" target="_blank" rel="noopener">Official AICF calendar <span aria-hidden="true">↗</span></a></div></div>
+    ${status?`<p class="trn-notice" role="status">${d.updated?status:"Waiting for the first successful AICF update."}</p>`:""}
+    <div class="trn-agenda">${events.map(e=>{const group=e.start<=d.today?"In progress":trMonth(e.start);const heading=group!==last?`<h2 class="trn-mo">${esc(group)}</h2>`:"";last=group;return heading+card(e)}).join("")||'<p class="trn-notice">No current events match this region.</p>'}</div>`;
+}
 
 // The little "next tournament" card on the parent's Progress screen
 function trCard(){
@@ -1207,7 +1220,7 @@ function trEmailCard(d){
 
 function trMineCard(t,edit){
   const left=trLeft(t.start),over=trLeft(t.end)<0,going=t.status==="going";
-  const head=trHeader(t,`${trFmt(t.start,t.end)}${t.place?" · "+esc(t.place):""}`,`<span class="pill${over?"":" trn-when"}">${over?"Over":trWhen(left)}</span>`);
+  const head=trHeader(t,`<span class="pill trn-when">${over?"Over":left<0?"In progress":trWhen(left)}</span>`);
   let body="";
   if(over){
     body=edit?`<label class="fld"><span>Result (for example 4/7)</span><input data-f="result" maxlength="40" value="${esc(t.result)}"></label>
@@ -1228,10 +1241,9 @@ function trEventCard(e,d){
   const on=(d.mine||[]).find(t=>t.ref===e.id);
   const act=!d.canEdit?"":on?`<span class="pill ${on.status==="going"?"trn-go":""}">On your plan: ${on.status==="going"?"Going":"Maybe"}</span>`
     :`<div class="row"><button class="btn" data-tr="pick" data-id="${e.id}" data-v="going" type="button">We're going</button><button class="btn ghost" data-tr="pick" data-id="${e.id}" data-v="maybe" type="button">Maybe</button></div>`;
-  return `<article class="card stack trn-c">${trHeader(e,`${trFmt(e.start,e.end)}${e.place?" · "+esc(e.place):""}`,`<span class="pill">${trWhen(Math.max(0,trLeft(e.start)))}</span>`)}${act}</article>`}
+  return `<article class="trn-event">${trHeader(e)}${act?`<div class="trn-event-actions">${act}</div>`:""}</article>`}
 
 const trMonth=s=>trD(s).toLocaleDateString(undefined,{month:"long",year:"numeric"});
-const trSource=d=>`<p class="li-m trn-src">${d.stale?"AICF could not be reached. ":""}${d.updated?`Last updated ${esc(new Date(d.updated).toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))}. `:""}<a href="https://aicf.in/all-events/" target="_blank" rel="noopener">Official AICF calendar</a></p>`;
 function trAddForm(){return `<article class="card stack"><h2 class="par-h">Add my own tournament</h2>
   <label class="fld"><span>Name</span><input id="trName" maxlength="120"></label>
   <label class="fld"><span>Date</span><input id="trStart" type="date"></label>
@@ -1247,27 +1259,25 @@ function vTrFamily(d){
     main=(coming.length?coming.map(t=>trMineCard(t,d.canEdit)).join(""):`<article class="card stack"><p class="li-m">${d.canEdit?"Nothing planned yet. Pick a tournament from the AICF calendar.":"No tournament planned yet. Your parent can add one."}</p></article>`)
       +(past.length?`<h2 class="trn-mo">Past tournaments</h2>${past.map(t=>trMineCard(t,d.canEdit)).join("")}`:"");
   }else{
-    const events=trEvents(d);let last="";
-    main=trArea()+trSource(d)+(events.length?events.map(e=>{const m=trMonth(e.start),h=m!==last?`<h2 class="trn-mo">${esc(m)}</h2>`:"";last=m;return h+trEventCard(e,d)}).join(""):`<article class="card stack"><p class="li-m">No upcoming tournaments in this list.</p></article>`);
+    main=trCalendar(d,e=>trEventCard(e,d));
     if(d.canEdit)main+=TR.adding?trAddForm():`<div class="row"><button class="btn ghost" data-tr="addOpen" type="button">Add my own tournament</button></div>`;
   }
-  return `<section class="stack view trn"><div><div class="eyebrow">Tournaments</div><h1>Plan the next one</h1>
-    ${soon?`<p class="li-m">${esc(soon.name)} ${trLeft(soon.start)<=0?"is on now":"is "+trWhen(trLeft(soon.start))}.</p>`:""}</div>
-    ${trEmailCard(d)}
-    <div class="trn-tabs" role="tablist">${tabBtn("mine","My plan",mine.length)}${tabBtn("list","AICF calendar",d.events.length)}</div>${main}</section>`}
+  return `<section class="view trn"><header class="trn-heading"><div><h1>${tab==="list"?"AICF calendar":"Tournament plan"}</h1>
+    ${soon&&tab==="mine"?`<p>${esc(soon.name)} ${trLeft(soon.start)<=0?"is on now":"is "+trWhen(trLeft(soon.start))}.</p>`:""}</div></header>
+    <div class="trn-tabs" role="tablist">${tabBtn("mine","My plan",mine.length)}${tabBtn("list","AICF calendar",d.events.length)}</div>
+    ${tab==="mine"?trEmailCard(d):""}${main}</section>`}
 
 function vTrTeacher(d){
-  return `<section class="stack view trn"><div><div class="eyebrow">Tournaments</div><h1>AICF calendar</h1></div>
-    ${d.err?`<article class="card stack"><p><b>The last update failed.</b></p><p class="li-m">${esc(d.err)} Parents still see the older list.</p></article>`:""}
-    <div class="row"><button class="btn" data-tr="refresh" type="button">Refresh now</button><button class="btn ghost" data-tr="addOpen" type="button">Add an event</button></div>
-    <p class="li-m">${d.updated?"Last updated "+esc(new Date(d.updated).toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+".":"Not loaded yet."} ${d.emailReady?"Email reminders are on.":"Email reminders are off (RESEND_API_KEY is not set)."}</p>
+  return `<section class="view trn"><header class="trn-heading"><div><h1>AICF calendar</h1><p>Upcoming and ongoing tournaments</p></div>
+    <div class="trn-heading-actions"><button class="btn ghost" data-tr="addOpen" type="button">Add an event</button><button class="btn" data-tr="refresh" type="button">Refresh now</button></div></header>
     ${TR.adding?`<article class="card stack"><h2 class="par-h">Add an event</h2>
       <label class="fld"><span>Name</span><input id="trName" maxlength="120"></label><label class="fld"><span>Date</span><input id="trStart" type="date"></label>
       <label class="fld"><span>Last day (optional)</span><input id="trEnd" type="date"></label><label class="fld"><span>Place</span><input id="trPlace" maxlength="60"></label>
       <label class="fld"><span>Link to details (optional)</span><input id="trLink" type="url" inputmode="url"></label>
       <div class="row"><button class="btn" data-tr="addEvent" type="button">Add</button><button class="btn ghost" data-tr="addNo" type="button">Cancel</button></div></article>`:""}
-    ${trArea()}${trEvents(d).map(e=>`<article class="card stack trn-c${e.hidden?" past":""}">${trHeader(e,`${trFmt(e.start,e.end)}${e.place?" · "+esc(e.place):""}${e.mine?" · added by you":""}`,e.hidden?`<span class="pill">Hidden</span>`:"")}
-      <div class="row"><button class="btn ghost" data-tr="${e.hidden?"show":"hide"}" data-id="${e.id}" type="button">${e.hidden?"Show to parents":"Hide from parents"}</button>${e.mine?`<button class="btn ghost" data-tr="rmEvent" data-id="${e.id}" type="button">Delete</button>`:""}</div></article>`).join("")||`<article class="card"><p class="li-m">No events yet. Press Refresh now.</p></article>`}</section>`}
+    ${trCalendar(d,e=>`<article class="trn-event">${trHeader(e,e.hidden||e.mine?`<span class="pill">${e.hidden?"Hidden":"Added by you"}</span>`:"")}
+      <div class="trn-event-actions"><button class="trn-control" data-tr="${e.hidden?"show":"hide"}" data-id="${e.id}" type="button">${e.hidden?"Show to families":"Hide from families"}</button>${e.mine?`<button class="trn-control" data-tr="rmEvent" data-id="${e.id}" type="button">Delete</button>`:""}</div></article>`)}
+    <p class="trn-source">Email reminders are ${d.emailReady?"on":"off"}.</p></section>`}
 
 function vTourney(){
   if(TR.state==="idle")trLoad();
@@ -1298,7 +1308,7 @@ function afterTourney(){
     else if(a==="emailSave"){if(await trSend({action:"email",email:val("#trEmail")},val("#trEmail")?"Email saved":"Email removed"))TR.emailEdit=false}
     else if(a==="emailDel"){if(await trSend({action:"email",email:""},"Email removed"))TR.emailEdit=false}
     // teacher
-    else if(a==="refresh"){b.disabled=true;b.textContent="Reading AICF…";const j=await trSend({action:"refresh"});if(j)toast(j.ok?`Updated: ${j.count} upcoming AICF events`:j.error)}
+    else if(a==="refresh"){b.disabled=true;b.textContent="Reading AICF…";const j=await trSend({action:"refresh"});if(j)toast(j.ok?`Updated: ${j.count} AICF events`:j.error);else if(b.isConnected){b.disabled=false;b.textContent="Refresh now"}}
     else if(a==="hide"||a==="show")trSend({action:"hide",id,hidden:a==="hide"});
     else if(a==="rmEvent")trSend({action:"removeEvent",id},"Deleted");
     else if(a==="addEvent"){if(!val("#trName")||!val("#trStart"))return toast("Please enter a name and a date.");

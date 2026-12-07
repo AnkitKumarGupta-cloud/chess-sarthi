@@ -1,4 +1,5 @@
 @font-face{font-family:"Instrument Sans";src:url(/fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/fonts/dm-sans.woff2) format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
 /* Styles, cleaned Nov 2026 (unused rules removed, overridden layers merged). One rule per line.
    Design rules are in HANDOFF.md: one font, flat cards, red = action, gold = reward, green = correct. */
 @keyframes pulse{0%,to{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 50%,transparent)}50%{box-shadow:0 0 0 6px transparent}}
@@ -811,16 +812,50 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 @media (min-width:900px){.drill.view .sc{order:4}}
 /* on a phone the panel needs room: the (disabled) Next button hides and the board is a little smaller until "Ready to move" */
 @media (max-width:600px){.drill:has(.sc) .ds-next{display:none}.drill:has(.sc) .drill-board .board{width:min(100%,calc(100svh - 350px));min-width:220px;margin-inline:auto}.drill .sc{order:5;padding:8px 10px;gap:4px}.drill .sc-q{font-size:.92rem}.drill .sc-h{font-size:.78rem}}
-/* Tournament planner (Phase 5): flat cards; red = the action, green = going */
+/* Tournament planner */
+.trn{--f-body:"DM Sans",system-ui,sans-serif;display:grid;gap:18px;font-family:var(--f-body);min-width:0}
+.trn-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;padding:6px 0 16px;border-bottom:1px solid var(--line)}
+.trn .trn-heading h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(2.25rem,5vw,3.65rem);letter-spacing:-.045em;line-height:1.02}
+.trn-heading p{margin-top:8px;color:var(--muted);font-size:.95rem}
+.trn-heading-actions,.trn-filters,.trn-source{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.trn-heading-actions .btn{min-height:44px;padding:8px 15px;font-size:.9rem}
+.trn-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.trn-count,.trn-source{font-size:.84rem;color:var(--muted)}
+.trn-source time{font-weight:600;font-variant-numeric:tabular-nums}
+.trn-source a{color:inherit;text-underline-offset:.2em}
+.trn-notice{padding:12px 16px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:10px}
 .trn-tabs,.trn-rem{display:flex;gap:8px;flex-wrap:wrap}
 .trn-tab{flex:1;min-width:0;min-height:44px;padding:9px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;font-weight:700;cursor:pointer}
 .trn-tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .trn-rem .trn-tab{flex:0 1 auto;font-size:.82rem;padding:8px 12px}
-.trn-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.trn-agenda{display:grid;gap:8px}
+.trn-event{display:flex;align-items:center;gap:4px 12px;min-width:0;padding:4px 12px 4px 4px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.trn-event:focus-within,.trn-event:hover{border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
+.trn-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px;min-width:0}
+.trn-event>.trn-top{flex:1}
+.trn-date{display:grid;place-content:center;text-align:center;width:3.25rem;min-height:3.25rem;background:var(--accent-soft);color:var(--ink);border-radius:9px;line-height:1.05}
+.trn-date span{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.trn-date b{font-size:1.35rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.trn-event-copy{min-width:0;overflow-wrap:anywhere}
+.trn-event-copy h3{font-size:clamp(.99rem,1.5vw,1.22rem);line-height:1.25;letter-spacing:-.015em;text-wrap:wrap}
+.trn-event-copy p{color:var(--muted);font-size:.86rem;line-height:1.4;margin-top:3px}
+.trn-event-copy .pill{display:inline-flex;margin-top:4px}
 .trn-event-link{color:inherit;text-decoration:none;border-radius:6px}
-.trn-event-link .tile-h{text-decoration:underline;text-underline-offset:.18em}
-.trn-event-link:hover .tile-h{color:var(--accent)}
-.trn-event-link>div{min-width:0;overflow-wrap:anywhere}
+.trn-event-link:is(:hover,:focus-visible) h3{color:var(--accent);text-decoration:underline;text-underline-offset:.14em}
+.trn-out{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;font-size:1rem;color:var(--accent)}
+.trn-event-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.trn-event-actions .btn,.trn-control{min-height:44px;padding:7px 10px;font-size:.82rem}
+.trn-control{color:var(--muted);font-weight:600;background:transparent;border:1px solid var(--line);border-radius:9px}
+.trn-control:hover{color:var(--ink);background:var(--bg)}
+@media(max-width:640px){
+  .trn{gap:14px}
+  .trn-event{display:block;padding:2px}
+  .trn-top{gap:9px;padding:8px}
+  .trn-date{width:2.5rem;min-height:2.75rem}
+  .trn-date b{font-size:1.15rem}
+  .trn-out{width:28px;height:28px}
+  .trn-event-actions{padding:0 8px 8px 3.55rem}
+}
 .trn-top .pill{flex:none;white-space:nowrap}
 .trn-go{color:var(--good);border-color:currentColor}
 .trn-when{color:var(--ink)}
@@ -828,10 +863,9 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 .trn-todo{display:flex;flex-direction:column}
 .trn-todo label{display:flex;gap:12px;align-items:center;min-height:44px;font-size:.95rem}
 .trn-todo input{width:22px;height:22px;flex:none;accent-color:var(--good)}
-.trn-mo{margin:10px 0 -4px;font-size:.78rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.trn .trn-mo{margin:14px 0 2px;font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .trn-del{background:none;border:0;color:var(--muted);font:inherit;font-weight:700;padding:10px 4px;min-height:44px;cursor:pointer;text-decoration:underline}
 .trn-card{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit}
-.trn-src{font-size:.8rem}
 .trn textarea{width:100%;font:inherit;font-size:.95rem;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
 .t-trn{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit}
 /* Phase 0, Part A: beginner basics (square names). Big tap targets, little text, ages 5 to 10. */
