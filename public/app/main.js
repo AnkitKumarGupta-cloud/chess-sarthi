@@ -253,7 +253,7 @@ function afterHome(){
 function assignmentLink(a){
   if(a.kind==="test")return "#tests";
   if(a.kind==="basics")return a.target==="first-game"?"#drill?t=first-game":"#basics?step="+encodeURIComponent(a.target);
-  if(a.kind==="practice")return "#drill?t="+encodeURIComponent(a.topic)+"&pos="+(+a.target.split("/")[1]+1);
+  if(a.kind==="practice")return "#drill?t="+encodeURIComponent(a.topic)+"&key="+encodeURIComponent(a.target);
   return "#plevel?l="+a.target;
 }
 function assignmentCards(jobs,teacher){
@@ -287,13 +287,14 @@ async function loadTeacherAssignments(root){
 let PR=null;            // loaded data {sections, topics:[{id,section,title,intro,chapters:[{name,fen,goal,line,orient}]}]}
 let PRS=null;           // current session
 // topics rebuilt later carry v (e.g. 2) so old ticks from the earlier puzzles do not count for the new ones
-const prKey=(t,i)=>t.id+(t.v?"v"+t.v:"")+"/"+i;
+// A chapter keeps its saved key (c.k) when topics are re-sorted easy to hard, so old progress and assignments still match.
+const prKey=(t,i)=>t.id+(t.v?"v"+t.v:"")+"/"+(t.chapters[i]&&t.chapters[i].k!=null?t.chapters[i].k:i);
 const FIRST_GAME={id:"first-game",section:"checkmates",title:"Your first full game",intro:"You play White from the starting position. Put a pawn in the centre, bring out your knights and bishops, and look for a safe castle. The computer plays at an easy level.",
   chapters:[{name:"Full game against the computer",fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",orient:"white",goal:{type:"first-game"},line:[]}]};
 const prTopic=id=>id===FIRST_GAME.id?FIRST_GAME:PR.topics.find(t=>t.id===id);
 const prDone=t=>t.chapters.filter((c,i)=>S.practice&&S.practice[prKey(t,i)]).length;
 const prAll=()=>PR?PR.topics.reduce((a,t)=>a+prDone(t),0):Object.keys(S.practice||{}).length;
-async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=8"))}
+async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=9"))}
 
 /* Stockfish runs in the browser (Web Worker). One request at a time. */
 const SF={w:null,ready:null,busy:Promise.resolve()};
@@ -353,14 +354,15 @@ function vDrill(){
   if(!PR)return skel("board");
   const t=prTopic(prParam())||PR.topics[0];
   if(!PRS||PRS.tid!==t.id||PRS.entry!==location.hash){
-    const pos=Number(opHq("pos")),first=t.chapters.findIndex((c,i)=>!(S.practice||{})[prKey(t,i)]);
+    const kq=opHq("key"),ki=kq?t.chapters.findIndex((c,i)=>prKey(t,i)===kq):-1;
+    const pos=ki>=0?ki+1:Number(opHq("pos")),first=t.chapters.findIndex((c,i)=>!(S.practice||{})[prKey(t,i)]);
     prOpen(t,Number.isInteger(pos)&&pos>=1&&pos<=t.chapters.length?pos-1:first<0?0:first);
   }
   const c=t.chapters[PRS.i],done=t===FIRST_GAME?!!p0().firstGame:(S.practice||{})[prKey(t,PRS.i)],n=t.chapters.length;
   const st=PRS.state,col=PRS.color==="w"?"White":"Black",g=c.goal;
   const ICON=k=>`<svg viewBox="0 0 24 24">${(PR.icons||{})[k]||""}</svg>`;
   let stat="",scls="";
-  if(st==="ok"){stat=t===FIRST_GAME?esc(PRS.msg||"Game finished! Job done."):`<span><b>Goal reached!</b> ${done&&!PRS.fresh?"Well played again.":"+10 XP"}${PRS.reply?` The computer answered <b>${esc(PRS.reply)}</b>.`:""}${prEnd(PRS.g)?"":" Keep playing to explore, or go to the next position."}</span>`;scls="ok"}
+  if(st==="ok"){stat=t===FIRST_GAME?esc(PRS.msg||"Game finished! Job done."):`<span><b>${PRS.alt?"That works too!":"Goal reached!"}</b> ${done&&!PRS.fresh?"Well played again.":"+10 XP"}${PRS.reply?` The computer answered <b>${esc(PRS.reply)}</b>.`:""}${prEnd(PRS.g)?"":" Keep playing to explore, or go to the next position."}</span>`;scls="ok"}
   else if(st==="fail"){stat=esc(PRS.msg||"Not quite. Try again!");scls="no"}
   else if(st==="no"){stat="Not quite. Try another move!";scls="no"}
   else if(st==="think"){stat=`<span class="spin sm" aria-hidden="true"></span> ${esc(PRS.msg||"The computer is thinking…")}`;scls="think"}
@@ -410,13 +412,25 @@ function prReplySolved(r,tok){const g=PRS.g;
   if(!r||!r.best||r.best==="(none)"||prEnd(g))return prSolved();
   PRS.state="think";PRS.msg="Correct! The computer answers…";render();
   setTimeout(()=>{if(PRS!==tok)return;const mv=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});PRS.reply=mv?mv.san:"";prSolved()},550)}
+// A move that is not the puzzle's move: if Stockfish rates it just as good it counts ("That works too!").
+// Otherwise it stays on the board, the computer answers and the student may play on or press Take back to retry.
+async function prLineCheck(mv,want){const tok=PRS,g=PRS.g,me=PRS.color,f=PRS.hist[PRS.hist.length-1],sg=me==="w"?1:-1;
+  PRS.state="think";PRS.msg="Checking your move…";render();
+  let ok=false;
+  try{const lg=new Chess(f),lm=lg.move({from:want.slice(0,2),to:want.slice(2,4),promotion:want[4]});
+    if(lm){const a=lg.in_checkmate()?1e5:(await sfAsk(lg.fen(),{depth:14,movetime:700})).white*sg;if(PRS!==tok)return;
+      const b=(await sfAsk(g.fen(),{depth:14,movetime:700})).white*sg;if(PRS!==tok)return;
+      ok=a>=99000?b>=99000:b>=150&&b>=Math.min(a,1000)-60}}catch(e){if(PRS!==tok)return}
+  if(ok){PRS.alt=true;return prSolved()}
+  PRS.free=true;PRS.freeFrom=PRS.hist.length;PRS.bad=[mv.from,mv.to];
+  prFail("That's not the puzzle move.");prCoach(f,mv)}
 function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render();prAfterEnd(msg)}
 // After a position ends (solved or failed): name Stockfish's best move, let the computer answer, then the student may keep playing.
 async function prAfterEnd(msg){const tok=PRS,g=PRS.g,f=PRS.hist[PRS.hist.length-1];let add="";
-  try{if(f&&!/strongest move/.test(msg||"")){const b=await prBestSan(f);if(PRS!==tok)return;if(b)add+=` Stockfish's best move was ${b}.`}
+  try{if(f&&!/strongest move|puzzle move/.test(msg||"")){const b=await prBestSan(f);if(PRS!==tok)return;if(b)add+=` Stockfish's best move was ${b}.`}
     if(g.turn()!==PRS.color&&!prEnd(g)){const r=await sfAsk(g.fen(),{depth:12,movetime:600});if(PRS!==tok||PRS.g!==g)return;
       if(r.best&&r.best!=="(none)"){const mv=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(mv)add+=` The computer answered ${mv.san}.`}}}catch(e){}
-  if(PRS!==tok||PRS.g!==g)return;PRS.msg=(msg||"")+add+(prEnd(g)?"":" You can keep playing from here, or press Take back.");render()}
+  if(PRS!==tok||PRS.g!==g)return;PRS.msg=(msg||"")+add+(prEnd(g)?"":/puzzle move/.test(msg||"")?" Keep playing to see what happens, or press Take back to try again.":" You can keep playing from here, or press Take back.");render()}
 // Free play after the goal is decided: the student moves, Stockfish judges it, names its best move and answers.
 async function prFreeMove(mv){const tok=PRS,g=PRS.g,me=PRS.color,f=PRS.hist[PRS.hist.length-1];
   PRS.state="think";PRS.msg="Stockfish is thinking…";render();
@@ -475,7 +489,7 @@ async function prAfterUser(mv){
   if(!goal&&c.line.length){const want=c.line[PRS.ply];
     if(want&&mv.from+mv.to===want.slice(0,4)&&(!want[4]||mv.promotion===want[4])){PRS.ply++;if(PRS.ply>=c.line.length)return prSolved();PRS.state="idle";render();return prAuto()}
     if(g.in_checkmate())return prSolved();   // any mate finishes the line
-    g.undo();const fb0=PRS.hist.pop();PRS.moves--;PRS.state="no";PRS.bad=[mv.from,mv.to];PRS.last=[];sfx("wrong");render();return prCoach(fb0,mv)}
+    return prLineCheck(mv,want)}
   const type=goal?goal.type:"mate";
   if(g.in_checkmate())return prSolved();   // you delivered mate: always a win
   if(prEnd(g))return (type==="draw"||type==="equalize")?prSolved():prFail("That ended in a draw, but this one needs a win. Press Restart and keep more pressure on.");
@@ -525,13 +539,13 @@ function afterDrill(){sfWarm();
   $("#prHint").onclick=async()=>{
     if(PRS.hint&&PRS.g.turn()===PRS.color)return PRS.hn<2?hintMore():0;
     if(PRS.state==="ok"||PRS.state==="fail"){PRS.ended=true;PRS.freeFrom=PRS.freeFrom||PRS.hist.length+1}           // second click (a third does nothing)
-    if(!c.goal&&c.line.length)return hintShow(c.line[PRS.ply]);
+    if(!c.goal&&c.line.length&&!PRS.free)return hintShow(c.line[PRS.ply]);
     PRS.state="think";PRS.msg="Looking for a hint…";render();const tok=PRS;
     try{const r=await sfAsk(g.fen(),{depth:14});if(PRS!==tok)return;if(PRS.state!=="think"||PRS.msg==="Looking for a hint…"){PRS.state="idle";PRS.msg=""}if(PRS.ended)PRS.free=true;hintShow(r.best)}catch(e){PRS.state="idle";render()}};
   $("#prAna").onclick=()=>anaOpen(PRS.g.fen(),[],PRS.color);
   $("#prUndo").onclick=()=>{const f=PRS.hist.pop();if(!f)return;PRS.g=new Chess(f);PRS.moves=Math.max(0,PRS.moves-1);
     if(!c.goal&&c.line.length){const back=PRS.g.history().length;/* guided: recompute ply from line */let ply=0;const g2=new Chess(c.fen);while(ply<c.line.length&&g2.fen()!==PRS.g.fen()){const u=c.line[ply];g2.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});ply++}PRS.ply=ply}
-    PRS.state="idle";PRS.msg="";PRS.last=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;PRS.bad=[];PRS.reply="";
+    PRS.state="idle";PRS.msg="";PRS.last=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;PRS.bad=[];PRS.reply="";PRS.alt=false;
     if(PRS.free){PRS.freeMsg="";if(PRS.hist.length<PRS.freeFrom){PRS.free=false;PRS.ended=false;PRS.freeFrom=0}}render()};
   $("#prReset").onclick=()=>{prOpen(t,PRS.i);render()};
   $("#prNext").onclick=()=>{if(PRS.i<t.chapters.length-1){prOpen(t,PRS.i+1);render();window.scrollTo(0,0)}else{const nt=t===FIRST_GAME?null:PR.topics[PR.topics.indexOf(t)+1];PRS=null;location.hash=t===FIRST_GAME?"basics":nt?"drill?t="+nt.id:"practice"}};
