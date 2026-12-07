@@ -50,6 +50,11 @@ export function cleanMk(x) {
     .map((m) => [m[0], MK_SRC.includes(m[1]) ? m[1] : "pz", str(m[2], 10).replace(/[^0-9-]/g, "")]);
   return { c, r };
 }
+// Practice solved per topic: [[topicId, solved, total], ...]
+function cleanPt(x) {
+  if (!Array.isArray(x)) return undefined;
+  return x.slice(0, 60).filter(Array.isArray).map((t) => [str(t[0], 16).replace(/[^A-Za-z0-9_-]/g, ""), num(t[1], 999), num(t[2], 999)]).filter((t) => t[0]);
+}
 function cleanSummary(s = {}) {
   const lt = s.lastTest && typeof s.lastTest === "object" ? s.lastTest : null;
   return {
@@ -64,7 +69,7 @@ function cleanSummary(s = {}) {
     daysActive: num(s.daysActive, 99999),
     puzzleRating: s.puzzleRating == null ? null : num(s.puzzleRating, 4000), ratedPuzzles: num(s.ratedPuzzles, 99999),
     insight: cleanInsight(s.insight),
-    lvs: cleanLvs(s.lvs), bs: cleanBs(s.bs), mk: cleanMk(s.mk),
+    lvs: cleanLvs(s.lvs), bs: cleanBs(s.bs), mk: cleanMk(s.mk), pt: cleanPt(s.pt),
   };
 }
 

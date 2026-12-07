@@ -36,7 +36,7 @@ console.log("ChessMood puzzles OK: " + mood.length + " puzzles");
 
 // Practice theme topics rebuilt from ChessMood-style puzzles: playable, climbing, and with a goal the app can check
 const prac = JSON.parse(fs.readFileSync("public/practice.json", "utf8"));
-const rebuilt = prac.topics.filter((t) => t.v === 2); assert.equal(rebuilt.length, 11, "eleven theme topics were rebuilt");
+const rebuilt = prac.topics.filter((t) => t.v === 2); assert.equal(rebuilt.length, 2, "two ChessMood theme topics are left (Desperado, Counter Check)");
 for (const t of rebuilt) {
   assert.ok(t.chapters.length >= 5, t.title + " has chapters");
   for (const c of t.chapters) {
@@ -48,6 +48,20 @@ for (const t of rebuilt) {
 }
 console.log("Practice topics OK: " + rebuilt.map((t) => t.title + " " + t.chapters.length).join(", "));
 
+// Theme topics from the Lichess puzzle database (CC0): the opponent's move comes first, the kid's line is legal, ratings climb
+const lich = prac.topics.filter((t) => t.v === 3); assert.equal(lich.length, 9, "nine theme topics use Lichess puzzles");
+for (const t of lich) {
+  assert.equal(t.chapters.length, 15, t.title + " has 15 puzzles");
+  t.chapters.forEach((c, i) => {
+    const g = new Chess(c.fen); assert.ok(!c.goal && c.line.length >= 2 && c.line.length % 2 === 0, c.name + " is an opponent-first line");
+    assert.equal(c.orient, g.turn() === "w" ? "black" : "white", c.name + " solver is the side that answers");
+    c.line.forEach((m, k) => assert.ok(g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }), c.name + " move " + k));
+    assert.ok(/^[A-Za-z0-9]{5}$/.test(c.lichess) && c.task, c.name + " has a source id and a task");
+    if (i) assert.ok(c.rating >= t.chapters[i - 1].rating, t.title + " climbs from easy to hard");
+  });
+}
+console.log("Lichess theme topics OK: " + lich.map((t) => t.title).join(", "));
+
 // every Practice chapter is either a goal chapter or (only a few intro lessons) a fixed line; goals are well-formed
 {
   let fixed = 0;
@@ -58,6 +72,6 @@ console.log("Practice topics OK: " + rebuilt.map((t) => t.title + " " + t.chapte
     assert.ok(c.goal.n === undefined || c.goal.n >= 1, c.name + " goal moves");   // older Lichess goals may have no move limit
     if (c.goal.type === "eval") assert.ok(g.turn() === "w" ? c.goal.cp !== 0 : c.goal.cp !== 0);
   }
-  assert.ok(fixed <= 10, "only a few fixed-line lessons are left (" + fixed + ")");
+  assert.ok(fixed - 135 <= 10, "only a few fixed-line lessons are left besides the Lichess theme puzzles (" + fixed + ")");
   console.log("Practice goals OK, fixed-line lessons left: " + fixed);
 }

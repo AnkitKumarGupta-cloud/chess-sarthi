@@ -1172,3 +1172,4 @@ nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .t-row .btn,.t-row>.row .btn{display:inline-flex;justify-content:center;text-align:center}
 .tcol>.card{padding:24px 24px 22px}.tcol>.card h2,.tcol>.card h3{margin-bottom:6px}
+.tp-prs{display:grid;gap:6px;margin-top:8px}.tp-prs>.li-m{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}

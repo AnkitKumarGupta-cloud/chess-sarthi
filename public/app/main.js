@@ -293,7 +293,7 @@ const FIRST_GAME={id:"first-game",section:"checkmates",title:"Your first full ga
 const prTopic=id=>id===FIRST_GAME.id?FIRST_GAME:PR.topics.find(t=>t.id===id);
 const prDone=t=>t.chapters.filter((c,i)=>S.practice&&S.practice[prKey(t,i)]).length;
 const prAll=()=>PR?PR.topics.reduce((a,t)=>a+prDone(t),0):Object.keys(S.practice||{}).length;
-async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=6"))}
+async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=8"))}
 
 /* Stockfish runs in the browser (Web Worker). One request at a time. */
 const SF={w:null,ready:null,busy:Promise.resolve()};
@@ -321,7 +321,7 @@ function sfAsk(fen,{depth=12,movetime}={}){
 const PR_SEC_ORDER=["checkmates","fundamental-tactics","advanced-tactics","pawn-endgames","rook-endgames"];
 function goalText(c,color){const g=c.goal,side=color==="w"?"White":"Black";
   if(g?.type==="first-game")return "Play to the end. Use Hint any time. A win, draw or loss completes this lesson.";
-  if(!g)return c.line.length?"Play the right moves. The computer answers.":"Checkmate the computer.";
+  if(!g)return c.task||(c.line.length?"Play the right moves. The computer answers.":"Checkmate the computer.");
   if(g.type==="mate")return g.n>=99?"Checkmate the computer.":`Checkmate in ${g.n} move${g.n>1?"s":""}.`;
   if(g.type==="eval"&&(color==="w"?g.cp<0:g.cp>0))return `Defend well: don't let your opponent get far ahead in the next ${g.n} moves.`;
   if(g.type==="eval"){const amt=Math.abs(g.cp);const what=amt>=900?"a big advantage (like winning the queen)":amt>=450?"a piece or more":amt>=250?"a clear advantage (about a piece)":amt>=90?"an advantage (about a pawn)":"a small edge";return `Win ${what} in ${g.n} move${g.n>1?"s":""}.`}
@@ -360,12 +360,14 @@ function vDrill(){
   const st=PRS.state,col=PRS.color==="w"?"White":"Black",g=c.goal;
   const ICON=k=>`<svg viewBox="0 0 24 24">${(PR.icons||{})[k]||""}</svg>`;
   let stat="",scls="";
-  if(st==="ok"){stat=t===FIRST_GAME?esc(PRS.msg||"Game finished! Job done."):`<b>Goal reached!</b> ${done&&!PRS.fresh?"Well played again.":"+10 XP"}`;scls="ok"}
+  if(st==="ok"){stat=t===FIRST_GAME?esc(PRS.msg||"Game finished! Job done."):`<span><b>Goal reached!</b> ${done&&!PRS.fresh?"Well played again.":"+10 XP"}${PRS.reply?` The computer answered <b>${esc(PRS.reply)}</b>.`:""}${prEnd(PRS.g)?"":" Keep playing to explore, or go to the next position."}</span>`;scls="ok"}
   else if(st==="fail"){stat=esc(PRS.msg||"Not quite. Try again!");scls="no"}
   else if(st==="no"){stat="Not quite. Try another move!";scls="no"}
   else if(st==="think"){stat=`<span class="spin sm" aria-hidden="true"></span> ${esc(PRS.msg||"The computer is thinking…")}`;scls="think"}
   else if(PRS.g.turn()===PRS.color&&PRS.hint&&PRS.hn===1){stat="Move the glowing piece. Tap Hint again to see the move.";scls="think"}
   else if(PRS.g.turn()===PRS.color&&PRS.hint&&PRS.hn>=2){stat=`Best move: <b>${esc(PRS.hintSan||"")}</b>`;scls="think"}
+  else if(PRS.free&&PRS.freeMsg){stat=`<span><b>Free play:</b> ${esc(PRS.freeMsg)}</span>`;scls="think"}
+  else if(PRS.free){stat="<span><b>Free play:</b> make any move. Stockfish will answer.</span>";scls="think"}
   else if(PRS.fb&&PRS.g.turn()===PRS.color){stat=esc(PRS.fb.text);scls=PRS.fb.cls}
   else stat=PRS.g.turn()===PRS.color?"":"Waiting for the computer…";
   const ti=PR.topics.indexOf(t),nt=ti>=0?PR.topics[ti+1]:null;
@@ -383,7 +385,7 @@ function vDrill(){
     <div class="ds-status prs ${scls}${stat?"":" idle"}" role="status">${stat}</div>
     <div class="coach" id="lvCoach">${coachHtml()}</div>
     <div class="ds-tools lv-tools">
-      <button class="tbtn" id="prHint" ${st==="idle"||st==="no"?"":"disabled"} title="Show a hint"><svg viewBox="0 0 24 24"><path d="M9 21h6M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5v1h6v-1c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Hint${PRS.hn?` ${PRS.hn}/2`:""}</span></button>
+      <button class="tbtn" id="prHint" ${(st==="idle"||st==="no"||st==="ok"||st==="fail")&&PRS.g.turn()===PRS.color&&!prEnd(PRS.g)?"":"disabled"} title="Show a hint"><svg viewBox="0 0 24 24"><path d="M9 21h6M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5v1h6v-1c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Hint${PRS.hn?` ${PRS.hn}/2`:""}</span></button>
       <button class="tbtn" id="prUndo" ${PRS.hist.length&&st!=="think"?"":"disabled"} title="Take back your last move"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Take back</span></button>
       <button class="tbtn" id="prReset" title="Start this position again"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Restart</span></button>
       <button class="tbtn" id="prAna" type="button" title="Open the analysis board on this position"><svg viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span>Analyse</span></button>
@@ -396,15 +398,38 @@ function vDrill(){
 function prSolved(){const t=prTopic(PRS.tid),k=prKey(t,PRS.i);PRS.state="ok";setTimeout(()=>sfx("solved"),SOLVED_DELAY);
   if(t===FIRST_GAME){p0().firstGame=1;save();render();return}
   S.practice=S.practice||{};if(!S.practice[k]){S.practice[k]=true;PRS.fresh=true;save();award(10);
-    if(t.chapters.every((_,i)=>S.practice[prKey(t,i)]))celebrate("target","Topic complete!",`You finished every position in ${t.title}.`)}render()}
+    if(t.chapters.every((_,i)=>S.practice[prKey(t,i)]))celebrate("target","Topic complete!",`You finished every position in ${t.title}.`)}render();prSolvedReply()}
+// After the last move of a solution the computer still answers, so the student can play on.
+async function prSolvedReply(){const tok=PRS,g=PRS.g;if(g.turn()===PRS.color||prEnd(g))return;
+  try{const r=await sfAsk(g.fen(),{depth:12,movetime:600});if(PRS!==tok||PRS.g!==g||PRS.state!=="ok")return;
+    if(r.best&&r.best!=="(none)"){const mv=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(mv)PRS.reply=mv.san;render()}}catch(e){}}
 // The fen before the student's last move is the newest entry in PRS.hist.
 function prCoachLater(mv){const tok=PRS,f=PRS.hist[PRS.hist.length-1];setTimeout(()=>{if(PRS===tok)prCoach(f,mv)},0)}
 // The goal is met: the computer still answers on the board (like a real game), then the win shows.
 function prReplySolved(r,tok){const g=PRS.g;
   if(!r||!r.best||r.best==="(none)"||prEnd(g))return prSolved();
   PRS.state="think";PRS.msg="Correct! The computer answers…";render();
-  setTimeout(()=>{if(PRS!==tok)return;prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});prSolved()},550)}
-function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render()}
+  setTimeout(()=>{if(PRS!==tok)return;const mv=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});PRS.reply=mv?mv.san:"";prSolved()},550)}
+function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render();prAfterEnd(msg)}
+// After a position ends (solved or failed): name Stockfish's best move, let the computer answer, then the student may keep playing.
+async function prAfterEnd(msg){const tok=PRS,g=PRS.g,f=PRS.hist[PRS.hist.length-1];let add="";
+  try{if(f&&!/strongest move/.test(msg||"")){const b=await prBestSan(f);if(PRS!==tok)return;if(b)add+=` Stockfish's best move was ${b}.`}
+    if(g.turn()!==PRS.color&&!prEnd(g)){const r=await sfAsk(g.fen(),{depth:12,movetime:600});if(PRS!==tok||PRS.g!==g)return;
+      if(r.best&&r.best!=="(none)"){const mv=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(mv)add+=` The computer answered ${mv.san}.`}}}catch(e){}
+  if(PRS!==tok||PRS.g!==g)return;PRS.msg=(msg||"")+add+(prEnd(g)?"":" You can keep playing from here, or press Take back.");render()}
+// Free play after the goal is decided: the student moves, Stockfish judges it, names its best move and answers.
+async function prFreeMove(mv){const tok=PRS,g=PRS.g,me=PRS.color,f=PRS.hist[PRS.hist.length-1];
+  PRS.state="think";PRS.msg="Stockfish is thinking…";render();
+  try{const base=await sfAsk(f,{depth:12,movetime:500});if(PRS!==tok)return;
+    let best="";if(base.best&&base.best!=="(none)"&&base.best!==mv.from+mv.to+(mv.promotion||"")){const m=new Chess(f).move({from:base.best.slice(0,2),to:base.best.slice(2,4),promotion:base.best[4]});best=m?m.san:""}
+    let txt=best?`You played ${mv.san}. Stockfish's best move was ${best}.`:`${mv.san} was Stockfish's best move too.`;
+    if(g.in_checkmate())txt+=" Checkmate!";else if(prEnd(g))txt+=" The game is a draw.";
+    else{const r=await sfAsk(g.fen(),{depth:12,movetime:700});if(PRS!==tok)return;
+      const fb=prFeedback(base,r,f,me,mv);if(fb&&fb.cls==="no")txt+=` That gave up some advantage.`;
+      if(r.best&&r.best!=="(none)"){const rm=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(rm)txt+=` The computer answered ${rm.san}.`}
+      if(g.in_checkmate())txt+=" You were checkmated.";else if(prEnd(g))txt+=" The game is a draw."}
+    PRS.freeMsg=txt;PRS.state="idle";PRS.msg="";render()}
+  catch(e){if(PRS!==tok)return;PRS.state="idle";PRS.freeMsg="The chess engine couldn't answer. Try reloading the page.";render()}}
 function prPlay(m){const mv=PRS.g.move(m);if(!mv)return null;moveSound(mv,PRS.g);PRS.anim=[mv.from,mv.to];PRS.last=[mv.from,mv.to];return mv}
 function prAuto(){const t=prTopic(PRS.tid),c=t.chapters[PRS.i];const u=c.line[PRS.ply];if(!u)return;
   PRS.state="think";PRS.msg="";setTimeout(()=>{if(!PRS||PRS.tid!==t.id)return;prPlay({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});PRS.ply++;
@@ -428,6 +453,7 @@ function prCoach(fenBefore,mv,pre){if(!PRS||!fenBefore||!mv)return;const t=prTop
 const prEnd=g=>g.in_checkmate()||g.in_draw()||g.in_stalemate()||g.insufficient_material()||g.in_threefold_repetition();
 async function prAfterUser(mv){
   const t=prTopic(PRS.tid),c=t.chapters[PRS.i],g=PRS.g,goal=c.goal,me=PRS.color,tok=PRS;
+  if(PRS.free&&t!==FIRST_GAME)return prFreeMove(mv);
   if(t===FIRST_GAME){
     const finish=()=>{tok.msg=g.in_checkmate()?(g.turn()===me?"The computer won. You finished your first game!":"Checkmate! You won your first game!"):"Draw. You finished your first game!";prSolved()};
     if(prEnd(g)||g.in_checkmate())return finish();
@@ -448,6 +474,7 @@ async function prAfterUser(mv){
   // Guided line: must match the next move of the line.
   if(!goal&&c.line.length){const want=c.line[PRS.ply];
     if(want&&mv.from+mv.to===want.slice(0,4)&&(!want[4]||mv.promotion===want[4])){PRS.ply++;if(PRS.ply>=c.line.length)return prSolved();PRS.state="idle";render();return prAuto()}
+    if(g.in_checkmate())return prSolved();   // any mate finishes the line
     g.undo();const fb0=PRS.hist.pop();PRS.moves--;PRS.state="no";PRS.bad=[mv.from,mv.to];PRS.last=[];sfx("wrong");render();return prCoach(fb0,mv)}
   const type=goal?goal.type:"mate";
   if(g.in_checkmate())return prSolved();   // you delivered mate: always a win
@@ -473,14 +500,14 @@ async function prAfterUser(mv){
     if(g.in_checkmate())return prFail("You were checkmated. Press Take back and look for a safer move.");
     if(prEnd(g))return (type==="draw"||type==="equalize")?prSolved():prFail("That ended in a draw, but this one needs a win. Press Restart and keep more pressure on.");
     if(type==="mate"&&goal&&goal.n<99){const left=goal.n-PRS.moves;if(left>0){const e=await sfAsk(g.fen(),{depth:Math.min(20,left*2+8)});if(PRS!==tok)return;
-      const mateFor=me==="w"?e.mate:(e.mate==null?null:-e.mate);if(!(mateFor>0&&mateFor<=left)){if(!facts)prCoachLater(mv);return prFail(`That lets the king slip away, so checkmate in ${goal.n} is no longer possible. Press Take back and try another move.`)}}}
+      const mateFor=me==="w"?e.mate:(e.mate==null?null:-e.mate),mine=me==="w"?e.white:-e.white;if(!(mateFor>0&&mateFor<=left)&&!(left>5&&(mateFor>0||mine>=500))){if(!facts)prCoachLater(mv);return prFail(`That lets the king slip away, so checkmate in ${goal.n} is no longer possible. Press Take back and try another move.`)}}}
     PRS.state="idle";PRS.msg="";render();
   }catch(e){PRS.state="fail";PRS.msg="The chess engine couldn't start on this device. Try reloading the page.";render()}
 }
 function afterDrill(){sfWarm();
   if(!PR){prLoad().then(()=>{if(route()==="drill")render()}).catch(()=>{});return}
   const t=prTopic(PRS.tid),c=t.chapters[PRS.i],g=PRS.g,flip=PRS.color==="b";
-  const live=(PRS.state==="idle"||PRS.state==="no")&&!PRS.promo&&g.turn()===PRS.color;
+  const live=(PRS.state==="idle"||PRS.state==="no"||PRS.state==="ok"||PRS.state==="fail")&&!PRS.promo&&g.turn()===PRS.color&&!prEnd(g);
   const dots=PRS.sel?g.moves({square:PRS.sel,verbose:true}).map(m=>m.to):[];
   const anim=PRS.anim;PRS.anim=null;
   drawBoard($("#prBoard"),g.fen(),{flip,anim,sel:PRS.sel,dots,bad:PRS.bad,hi:PRS.hint?[]:PRS.last,hint:PRS.hint?(PRS.hn>=2?[PRS.hint.slice(0,2),PRS.hint.slice(2,4)]:[PRS.hint.slice(0,2)]):null,
@@ -490,20 +517,22 @@ function afterDrill(){sfWarm();
       const cand=g.moves({square:PRS.sel,verbose:true}).filter(m=>m.to===sq);if(!cand.length){PRS.sel=null;return render()}
       if(cand.some(m=>m.promotion)){PRS.promo={from:PRS.sel,to:sq};PRS.sel=null;return render()}
       prMove({from:PRS.sel,to:sq})}:null});
-  function prMove(m){if(PRS.coach){PRS.coach.msg="";PRS.coach.seq++;PRS.coach.busy=false}PRS.hist.push(g.fen());const mv=prPlay(m);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
+  function prMove(m){if(!PRS.free&&(PRS.ended||PRS.state==="ok"||PRS.state==="fail")){PRS.free=true;PRS.freeFrom=PRS.hist.length+1;PRS.freeMsg=""}if(PRS.coach){PRS.coach.msg="";PRS.coach.seq++;PRS.coach.busy=false}PRS.hist.push(g.fen());const mv=prPlay(m);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=PRS.promo;PRS.promo=null;prMove({...p,promotion:b.dataset.promo})});
   // Hint, step by step: click 1 = which piece to move (glows), click 2 = the best move itself (arrow squares + move name)
   const hintShow=u=>{PRS.hint=u;PRS.hn=1;render()};
   const hintMore=()=>{const m=new Chess(g.fen()).move({from:PRS.hint.slice(0,2),to:PRS.hint.slice(2,4),promotion:PRS.hint[4]});PRS.hintSan=m?m.san:"";PRS.hn=2;render()};
   $("#prHint").onclick=async()=>{
-    if(PRS.hint&&PRS.g.turn()===PRS.color)return PRS.hn<2?hintMore():0;           // second click (a third does nothing)
+    if(PRS.hint&&PRS.g.turn()===PRS.color)return PRS.hn<2?hintMore():0;
+    if(PRS.state==="ok"||PRS.state==="fail"){PRS.ended=true;PRS.freeFrom=PRS.freeFrom||PRS.hist.length+1}           // second click (a third does nothing)
     if(!c.goal&&c.line.length)return hintShow(c.line[PRS.ply]);
     PRS.state="think";PRS.msg="Looking for a hint…";render();const tok=PRS;
-    try{const r=await sfAsk(g.fen(),{depth:14});if(PRS!==tok)return;PRS.state="idle";PRS.msg="";hintShow(r.best)}catch(e){PRS.state="idle";render()}};
+    try{const r=await sfAsk(g.fen(),{depth:14});if(PRS!==tok)return;if(PRS.state!=="think"||PRS.msg==="Looking for a hint…"){PRS.state="idle";PRS.msg=""}if(PRS.ended)PRS.free=true;hintShow(r.best)}catch(e){PRS.state="idle";render()}};
   $("#prAna").onclick=()=>anaOpen(PRS.g.fen(),[],PRS.color);
   $("#prUndo").onclick=()=>{const f=PRS.hist.pop();if(!f)return;PRS.g=new Chess(f);PRS.moves=Math.max(0,PRS.moves-1);
     if(!c.goal&&c.line.length){const back=PRS.g.history().length;/* guided: recompute ply from line */let ply=0;const g2=new Chess(c.fen);while(ply<c.line.length&&g2.fen()!==PRS.g.fen()){const u=c.line[ply];g2.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});ply++}PRS.ply=ply}
-    PRS.state="idle";PRS.msg="";PRS.last=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;PRS.bad=[];render()};
+    PRS.state="idle";PRS.msg="";PRS.last=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;PRS.bad=[];PRS.reply="";
+    if(PRS.free){PRS.freeMsg="";if(PRS.hist.length<PRS.freeFrom){PRS.free=false;PRS.ended=false;PRS.freeFrom=0}}render()};
   $("#prReset").onclick=()=>{prOpen(t,PRS.i);render()};
   $("#prNext").onclick=()=>{if(PRS.i<t.chapters.length-1){prOpen(t,PRS.i+1);render();window.scrollTo(0,0)}else{const nt=t===FIRST_GAME?null:PR.topics[PR.topics.indexOf(t)+1];PRS=null;location.hash=t===FIRST_GAME?"basics":nt?"drill?t="+nt.id:"practice"}};
   document.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{prOpen(t,+b.dataset.ch);render()});
@@ -1672,6 +1701,7 @@ function vProgressTeacher(){
         <div><span class="li-m">Days active</span><b>${m.daysActive||0}</b></div>
         <div class="tp-wide"><span class="li-m">Level puzzles solved <b>${m.puzzlesSolved}</b> · first try <i class="tpd o"></i> with help <i class="tpd s"></i> not yet <i class="tpd"></i></span>${tpLevels(m)}</div>
         <div class="tp-wide"><span class="li-m">Chess basics</span>${tpBasics(m)}</div>
+        <div class="tp-wide"><span class="li-m">Practice by topic <b>${m.practiceSolved}</b> of ${m.practiceTotal} positions</span>${tpPractice(m)}</div>
         <div class="tp-week"><span class="li-m">Activity, last 7 days</span><div>${(m.week||[]).map(x=>`<i title="${x} XP" style="height:${Math.max(3,Math.min(100,x/Math.max(30,...m.week)*100))}%"></i>`).join("")}</div></div>
       </div>${tpInsight(u)}</div></td></tr>`:""}`};
   return head+`<section class="view"><div class="chips tp-chips">${[["all","All batches"],...batches].map(([k,n])=>`<button class="chip${TPROG.batch===k?" on":""}" data-tpb="${esc(k)}">${esc(n)}</button>`).join("")}</div></section>
@@ -1684,6 +1714,15 @@ function tpLevels(m){const a=m.lvs||[];
   if(!a.length)return `<p class="li-m">${m.puzzlesSolved?"The list appears after the student next opens the app.":"No level puzzles yet."}</p>`;
   return `<div class="tp-lvs">${a.map(([l,s])=>{const done=/^\d$/.test(s);
     return `<span class="tp-lv${done?" done":""}" title="Level ${l}${done?": finished, "+s+" star"+(s==="1"?"":"s"):": "+[...s].filter(c=>c==="o").length+" first try, "+[...s].filter(c=>c==="s").length+" with help, "+[...s].filter(c=>c==="-").length+" not yet"}"><b>L${l}</b> ${done?"★".repeat(+s):[...s].map(c=>`<i class="tpd ${c==="o"?"o":c==="s"?"s":""}"></i>`).join("")}</span>`}).join("")}</div>`}
+// Practice positions solved, one chip per topic, grouped like the Practice page (checkmates, tactics, endgames)
+function tpPractice(m){const a=m.pt;
+  if(!a)return `<p class="li-m">${m.practiceSolved?"The topic list appears after the student next opens the app.":"No practice positions yet."}</p>`;
+  if(!a.length)return `<p class="li-m">No practice positions yet.</p>`;
+  if(!PR)return `<p class="li-m">Loading topics…</p>`;
+  const by=new Map(a.map(x=>[x[0],x]));
+  return PR_SEC_ORDER.map(sec=>{const ts=PR.topics.filter(t=>t.section===sec&&by.has(t.id));if(!ts.length)return "";
+    return `<div class="tp-prs"><span class="li-m">${esc(PR.sections[sec].title)}</span><div class="tp-lvs">${ts.map(t=>{const [,d,n]=by.get(t.id),full=d>=n;
+      return `<span class="tp-lv${full?" done":""}" title="${esc(t.title)}: ${d} of ${n} solved"><b>${esc(t.title)}</b> ${d}/${n}${full?" ✓":""}</span>`}).join("")}</div></div>`}).join("")}
 function tpBasics(m){const b=m.bs;if(!b)return `<p class="li-m">Not started yet, or the student has not opened the app since this was added.</p>`;
   return `<div class="tp-grid"><div><span class="li-m">Course stars</span><b>${b.ln!=null?`${b.ln} of ${b.lnm||lnMax()}`:"–"}</b></div><div><span class="li-m">Stages finished</span><b>${b.lnd!=null?`${b.lnd} of ${LN_ST.length}`:"–"}</b></div>
     <div><span class="li-m">Learn the board</span><b>${b.learn?"Done":"–"}</b></div><div><span class="li-m">Find it fast, best</span><b>${b.timed||"–"}</b></div></div>`}
@@ -1708,6 +1747,7 @@ function tpLine(p){try{const g=new Chess(p[1]),mv=p[2].split(" ");g.move({from:m
   mv.slice(1).forEach((u,i)=>{const m=g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(m)out.push((i%2===0?(i/2+1)+". ":"")+m.san)});return out.join(" ")}catch(e){return ""}}
 function afterProgressTeacher(){
   if(!LVD)lvLoad().then(()=>{if(route()==="progress")render()}).catch(()=>{});
+  if(!PR)prLoad().then(()=>{if(route()==="progress")render()}).catch(()=>{});
   document.querySelectorAll("[data-tpz]").forEach(b=>b.onclick=e=>{e.stopPropagation();TPROG.pz=TPROG.pz===b.dataset.tpz?null:b.dataset.tpz;render()});
   document.querySelectorAll(".tp-more").forEach(x=>x.onclick=e=>e.stopPropagation());
   document.querySelectorAll("[data-tpboard]").forEach(el=>{const [l,k]=el.dataset.tpboard.split("|").map(Number),p=LVD[l-1][k];try{const g=new Chess(p[1]),u=p[2].split(" ")[0];g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});drawBoard(el,g.fen(),{flip:g.turn()==="b"})}catch(e){}});
@@ -1836,7 +1876,7 @@ function progSummary(){const xp=totalXP(),st=lvState(),done=Object.values(st.don
   return {xp,rank:rankOf(xp).cur.n,streak:streak(),todayXP:todayXP(),week:week().map(w=>w.xp),
     puzzlesSolved:lvSolvedCount(),puzzleLevel:st.unlocked,levelsDone:done.length,levelsTotal:LVD?LVD.length:115,stars:done.reduce((a,d)=>a+(d.stars||0),0),
     classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:pmSummary(),lvs:lvSummary(),bs:basicsSummary(),mk:S.mk||null,
-    practiceSolved:Object.keys(S.practice||{}).length,practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,
+    practiceSolved:prAll(),practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,pt:PR?PR.topics.map(t=>[t.id,prDone(t),t.chapters.length]).filter(x=>x[1]>0):undefined,
     tests:S.tests.length,bestTest:bestTest(),lastTest:last?{score:last.score,total:testTotal(last),tier:last.tier!=null?TIERS[last.tier]:"",at:last.at||""}:null,
     lastActive:days[days.length-1]||"",daysActive:days.length,puzzleRating:prState().r,ratedPuzzles:prState().n}}
 async function progPush(){
