@@ -46,6 +46,126 @@ const QBANK=[
  {q:"A minority attack means…",o:["Pushing two pawns against three to create a weak pawn","Attacking the king with fewer pieces","Giving a pawn for development","Pushing the e-pawn early"],a:0},
  {q:"In chess, a fortress is…",o:["A setup the stronger side can't break, so the game is a draw","Castling on both sides","A king left in the centre","Two rooks on one file"],a:0}
  ]];
+const QNEW=[
+[
+ {q:"How many squares are on a chessboard?",o:["64","32","100","81"],a:0},
+ {q:"When you set up the board, which square must be in the bottom-right corner?",o:["A light square","A dark square","Any square","The square with the queen"],a:0},
+ {q:"Where does the white queen start?",o:["d1","e1","c1","f1"],a:0},
+ {q:"Where does the white king start?",o:["e1","d1","f1","g1"],a:0},
+ {q:"How does a bishop move?",o:["Diagonally, any number of squares","In an L shape","Straight forward only","One square in any direction"],a:0},
+ {q:"How does a rook move?",o:["Straight along rows and columns","Diagonally","In an L shape","One square at a time"],a:0},
+ {q:"Which piece moves forward but captures diagonally?",o:["Pawn","King","Knight","Rook"],a:0},
+ {q:"On its very first move, how far can a pawn go?",o:["One or two squares forward","Only one square","Three squares","Any number of squares"],a:0},
+ {q:"How many points is a knight worth?",o:["3","1","5","9"],a:0},
+ {q:"How many points is a queen worth?",o:["9","5","3","12"],a:0},
+ {q:"A bishop and a knight are worth…",o:["About the same, 3 points each","The bishop is worth 5","The knight is worth 1","The knight is worth more than a rook"],a:0},
+ {q:"What does check mean?",o:["The king is being attacked","The king has moved","The queen is attacked","The game is over"],a:0},
+ {q:"What is checkmate?",o:["The king is attacked and cannot escape","Any check by the queen","Taking the other side's queen","A draw"],a:0},
+ {q:"Which of these is NOT a way to get out of check?",o:["Make any move that ignores the check","Move the king","Block the check","Capture the attacking piece"],a:0},
+ {q:"Can your king move next to the other king?",o:["No, never","Yes, if it is protected","Yes, once per game","Only in the endgame"],a:0},
+ {q:"Who makes the first move in a game?",o:["White","Black","The younger player","Whoever wants to"],a:0},
+ {q:"How do you castle?",o:["King moves two squares towards a rook, and the rook jumps over it","Rook jumps over the queen","King and queen swap places","King moves one square and the rook follows"],a:0},
+ {q:"Your king has already moved once and come back. Can you still castle?",o:["No","Yes","Yes, but only on the queen side","Only if you are in check"],a:0},
+ {q:"A piece that nobody protects is called…",o:["Hanging (loose)","Pinned","Passed","Developed"],a:0},
+ {q:"Your opponent just moved. What should you ask first?",o:["What does that move attack or threaten?","Which piece looks nicest?","How many moves have we played?","Can I move my king?"],a:0},
+ {q:"A pawn attacks your knight. What is usually best?",o:["Move the knight to a safe square","Protect the knight and leave it there","Ignore it","Move your king"],a:0},
+ {q:"Your knight can take a rook, but then your knight will be taken. Is that a good trade?",o:["Yes, you win 2 points","No, you lose 2 points","It's an even trade","Knights can't take rooks"],a:0},
+ {q:"What should you try to do in the first few moves?",o:["Control the centre and bring out knights and bishops","Move only your rook pawns","Bring the king forward","Move the queen as often as possible"],a:0},
+ {q:"The columns of the board (a to h) are called…",o:["Files","Ranks","Diagonals","Rows"],a:0},
+ {q:"The rows of the board (1 to 8) are called…",o:["Ranks","Files","Lines","Columns"],a:0},
+ {q:"In a real game you touch one of your pieces on purpose. What is the rule?",o:["You must move that piece if it has a legal move","You can choose another piece","You lose the game","Your opponent moves twice"],a:0},
+ {q:"How do you win a game of chess?",o:["Checkmate the king","Capture every piece","Capture the queen","Get a pawn to the end"],a:0},
+ {q:"When you capture a piece, where does your piece go?",o:["To the square where the captured piece was","Back to its starting square","It stays where it was","Next to the king"],a:0},
+ {q:"Which piece can never move backwards?",o:["Pawn","Knight","Bishop","King"],a:0},
+ {q:"One piece attacks two enemy pieces at the same time. This is called…",o:["A fork","A pin","Castling","A skewer"],a:0},
+ {q:"A pawn promotes. Which piece do players choose almost every time?",o:["Queen","Rook","Bishop","Knight"],a:0},
+ {q:"Your queen is attacked by a bishop and nothing protects her. What do you do?",o:["Save the queen first","Attack something else","Push a pawn","Castle"],a:0}
+],[
+ {q:"What is a pin?",o:["A piece can't move without exposing a more valuable piece behind it","A piece that attacks two others","A pawn that can't be stopped","A trapped king"],a:0},
+ {q:"What is a skewer?",o:["A valuable piece is attacked, moves away, and the piece behind it is taken","Two pieces protecting each other","A pawn chain","A knight attacking two pieces"],a:0},
+ {q:"A bishop pins a knight to the king. Can the knight legally move?",o:["No","Yes","Only forwards","Only to capture the bishop"],a:0},
+ {q:"What is a discovered attack?",o:["Moving one piece uncovers an attack by another piece","Finding a piece hidden under another","Attacking with the king","A surprise opening move"],a:0},
+ {q:"You are in double check. What is the only way out?",o:["Move the king","Block one check","Capture one checking piece","Castle"],a:0},
+ {q:"A smothered mate is usually given by which piece?",o:["Knight","Queen","Rook","Bishop"],a:0},
+ {q:"In the Scholar's Mate, which square do the queen and bishop attack?",o:["f7","e5","h7","d7"],a:0},
+ {q:"Why is it good to castle early?",o:["Your king gets safer and your rooks can connect","You get an extra move","It wins a pawn","It stops all checks forever"],a:0},
+ {q:"What are doubled pawns?",o:["Two pawns of the same colour on the same file","Two pawns side by side","Pawns that have both moved two squares","Pawns that protect each other"],a:0},
+ {q:"What is an isolated pawn?",o:["A pawn with no friendly pawns on the files next to it","A pawn that has not moved","A pawn on the edge","A pawn that is about to promote"],a:0},
+ {q:"What is a passed pawn?",o:["A pawn with no enemy pawns in front of it or on the files next to it","A pawn that has captured","Any pawn past the middle","A pawn that moved two squares"],a:0},
+ {q:"The same position appears three times with the same player to move. What can happen?",o:["A draw can be claimed","The player who repeated loses","Nothing happens","The game restarts"],a:0},
+ {q:"What does the 50-move rule say?",o:["After 50 moves each with no capture and no pawn move, a draw can be claimed","After 50 moves the game ends","You must castle before move 50","Each side gets 50 minutes"],a:0},
+ {q:"Which of these is a draw because nobody can checkmate?",o:["King and bishop against king","King and rook against king","King and queen against king","King and two bishops against king"],a:0},
+ {q:"What is a fianchetto?",o:["Putting a bishop on the long diagonal after moving the knight's pawn","Castling queenside","Trading queens early","Moving a rook to the 7th rank"],a:0},
+ {q:"In the opening, why avoid moving the same piece again and again?",o:["Your other pieces fall behind in development","It is against the rules","The piece gets tired","It loses points"],a:0},
+ {q:"Why is a rook on the 7th rank strong?",o:["It attacks pawns and can trap the enemy king","It can't be attacked there","It becomes a queen","It protects your own king"],a:0},
+ {q:"What is an open file?",o:["A file with no pawns on it","A file with only kings","The a-file or h-file","A file your opponent controls"],a:0},
+ {q:"\"Removing the defender\" means…",o:["Capturing or chasing away the piece that protects something","Moving your king away","Trading queens","Defending all your pieces"],a:0},
+ {q:"What is a desperado?",o:["A piece that will be lost anyway grabs as much as it can first","A brave king walk","A pawn sacrifice in the opening","A draw offer"],a:0},
+ {q:"What is a zwischenzug (in-between move)?",o:["A stronger move played before the expected recapture","A move that passes the turn","Any move in the middle of the game","A castling move"],a:0},
+ {q:"You are ahead in material. Trading pieces is usually…",o:["Good for you","Good for your opponent","Not allowed","Always a draw"],a:0},
+ {q:"With king and queen against king, what must you be careful about?",o:["Stalemating the opponent","Losing on time only","Promoting a pawn","Castling"],a:0},
+ {q:"\"Winning the exchange\" means…",o:["Winning a rook for a bishop or knight","Trading queens","Winning a pawn","Swapping kings' positions"],a:0},
+ {q:"A piece guards two things at once and can't do both jobs. It is…",o:["Overloaded","Pinned","Passed","Developed"],a:0},
+ {q:"Which piece is famous for forks because its attack can't be blocked?",o:["Knight","Rook","Bishop","Pawn"],a:0},
+ {q:"Why do players often push a pawn to make an escape square (luft) for a castled king?",o:["To avoid back-rank mate","To castle again","To win a pawn","To trap the queen"],a:0},
+ {q:"An opponent's pawn just moved two squares and landed beside your pawn. You may capture it…",o:["En passant, as if it moved one square","Never, it is protected","Only with your king","Only after it moves again"],a:0}
+],[
+ {q:"Why are two bishops (the bishop pair) often strong?",o:["Together they cover both colours, especially in open positions","They can jump over pawns","They can't be traded","They protect the king best"],a:0},
+ {q:"What is a \"bad\" bishop?",o:["A bishop blocked by its own pawns on its colour","A bishop that has been pinned","A bishop on the edge","A bishop that moved too early"],a:0},
+ {q:"\"A knight on the rim is dim\" means…",o:["Knights on the edge control fewer squares","Knights are weak in every position","Knights should stay home","Knights can't be traded"],a:0},
+ {q:"Kings have castled on opposite sides. What usually happens?",o:["Both sides push pawns at the enemy king","Everyone trades queens at once","The game becomes a draw","Nobody may attack"],a:0},
+ {q:"Which piece is usually best for blocking a passed pawn?",o:["Knight","Queen","Rook","King's rook pawn"],a:0},
+ {q:"What does the \"rule of the square\" tell you?",o:["Whether a king can catch a passed pawn","How to castle","Which bishop is better","How to mate with a rook"],a:0},
+ {q:"Why is a distant (outside) passed pawn an advantage?",o:["It drags the enemy king away from the other pawns","It can't be captured","It promotes faster than others","It can move two squares any time"],a:0},
+ {q:"What is prophylaxis?",o:["Stopping your opponent's plan before it starts","Attacking at all costs","Trading every piece","Pushing all your pawns"],a:0},
+ {q:"What is a windmill?",o:["Repeated discovered checks that win material each time","A rook circling the board","A pawn storm","A queen fork"],a:0},
+ {q:"What is interference?",o:["Putting a piece between an enemy piece and what it defends","Moving the king into the centre","Blocking your own bishop","Offering a draw"],a:0},
+ {q:"Why might you promote to a knight instead of a queen?",o:["To give check or a fork, or to avoid stalemate","Knights are worth more","Queens are not allowed on the 8th rank","To save time on the clock"],a:0},
+ {q:"In king, bishop and knight against king, the mate happens in which corner?",o:["A corner the colour of the bishop's squares","Any corner","The opposite-coloured corner","In the middle of the edge"],a:0},
+ {q:"In a pawn chain, where is it usually best to attack?",o:["At its base (the back pawn)","At its front pawn","In the middle","You can't attack pawn chains"],a:0},
+ {q:"When is a bishop usually better than a knight?",o:["In open positions with pawns on both sides","In closed positions","When all pawns are on one side","When the bishop is behind its own pawns"],a:0},
+ {q:"In a rook ending, the pawn reaches the 6th rank in front of the Philidor defence. What does the defending rook do?",o:["Drops back to give checks from behind","Stays on the third rank","Goes in front of the pawn","Hides behind its king"],a:0},
+ {q:"In the short-side defence, where does the defending rook go?",o:["To the long side, to check from far away","Next to its own king","Behind the enemy king","To the corner of the short side"],a:0},
+ {q:"Hanging pawns are…",o:["Two pawns side by side with no friendly pawns on the files next to them","Pawns left unprotected anywhere","Doubled pawns","Pawns on the 7th rank"],a:0},
+ {q:"The side with an isolated queen's pawn usually wants…",o:["Active piece play and an attack","To trade all the pieces","A quiet endgame","To block the position"],a:0},
+ {q:"The side with less space usually wants to…",o:["Trade some pieces to make room","Avoid all trades","Push every pawn","Move the king forward"],a:0},
+ {q:"Queen against rook with no pawns is usually…",o:["A win for the queen, though it takes care","A draw","A win for the rook","A loss for whoever moves"],a:0},
+ {q:"Can two bishops and a king force mate against a lone king?",o:["Yes","No","Only if the bishops are on the same colour","Only with a pawn"],a:0},
+ {q:"What is a pawn break?",o:["A pawn move that attacks the opponent's pawns to open the position","Losing a pawn","A pawn that can't move","Promoting a pawn"],a:0},
+ {q:"What is the main idea of a battery?",o:["Lining up two pieces on the same line to attack together","Keeping pieces in reserve","Charging your clock","Doubling pawns on purpose"],a:0},
+ {q:"Why is the f7 square weak for Black at the start?",o:["Only the king protects it","It is in the centre","The queen guards it","It is a dark square"],a:0},
+ {q:"An outpost is strongest for which piece?",o:["Knight","King","Rook","Pawn"],a:0},
+ {q:"When ahead, why do strong players often trade pieces rather than pawns?",o:["Fewer pieces means the extra material matters more and pawns can promote","Pawns can't be traded","It is required","Pieces are worth less in the endgame"],a:0},
+ {q:"What does \"tempo\" mean in chess?",o:["One move's worth of time","A fast game","A type of draw","A pawn structure"],a:0}
+],[
+ {q:"What are corresponding squares?",o:["Pairs of squares where one king must answer the other to hold the position","Squares of the same colour","The four centre squares","Squares a bishop controls"],a:0},
+ {q:"In Réti's famous study, how does the king catch up?",o:["It walks diagonally, chasing two goals at once","It uses opposition","It sacrifices a pawn","It uses triangulation"],a:0},
+ {q:"In the Saavedra study, why does White promote to a rook instead of a queen?",o:["A queen would allow stalemate","Rooks move faster","Queens can't promote on that file","To give check"],a:0},
+ {q:"In the Vancura position, how does the defending rook hold against a rook's pawn?",o:["It attacks the pawn from the side","It sits in front of the pawn","It stays on its back rank","It checks from behind the pawn"],a:0},
+ {q:"Rook and bishop against rook is, in theory…",o:["Usually a draw, though hard to defend","Always a win","Always lost for the rook side","A win only if the bishop is light-squared"],a:0},
+ {q:"Why can two knights sometimes beat a king plus a pawn when they can't beat a lone king?",o:["The pawn gives the defender moves, so there's no stalemate","The pawn can be promoted by the knights","Knights get stronger with more pieces","It's never possible"],a:0},
+ {q:"Rook against knight (no pawns) is usually…",o:["A draw if the knight stays near its king","An easy win for the rook","A win for the knight","Drawn only if the knight is in a corner"],a:0},
+ {q:"In rook against bishop, where should the defending king go?",o:["To a corner the bishop does NOT control","To a corner of the bishop's colour","To the centre","Next to the enemy king"],a:0},
+ {q:"In the middlegame, opposite-coloured bishops often help…",o:["The attacking side","The defending side","Nobody","The side with more pawns"],a:0},
+ {q:"What is mutual zugzwang?",o:["A position where whoever has to move is worse","Both kings in check","Both sides with a passed pawn","A draw by repetition"],a:0},
+ {q:"What is \"shouldering\" in king endgames?",o:["Using your king to block the enemy king's path","Protecting a pawn with the king","Castling late","Moving the king to the corner"],a:0},
+ {q:"Two connected passed pawns on the 6th rank against a lone rook (kings far away). Usually…",o:["The pawns win","The rook wins","It's always a draw","Whoever moves wins"],a:0},
+ {q:"Queen against rook: what is the defender's main hope?",o:["Stalemate tricks and forks","Promoting a pawn","Trading queens","Checkmate"],a:0},
+ {q:"\"Overprotection\" (Nimzowitsch) means…",o:["Guarding a key point more times than needed","Keeping your king in the centre","Defending every pawn","Not trading any pieces"],a:0},
+ {q:"Three pawns against three on the 5th and 7th ranks, with kings far away. What trick creates a passed pawn?",o:["A pawn breakthrough sacrifice","Triangulation","Building a bridge","Underpromotion"],a:0},
+ {q:"In king and pawn endings, an extra pawn is often winning because…",o:["The king can win the race or force the opponent into zugzwang","Pawns can move backwards","The opponent must resign","Kings can't stop pawns"],a:0},
+ {q:"Rook and pawn against rook: why should the defending king stand in front of the pawn?",o:["It makes the Philidor defence possible","It wins the pawn at once","Kings must block pawns","It allows castling"],a:0},
+ {q:"In a queen endgame, the side with the passed pawn often hides its king…",o:["In front of its own pawn to escape checks","In the corner far away","Behind enemy pawns","Next to the enemy queen"],a:0},
+ {q:"In pawn endings, what does \"the outside passer wins\" mean?",o:["The extra pawn far away pulls the enemy king off the other pawns","The pawn on the a-file always promotes","Pawns on the edge can't be stopped","The side with the most pawns wins"],a:0},
+ {q:"What does \"good knight against bad bishop\" describe?",o:["A knight on a strong square against a bishop blocked by its own pawns","Any knight against any bishop","A knight that has been traded","Two knights against one bishop"],a:0},
+ {q:"A rook is best placed on which side of a passed pawn?",o:["Behind it, whether the pawn is yours or the opponent's","In front of it","Next to it","It doesn't matter"],a:0},
+ {q:"What is a \"stalemate trap\"?",o:["The losing side sets up a position where taking or checking leaves them with no legal move","Trapping a queen","Forcing a repetition","A mate in one"],a:0},
+ {q:"In bishop endings with bishops of the same colour, the defender often…",o:["Puts pawns on the opposite colour of the enemy bishop","Trades all pawns at once","Moves the king to the corner","Puts pawns on the bishop's colour"],a:0},
+ {q:"Why is a queen and knight often a stronger attacking team than queen and bishop?",o:["The knight reaches squares the queen doesn't cover","Bishops can't give check","Knights are worth more","It isn't, they're always equal"],a:0},
+ {q:"King and pawn against king: the defender holds the draw if…",o:["Its king gets in front of the pawn with the opposition","It attacks the pawn from behind","It moves to the corner","It is on the same rank as the pawn"],a:0},
+ {q:"What is the Lucena \"bridge\"?",o:["The rook blocks checks from the side so the king can step out","A pawn chain","A queen sacrifice","A draw by repetition"],a:0}
+]];
+QNEW.forEach((t,i)=>QBANK[i].push(...t));   // new questions go at the end so saved "seen" numbers keep pointing at the same question
 const TIERS=["Beginner","Intermediate","Advanced","Expert"];
 const LEVELS=["Beginner","Intermediate","Advanced","Expert"];
 const HAS_CHESS=typeof Chess==="function";
@@ -558,7 +678,7 @@ function afterDrill(){sfWarm();
 /* ---------- Puzzle levels (Lichess puzzle database, CC0). One path, 10 puzzles per level, getting harder. ---------- */
 let LVD=null, LVS=null;
 const LV_STAGES=[["Beginner",1,20],["Improver",21,40],["Intermediate",41,60],["Club player",61,80],["Advanced",81,100],["Expert",101,115]];
-async function lvLoad(){return LVD||=(await loadCatalog("/levels.json?v=3")).levels}
+async function lvLoad(){return LVD||=(await loadCatalog("/levels.json?v=4")).levels}
 const lvState=()=>{S.lv=S.lv||{unlocked:1,done:{}};return S.lv};
 // Stars by share of clean solves (levels can hold more than 10 puzzles now): 90% = 3 stars, 70% = 2 stars
 const lvStars=r=>{const q=r.filter(x=>x==="ok").length/Math.max(1,r.length);return q>=.9?3:q>=.7?2:1};
@@ -637,7 +757,7 @@ function lvPlay(u){const mv=LVS.g.move({from:u.slice(0,2),to:u.slice(2,4),promot
    Starts at 600 (level 1 puzzles are rated about 500). Moves faster for the first puzzles, then settles. */
 const PR_START=600;
 const prState=()=>{S.pr=S.pr||{r:PR_START,n:0,seen:{},hist:[]};return S.pr};
-const THEME_NAME={mateIn1:"Mate in 1",mateIn2:"Mate in 2",mateIn3:"Mate in 3",mateIn4:"Mate in 4",mateIn5:"Mate in 5+",fork:"Fork",pin:"Pin",skewer:"Skewer",sacrifice:"Sacrifice",attraction:"Attraction",deflection:"Deflection",discoveredAttack:"Discovered attack",discoveredCheck:"Discovered check",doubleCheck:"Double check",backRankMate:"Back-rank mate",hangingPiece:"Hanging piece",trappedPiece:"Trapped piece",clearance:"Clearance",quietMove:"Quiet move",defensiveMove:"Defensive move",advancedPawn:"Advanced pawn",promotion:"Promotion",exposedKing:"Exposed king",kingsideAttack:"Kingside attack",queensideAttack:"Queenside attack",attackingF2F7:"Attack on f2/f7",intermezzo:"In-between move",capturingDefender:"Remove the defender",zugzwang:"Zugzwang",xRayAttack:"X-ray",interference:"Interference",rookEndgame:"Rook endgame",pawnEndgame:"Pawn endgame",queenEndgame:"Queen endgame",bishopEndgame:"Bishop endgame",knightEndgame:"Knight endgame",queenRookEndgame:"Queen & rook endgame",anastasiaMate:"Anastasia's mate",arabianMate:"Arabian mate",smotheredMate:"Smothered mate",hookMate:"Hook mate",bodenMate:"Boden's mate",doubleBishopMate:"Two-bishop mate",dovetailMate:"Dovetail mate",operaMate:"Opera mate",epauletteMate:"Epaulette mate",enPassant:"En passant",castling:"Castling",pillsburysMate:"Pillsbury's mate",blindSwineMate:"Blind swine mate",cornerMate:"Corner mate",collinearMove:"Collinear move",killBoxMate:"Kill box mate",balestraMate:"Balestra mate",triangleMate:"Triangle mate",morphysMate:"Morphy's mate",swallowstailMate:"Swallow's tail mate",vukovicMate:"Vukovic mate"};
+const THEME_NAME={mateIn1:"Mate in 1",mateIn2:"Mate in 2",mateIn3:"Mate in 3",mateIn4:"Mate in 4",mateIn5:"Mate in 5+",fork:"Fork",pin:"Pin",skewer:"Skewer",sacrifice:"Sacrifice",attraction:"Attraction",deflection:"Deflection",discoveredAttack:"Discovered attack",discoveredCheck:"Discovered check",doubleCheck:"Double check",backRankMate:"Back-rank mate",hangingPiece:"Hanging piece",savePiece:"Save your piece",trappedPiece:"Trapped piece",clearance:"Clearance",quietMove:"Quiet move",defensiveMove:"Defensive move",advancedPawn:"Advanced pawn",promotion:"Promotion",exposedKing:"Exposed king",kingsideAttack:"Kingside attack",queensideAttack:"Queenside attack",attackingF2F7:"Attack on f2/f7",intermezzo:"In-between move",capturingDefender:"Remove the defender",zugzwang:"Zugzwang",xRayAttack:"X-ray",interference:"Interference",rookEndgame:"Rook endgame",pawnEndgame:"Pawn endgame",queenEndgame:"Queen endgame",bishopEndgame:"Bishop endgame",knightEndgame:"Knight endgame",queenRookEndgame:"Queen & rook endgame",anastasiaMate:"Anastasia's mate",arabianMate:"Arabian mate",smotheredMate:"Smothered mate",hookMate:"Hook mate",bodenMate:"Boden's mate",doubleBishopMate:"Two-bishop mate",dovetailMate:"Dovetail mate",operaMate:"Opera mate",epauletteMate:"Epaulette mate",enPassant:"En passant",castling:"Castling",pillsburysMate:"Pillsbury's mate",blindSwineMate:"Blind swine mate",cornerMate:"Corner mate",collinearMove:"Collinear move",killBoxMate:"Kill box mate",balestraMate:"Balestra mate",triangleMate:"Triangle mate",morphysMate:"Morphy's mate",swallowstailMate:"Swallow's tail mate",vukovicMate:"Vukovic mate"};
 const themeName=t=>THEME_NAME[t]||t.replace(/([A-Z])/g," $1").toLowerCase();
 /* Puzzle mistakes, for the teacher's insight. Recorded once per puzzle, on the first attempt.
    S.pm = { n:[tries, clean, hints, solutions], th:{theme:[tries, clean]}, miss:[[level, index, how, day]] }
@@ -1509,7 +1629,7 @@ function afterPlevel(){
     const uci=mv.from+mv.to+(mv.promotion||""),tok=LVS;LVS.state="think";LVS.checking=1;render();
     const wrong=a=>{g.undo();LVS.checking=0;LVS.miss=true;LVS.wrongs=(LVS.wrongs||0)+1;LVS.state="no";LVS.bad=[mv.from,mv.to];LVS.last=[];sfx("wrong");lvRefute(fenBefore,uci,a,tok);render();const pz=list[LVS.k];if(["plevel","wdrill"].includes(route()))coachMistake(fenBefore,uci,{src:"pz",where:"puzzle",themes:themesOf(pz).map(themeName),hl:LVS.hl||0,record:!tok.replay,shouldRecord:()=>!tok.mkDone,onRecord:()=>{tok.mkDone=true}},a)};
     lvAnalyse(fenBefore,uci).then(a=>{if(LVS!==tok)return;
-      if(a&&a.cpLoss<=100&&a.after>=300){LVS.checking=0;moveSound(mv,g);LVS.anim=[mv.from,mv.to];LVS.last=[mv.from,mv.to];LVS.bad=[];LVS.ply=LVS.moves.length;
+      if(a&&a.cpLoss<=100&&(a.after>=300||(themesOf(list[LVS.k]).includes("savePiece")&&a.cpLoss<=80))){LVS.checking=0;moveSound(mv,g);LVS.anim=[mv.from,mv.to];LVS.last=[mv.from,mv.to];LVS.bad=[];LVS.ply=LVS.moves.length;
         coachSay("That is not the move I had in mind, but it wins too. Well done!",false);return lvSolved()}
       wrong(a)}).catch(()=>{if(LVS===tok)wrong(null)})}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=LVS.promo;LVS.promo=null;lvUser({...p,promotion:b.dataset.promo})});
@@ -1624,8 +1744,12 @@ function testPuzzleQ(p){const g=new Chess(p[1]),mv=p[2].split(" ");
   if(pick.length<3)return null;
   const o=shuffle([right.san,...pick]);
   return {kind:"pz",fen:g.fen(),last:[op.from,op.to],color:g.turn(),o,a:o.indexOf(right.san),rating:p[3]}}
+// Knowledge questions the student has not seen yet come first; once the whole tier has been seen, the list starts again.
+function pickKnowledge(tier){const seen=(S.tseen=S.tseen||{})[tier]=(S.tseen[tier]||[]).filter(i=>i<QBANK[tier].length);
+  let fresh=QBANK[tier].map((q,i)=>i).filter(i=>!seen.includes(i));if(fresh.length<3){seen.length=0;fresh=QBANK[tier].map((q,i)=>i)}
+  const pick=shuffle(fresh).slice(0,3);seen.push(...pick);save();return pick.map(i=>QBANK[tier][i])}
 function buildTest(){const tier=testTier(),L=lvState().unlocked,max=LVD.length;
-  const kq=shuffle(QBANK[tier]).slice(0,3).map(q=>{const o=shuffle(q.o);return {kind:"q",q:q.q,o,a:o.indexOf(q.o[q.a])}});
+  const kq=pickKnowledge(tier).map(q=>{const o=shuffle(q.o);return {kind:"q",q:q.q,o,a:o.indexOf(q.o[q.a])}});
   const start=Math.max(1,Math.min(L,max-6)),pq=[];
   for(let l=start;l<=max&&pq.length<TEST_N-3;l++){for(const p of shuffle(LVD[l-1])){const q=testPuzzleQ(p);if(q){pq.push(q);break}}}
   return {tier,level:L,qs:[...kq,...pq]}}

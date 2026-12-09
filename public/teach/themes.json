@@ -599,6 +599,28 @@
         ]
       }
     },
+    "savePiece": {
+      "name": "Save your piece",
+      "rank": 51,
+      "what": "Your piece is attacked. Move it to a square where it is safe.",
+      "spot": "After every enemy move ask: which of my pieces is attacked now? Is it protected well enough?",
+      "remember": "Attacked piece? Move it to safety first.",
+      "why": "Your piece was attacked and would have been lost. Moving it to a safe square keeps your material.",
+      "steps": [
+        "Look at your opponent's last move. What does it attack?",
+        "Find every square your piece can go to.",
+        "Pick a square no enemy piece can attack, then move."
+      ],
+      "ex": {
+        "id": "sv-tZGF7",
+        "rating": 559,
+        "fen": "rn4k1/pp2rppp/2pNb3/4P3/8/3B1N2/PPP2bPP/2KR1R2 b - - 1 15",
+        "color": "b",
+        "moves": [
+          "f2c5"
+        ]
+      }
+    },
     "trappedPiece": {
       "name": "Trapped piece",
       "rank": 31,
