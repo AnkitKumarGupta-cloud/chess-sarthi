@@ -230,6 +230,7 @@ const UI_ICONS={
  trend:'<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',
  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
  star:'<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+ snow:'<path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/>',
  medal:'<circle cx="12" cy="14" r="6"/><path d="M8.2 9.3 5 2h4l3 6 3-6h4l-3.2 7.3"/><path d="m12 11.5.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>'};
 {const fy=document.getElementById("footYear");if(fy)fy.textContent=new Date().getFullYear()}
 const ico=(k,c="")=>`<svg class="ic${c?" "+c:""}" viewBox="0 0 24 24" aria-hidden="true">${UI_ICONS[k]||""}</svg>`;
@@ -259,12 +260,14 @@ const dayKey=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart
 const totalXP=()=>points()+(bestTest()||0)*5+Object.keys(S.practice||{}).length*10+Object.values((S.lv||{}).done||{}).reduce((a,d)=>a+d.stars*10,0);
 function rankOf(xp){let i=0;RANKS.forEach((r,j)=>{if(xp>=r.xp)i=j});const cur=RANKS[i],nxt=RANKS[i+1];return{cur,nxt,i,pct:nxt?Math.round((xp-cur.xp)/(nxt.xp-cur.xp)*100):100}}
 const todayXP=()=>(S.days&&S.days[dayKey()])||0;
-function streak(){const d=S.days||{};let n=0;const t=new Date();if(!d[dayKey(t)])t.setDate(t.getDate()-1);while(d[dayKey(t)]){n++;t.setDate(t.getDate()-1)}return n}
+/* streak() counts days in a row, with one missed day a week covered by a freeze (streakInfo in engage.js) */
+function streak(){return streakInfo().n}
 function award(x){if(!x)return;S.days=S.days||{};const k=dayKey(),before=S.days[k]||0;S.days[k]=before+x;
   {const rk=rankOf(totalXP());if(S.rankSeen==null)S.rankSeen=rk.i;else if(rk.i>S.rankSeen){S.rankSeen=rk.i;celebrate("medal",`You're now a ${rk.cur.n}!`,"New rank unlocked. Keep learning!")}}
   save();
   const p=document.createElement("div");p.className="xppop";p.textContent="+"+x+" XP";document.body.appendChild(p);setTimeout(()=>p.remove(),1600);
-  if(before<DAILY_GOAL&&before+x>=DAILY_GOAL)setTimeout(()=>toast("Daily goal done! Streak: "+streak()+" day"+(streak()===1?"":"s")),900)}
+  if(before<DAILY_GOAL&&before+x>=DAILY_GOAL)setTimeout(()=>toast("Daily goal done! Streak: "+streak()+" day"+(streak()===1?"":"s")),900);
+  setTimeout(()=>bdgCheck(),1200)}
 function week(){const out=[],t=new Date();t.setDate(t.getDate()-6);for(let i=0;i<7;i++){out.push({k:dayKey(t),d:t.toLocaleDateString([], {weekday:"narrow"}),xp:(S.days||{})[dayKey(t)]||0,today:i===6});t.setDate(t.getDate()+1)}return out}
 const ring=(pct,size=56,stroke=6)=>{const r=(size-stroke)/2,c=2*Math.PI*r;return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke-width="${stroke}" class="ring-bg"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke-width="${stroke}" class="ring-fg" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-Math.min(1,pct/100))}" transform="rotate(-90 ${size/2} ${size/2})"/></svg>`};
 
@@ -277,7 +280,7 @@ function vHome(){
   const lu=lvState().unlocked,lstage=(LV_STAGES.find(([,x,y])=>lu>=x&&lu<=y)||LV_STAGES[LV_STAGES.length-1])[0];
   const next=isStudent()&&!p0().firstGame&&(p0().learn||!lvSolvedCount())?basNextStep():null;
   return `<section class="hello view">
-    <div><div class="eyebrow">${greet}${name?", "+esc(name):""}</div><h1>${st?`You're on a ${st}-day streak. Keep it going!`:"Let's learn one chess idea today."}</h1></div>
+    <div><div class="eyebrow">${greet}${name?", "+esc(name):""}</div><h1>${st?(isStudent()&&streakInfo().savedYesterday&&!tx?`A streak freeze saved your ${st}-day streak. Play today to keep it!`:`You're on a ${st}-day streak. Keep it going!`):"Let's learn one chess idea today."}</h1></div>
     <div class="hello-chips"><span class="hchip streak${tx>0?" lit":""}" title="Days in a row you practised">${ico("flame")}<b>${st}</b> day streak</span><span class="hchip xp" title="Total experience points">${ico("bolt")}<b>${xp}</b> XP</span><span class="hchip rank" title="Your rank"><b>${rk.cur.g}</b> ${rk.cur.n}</span></div>
   </section>
   <section class="bento view"><div class="b-col b-main">
@@ -288,6 +291,8 @@ function vHome(){
       <div class="row" style="margin-top:auto"><a class="btn big" href="#puzzles">▶ ${lvSolvedCount()?"Continue puzzles":"Start puzzles"}</a></div>
       <div class="tile-art" aria-hidden="true">♞</div>
     </article>`}
+    ${isStudent()?`<div class="b-pair b-engage">${d3Tile()}${rushTile()}</div>`:""}
+    <div id="studentChallenges" class="stack"></div>
     <div id="studentAssignments"></div>
     ${isStudent()&&"serviceWorker" in navigator?`<article class="tile t-row"><span class="scan-i">${ico("download")}</span><div class="t-row-txt"><h3>Offline practice</h3><p class="li-m">Save the chess engine on this device. Progress syncs when you reconnect.</p><span class="li-m" id="dlPracticeStatus" role="status"></span></div><button class="btn ghost" id="dlPractice">Save for offline</button></article>`:""}
     ${isStudent()?`<article class="tile t-row"><span class="scan-i">${ico("repeat")}</span><div class="t-row-txt"><h3>Daily review</h3><p class="li-m">Tricky puzzles, one opening and one mistake from a game.</p></div><a class="btn ghost" href="#review">Open review</a></article>`:""}
@@ -332,7 +337,7 @@ function vHome(){
   </section>`;
 }
 function afterHome(){
-  if(isStudent())loadStudentAssignments();
+  if(isStudent()){loadStudentAssignments();loadStudentChallenges();bdgCheck()}
   const download=$("#dlPractice");
   if(download)download.onclick=async()=>{
     const status=$("#dlPracticeStatus");download.disabled=true;
@@ -720,7 +725,7 @@ function worldScene(wi,from,to,st){
 function vPuzzles(){
   const st=lvState(),total=LVD?LVD.length:115,cur=Math.min(st.unlocked,total),done=Object.keys(st.done).length,stars=Object.values(st.done).reduce((a,d)=>a+d.stars,0);
   const ranges=LV_STAGES.map(([,a,b])=>[a,Math.min(b,total)]).filter(r=>r[0]<=total);
-  return `<div class="pmap view">${ranges.map((r,i)=>worldScene(i,r[0],r[1],st)).reverse().join("")}
+  return `${isStudent()?`<div class="pz-quick view"><a class="chip" href="#wdrill?t=daily">${ico("target")} Daily 3${d3Done()?" ✓":""}</a><a class="chip" href="#rush">${ico("bolt")} Puzzle Rush${egState().rush.best?` · best ${egState().rush.best}`:""}</a></div>`:""}<div class="pmap view">${ranges.map((r,i)=>worldScene(i,r[0],r[1],st)).reverse().join("")}
     </div>
   <div class="pbar" data-sec="puzzles"><div class="pbar-l"><span class="pbar-lv">Level ${cur}</span><span class="li-m">${WORLDS[ranges.findIndex(r=>cur>=r[0]&&cur<=r[1])]?.name||""} · ${done}/${total} done · ${stars} ★ · Your rating ${prState().r}</span></div>
     <button class="pbar-go" data-lv="${cur}">${done?"Solve puzzles":"Start puzzles"}</button></div>`;
@@ -746,7 +751,7 @@ function lvParam(){const m=location.hash.match(/[?&]l=(\d+)/);return m?+m[1]:lvS
 function lvPart(l){const saved=lvState().part?.[l]||{};
   return LVD[l-1].map(([id],i)=>saved[id]??saved[i]??null)}
 function lvOpen(l,k){atRecord();const p=lvList(l)[k];const prev=LVS&&LVS.l===l?LVS.res:l===0?DRILL.list.map(()=>null):lvPart(l);
-  const replay=!!prev[k]||l>0&&!!lvState().done[l];
+  const replay=!!prev[k]||l>0&&!!lvState().done[l]||l===0&&!!DRILL&&DRILL.t==="daily"&&!!DRILL.paid;
   LVS={l,k,res:prev,g:new Chess(p[1]),moves:p[2].split(" "),ply:0,sel:null,state:"think",msg:"",last:[],bad:[],hint:null,promo:null,anim:null,miss:false,shown:false,hinted:false,wrongs:0};
   if(replay){LVS.replay=true;LVS.atDone=true}
   LVS.color=LVS.g.turn()==="w"?"b":"w";const tok=LVS;
@@ -757,7 +762,7 @@ function lvPlay(u){const mv=LVS.g.move({from:u.slice(0,2),to:u.slice(2,4),promot
    Starts at 600 (level 1 puzzles are rated about 500). Moves faster for the first puzzles, then settles. */
 const PR_START=600;
 const prState=()=>{S.pr=S.pr||{r:PR_START,n:0,seen:{},hist:[]};return S.pr};
-const THEME_NAME={mateIn1:"Mate in 1",mateIn2:"Mate in 2",mateIn3:"Mate in 3",mateIn4:"Mate in 4",mateIn5:"Mate in 5+",fork:"Fork",pin:"Pin",skewer:"Skewer",sacrifice:"Sacrifice",attraction:"Attraction",deflection:"Deflection",discoveredAttack:"Discovered attack",discoveredCheck:"Discovered check",doubleCheck:"Double check",backRankMate:"Back-rank mate",hangingPiece:"Hanging piece",savePiece:"Save your piece",trappedPiece:"Trapped piece",clearance:"Clearance",quietMove:"Quiet move",defensiveMove:"Defensive move",advancedPawn:"Advanced pawn",promotion:"Promotion",exposedKing:"Exposed king",kingsideAttack:"Kingside attack",queensideAttack:"Queenside attack",attackingF2F7:"Attack on f2/f7",intermezzo:"In-between move",capturingDefender:"Remove the defender",zugzwang:"Zugzwang",xRayAttack:"X-ray",interference:"Interference",rookEndgame:"Rook endgame",pawnEndgame:"Pawn endgame",queenEndgame:"Queen endgame",bishopEndgame:"Bishop endgame",knightEndgame:"Knight endgame",queenRookEndgame:"Queen & rook endgame",anastasiaMate:"Anastasia's mate",arabianMate:"Arabian mate",smotheredMate:"Smothered mate",hookMate:"Hook mate",bodenMate:"Boden's mate",doubleBishopMate:"Two-bishop mate",dovetailMate:"Dovetail mate",operaMate:"Opera mate",epauletteMate:"Epaulette mate",enPassant:"En passant",castling:"Castling",pillsburysMate:"Pillsbury's mate",blindSwineMate:"Blind swine mate",cornerMate:"Corner mate",collinearMove:"Collinear move",killBoxMate:"Kill box mate",balestraMate:"Balestra mate",triangleMate:"Triangle mate",morphysMate:"Morphy's mate",swallowstailMate:"Swallow's tail mate",vukovicMate:"Vukovic mate"};
+const THEME_NAME={daily:"Daily 3",mateIn1:"Mate in 1",mateIn2:"Mate in 2",mateIn3:"Mate in 3",mateIn4:"Mate in 4",mateIn5:"Mate in 5+",fork:"Fork",pin:"Pin",skewer:"Skewer",sacrifice:"Sacrifice",attraction:"Attraction",deflection:"Deflection",discoveredAttack:"Discovered attack",discoveredCheck:"Discovered check",doubleCheck:"Double check",backRankMate:"Back-rank mate",hangingPiece:"Hanging piece",savePiece:"Save your piece",trappedPiece:"Trapped piece",clearance:"Clearance",quietMove:"Quiet move",defensiveMove:"Defensive move",advancedPawn:"Advanced pawn",promotion:"Promotion",exposedKing:"Exposed king",kingsideAttack:"Kingside attack",queensideAttack:"Queenside attack",attackingF2F7:"Attack on f2/f7",intermezzo:"In-between move",capturingDefender:"Remove the defender",zugzwang:"Zugzwang",xRayAttack:"X-ray",interference:"Interference",rookEndgame:"Rook endgame",pawnEndgame:"Pawn endgame",queenEndgame:"Queen endgame",bishopEndgame:"Bishop endgame",knightEndgame:"Knight endgame",queenRookEndgame:"Queen & rook endgame",anastasiaMate:"Anastasia's mate",arabianMate:"Arabian mate",smotheredMate:"Smothered mate",hookMate:"Hook mate",bodenMate:"Boden's mate",doubleBishopMate:"Two-bishop mate",dovetailMate:"Dovetail mate",operaMate:"Opera mate",epauletteMate:"Epaulette mate",enPassant:"En passant",castling:"Castling",pillsburysMate:"Pillsbury's mate",blindSwineMate:"Blind swine mate",cornerMate:"Corner mate",collinearMove:"Collinear move",killBoxMate:"Kill box mate",balestraMate:"Balestra mate",triangleMate:"Triangle mate",morphysMate:"Morphy's mate",swallowstailMate:"Swallow's tail mate",vukovicMate:"Vukovic mate"};
 const themeName=t=>THEME_NAME[t]||t.replace(/([A-Z])/g," $1").toLowerCase();
 /* Puzzle mistakes, for the teacher's insight. Recorded once per puzzle, on the first attempt.
    S.pm = { n:[tries, clean, hints, solutions], th:{theme:[tries, clean]}, miss:[[level, index, how, day]] }
@@ -1163,6 +1168,7 @@ function weakTile(){if(!isStudent())return "";
     <div class="row">${th&&th.steps&&th.ex?`<a class="btn ghost" href="#theme?t=${w.id}">See the lesson</a>`:""}<a class="btn" href="#wdrill?t=${w.id}">Practise 5 puzzles</a></div></article>`}
 // 5 puzzles of one theme near the child's rating, easiest first; ones not seen recently are preferred
 function drillMake(t){const r=prState().r,dr=S.dr=S.dr||{seen:{}},all=[];
+  if(t==="daily")return {t,list:d3Pick(),paid:d3Done(),today:dayKey()};
   if(t==="review"){
     const list=duePuzzleReviews(pmState().miss,p0().review,dayKey(),lvPuz);
     return {t,list,paid:false,today:dayKey()};
@@ -1176,14 +1182,16 @@ function drillMake(t){const r=prState().r,dr=S.dr=S.dr||{seen:{}},all=[];
   save();return {t,list:pick,paid:false}}
 function drillSolved(){if(!DRILL||DRILL.paid||!LVS.res.every(x=>x))return;
   if(opHq("review")==="1"&&DRILL.t!=="review"){const topics=p0().gameReview||={};topics[DRILL.t]=dayKey()}
-  DRILL.paid=true;LVS.dcomplete=true;award(DRILL_BONUS);save();atFlush().then(()=>{AT=null;ATP=null});
+  DRILL.paid=true;LVS.dcomplete=true;
+  if(DRILL.t==="daily"){d3Finish();award(DRILL_BONUS);atFlush().then(()=>{AT=null;ATP=null});celebrate("target","Daily 3 done!",`+${DRILL_BONUS} XP. Come back tomorrow for three new puzzles.`);return}
+  award(DRILL_BONUS);save();atFlush().then(()=>{AT=null;ATP=null});
   celebrate("target","Practice done!",`+${DRILL_BONUS} XP for finishing ${DRILL.list.length} puzzles`)}
 function vWdrill(){
   if(!LVD){lvLoad().then(()=>route()==="wdrill"&&render()).catch(()=>{});return skel("board")}
   if(!isStudent())return `<section class="stack view"><div class="card stack"><h2>Practice is for students</h2><a class="btn" href="#home">Back</a></section>`;
   if(!TCH&&!TCHFAIL)tchLoad().then(()=>route()==="wdrill"&&render()).catch(()=>{});
   const t=(location.hash.match(/[?&]t=([A-Za-z0-9]+)/)||[])[1]||"";
-  if(!DRILL||DRILL.t!==t||t==="review"&&DRILL.today!==dayKey()){atRecord();DRILL=drillMake(t);LVS=null}
+  if(!DRILL||DRILL.t!==t||(t==="review"||t==="daily")&&DRILL.today!==dayKey()){atRecord();DRILL=drillMake(t);LVS=null}
   if(t==="review"&&!DRILL.list.length)return `<section class="card stack"><h2>Review done for today</h2><a class="btn" href="#puzzles">Open puzzles</a></section>`;
   if(t!=="review"&&DRILL.list.length<3)return `<section class="stack view"><a class="ds-back" href="#home">← <span>Back</span></a><div class="card stack"><h2>Not enough puzzles yet</h2><p class="li-m">We don't have enough ${esc(themeName(t))} puzzles to practise. Try the puzzle map instead.</p><a class="btn" href="#puzzles">Open puzzles</a></div></section>`;
   return vPlevel()}
@@ -1224,8 +1232,8 @@ function afterDailyReview(){
 let PAR={state:"idle",data:null,msg:"",ask:false};
 function parLoad(){
   const view=PAR;view.state="loading";
-  Promise.all([liveApi("/attempts?today="+dayKey()),liveApi("/assignments").catch(()=>null)])
-    .then(([progress,assignments])=>{view.data={...progress,assignments:assignments?.assignments??null};view.state="ok"})
+  Promise.all([liveApi("/attempts?today="+dayKey()),liveApi("/assignments").catch(()=>null),liveApi("/challenges?today="+dayKey()).catch(()=>null)])
+    .then(([progress,assignments,challenges])=>{view.data={...progress,assignments:assignments?.assignments??null,challenges:challenges?.challenges||[]};view.state="ok"})
     .catch(e=>{view.state="err";view.msg=e.message})
     .finally(()=>{if(PAR===view&&route()==="progress")render()})
 }
@@ -1254,6 +1262,8 @@ function vProgressParent(){
     <article class="card stack"><h2 class="par-h">Needs practice</h2>
       ${st.weak.length?`<ul class="par-weak">${st.weak.map(x=>`<li><div><b>${esc(nm(x.id))}</b><span class="li-m">missed ${x.fails} of ${x.tries}</span></div><div class="par-bar"><i style="width:${Math.round(x.rate*100)}%"></i></div></li>`).join("")}</ul><p class="li-m">${first} sees these on the Home screen with a short lesson and 5 practice puzzles. You don't need to set anything up.</p>`
         :`<p class="li-m">${st.total>=8?"No weak spots right now. Nice work!":`Nothing to show yet. After ${first} has tried a theme 4 times, we can tell what to practise.`}</p>`}</article>
+    ${(d.challenges||[]).map(c=>chCard(c,false)).join("")}
+    ${badgesCard(sm.badges||[],first)}
     ${mkCard(sm.mk,d.student.name.split(" ")[0],false)}
     ${st.recent.length?`<article class="card stack"><h2 class="par-h">Recent puzzles</h2><ul class="par-rec">${st.recent.map(x=>`<li><span class="par-ok ${x.ok?"yes":"no"}">${x.ok?"First try":"Missed"}</span><span>${esc(nm(x.themes[0]))}</span><span class="li-m">${x.secs}s</span></li>`).join("")}</ul></article>`:""}
     ${d.games?`<article class="card stack"><h2 class="par-h">Game doctor</h2><p class="li-m">${first} has checked ${d.games} game${d.games>1?"s":""}. The mistakes found are part of the practice above.</p></article>`:""}
@@ -1579,7 +1589,7 @@ function vPlevel(){
   if(!LVS||LVS.l!==l){atRecord();if(D){LVS=null;lvOpen(0,0)}else{const part=lvPart(l),first=Math.max(0,part.findIndex(x=>!x));LVS=null;lvOpen(l,first)}}
   const p=list[LVS.k],s=LVS.state,col=LVS.color==="w"?"White":"Black";
   let stat="",scls="";
-  if(LVS.dcomplete){stat=`<b>Practice done!</b> +${DRILL_BONUS} XP for finishing`;scls="ok"}
+  if(LVS.dcomplete){stat=D&&D.t==="daily"?`<b>Daily 3 done!</b> +${DRILL_BONUS} XP`:`<b>Practice done!</b> +${DRILL_BONUS} XP for finishing`;scls="ok"}
   else if(LVS.complete){stat=`<b>Level ${l} complete!</b> ${starsHtml(LVS.complete)}`;scls="ok"}
   else if(s==="ok"){const rd=LVS.rd,rt=rd!=null?` · Your rating ${prState().r} <span class="rd ${rd>=0?"up":"down"}">${rd>=0?"+":""}${rd}</span>`:"";stat=(LVS.res[LVS.k]==="ok"?(LVS.replay?"<b>Correct!</b>":"<b>Correct!</b> +5 XP"):"<b>Solved.</b> Next time, first try!")+rt;scls="ok"}
   else if(s==="no"){stat=LVS.show?lvShowStat():"Not quite. Try another move!";scls="no"}
@@ -1592,7 +1602,7 @@ function vPlevel(){
     ${LVS.promo?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(x=>`<button class="chip" data-promo="${x}" aria-label="${NAMES[x]}"><i class="pc inline ${LVS.color} pk-${x}" aria-hidden="true"></i> ${NAMES[x]}</button>`).join("")}</div>`:""}</div>
   <aside class="drill-side">
     <header class="ds-head"><a class="ds-back" href="${D?"#home":"#puzzles"}" aria-label="${D?"Back to home":"Back to puzzles"}">← <span>${D?"Home":"Puzzles"}</span></a><span class="pricon sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3h7z"/></svg></span>
-      <div class="ds-ht"><span class="eyebrow">${D?"Practise this":"Puzzles"}</span><h1>${D?esc(tchTh(D.t)?tchTh(D.t).name:themeName(D.t)):"Level "+l}</h1></div>
+      <div class="ds-ht"><span class="eyebrow">${D?(D.t==="daily"?"Today":"Practise this"):"Puzzles"}</span><h1>${D?esc(tchTh(D.t)?tchTh(D.t).name:themeName(D.t)):"Level "+l}</h1></div>
       <button class="chip sc-sw${scOn()?" on":""}" id="scSw" type="button" aria-pressed="${scOn()}">Think first: ${scOn()?"On":"Off"}</button></header>
     <div class="lvdots" aria-label="Puzzles in this level">${list.map((_,i)=>{const go=lvCanGo(l,i);return `<button type="button" data-lvk="${i}" class="${LVS.res[i]||""}${i===LVS.k?" cur":""}" ${go?"":"disabled"} title="Puzzle ${i+1}${go?"":" (solve the earlier puzzles first)"}" aria-label="Puzzle ${i+1}${LVS.res[i]?", solved":""}${i===LVS.k?", current":""}">${LVS.res[i]==="ok"?"✓":LVS.res[i]==="retry"?"•":i+1}</button>`}).join("")}</div>
     ${LVS.chk&&s==="idle"?scPanel():`<div class="ds-status ${scls}" role="status">${stat}</div>`}
@@ -1955,6 +1965,7 @@ function vProgress(){
       ${PR_SEC_ORDER.map(sid=>{const ts=PR.topics.filter(t=>t.section===sid);return `<tr><td>${esc(PR.sections[sid].title)}</td><td class="num">${ts.reduce((a,t)=>a+prDone(t),0)}/${ts.reduce((a,t)=>a+t.chapters.length,0)}</td></tr>`}).join("")}
       </tbody></table></div>`:""}
   </section>
+  ${isStudent()?`<section class="view">${(bdgCheck(true),badgesCard())}</section>`:""}
   <section class="view">${mkCard(S.mk,"",true)}</section>
   ${S.tests.length?`<section class="card view" style="overflow-x:auto"><h2 style="margin-bottom:8px">Test history</h2><table><thead><tr><th>Date</th><th style="text-align:right">Score</th></tr></thead><tbody>
     ${S.tests.slice().reverse().map(t=>`<tr><td>${new Date(t.at).toLocaleString()}</td><td class="num">${t.score}/${testTotal(t)}${t.tier!=null?` · ${TIERS[t.tier]}`:""}</td></tr>`).join("")}</tbody></table></section>`:""}
@@ -2014,7 +2025,7 @@ async function authCheck(){
 /* ---------- Progress sync (students) ----------
    Progress lives in this browser (S) and is copied to the server a few seconds after any change,
    so the teacher can see it and it follows the student to another phone or computer. */
-const PROG_KEYS=["puzzles","tests","practice","days","lv","pr","pm","sc","p0","mk"];
+const PROG_KEYS=["puzzles","tests","practice","days","lv","pr","pm","sc","p0","mk","eg"];
 let progT=null,progBusy=false,progRevision=null,progLoaded=false;
 const isStudent=()=>AUTH&&AUTH.state==="in"&&AUTH.user&&AUTH.user.role==="student";
 function progQueue(){if(!isStudent()||S.owner!==AUTH.user.username)return;clearTimeout(progT);progT=setTimeout(progPush,3000)}
@@ -2034,7 +2045,8 @@ function progSummary(){const xp=totalXP(),st=lvState(),done=Object.values(st.don
     classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:pmSummary(),lvs:lvSummary(),bs:basicsSummary(),mk:S.mk||null,
     practiceSolved:prAll(),practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,pt:PR?PR.topics.map(t=>[t.id,prDone(t),t.chapters.length]).filter(x=>x[1]>0):undefined,
     tests:S.tests.length,bestTest:bestTest(),lastTest:last?{score:last.score,total:testTotal(last),tier:last.tier!=null?TIERS[last.tier]:"",at:last.at||""}:null,
-    lastActive:days[days.length-1]||"",daysActive:days.length,puzzleRating:prState().r,ratedPuzzles:prState().n}}
+    lastActive:days[days.length-1]||"",daysActive:days.length,puzzleRating:prState().r,ratedPuzzles:prState().n,
+    badges:bdgEarned().map(b=>b.id),rush:egState().rush.best||0,d3:d3Count()}}
 async function progPush(){
   clearTimeout(progT);progT=null;
   if(!isStudent()||S.owner!==AUTH.user.username)return;
@@ -2224,7 +2236,7 @@ function liveHome(root){
     <div class="kpi${now.length?" hot":""}"><b>${now.length}</b><span>Live now</span></div>
   </div>
   <div class="row" style="justify-content:space-between">
-    <div class="seg adm-tabs" role="tablist">${[["classes","Classes"],["students","Students"],["assignments","Assignments"],["share","Share & backup"]].map(([k,t])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${t}</button>`).join("")}</div>
+    <div class="seg adm-tabs" role="tablist">${[["classes","Classes"],["students","Students"],["assignments","Assignments"],["challenges","Challenges"],["share","Share & backup"]].map(([k,t])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${t}</button>`).join("")}</div>
     <button class="btn ghost sm" id="lvRefresh">Refresh</button></div>
   <datalist id="lvBatches">${batches.map(b=>`<option value="${esc(b)}">`).join("")}</datalist>
   ${tab==="classes"?`${!LV.recReady?`<p class="li-m">Recording is off for now, so classes are not saved to watch later. Live classes work normally.</p>`:""}
@@ -2261,6 +2273,7 @@ function liveHome(root){
     <label class="fld" id="lvAssignLevel" hidden>Puzzle level <input name="level" type="number" value="1" min="1" max="115"></label>
     <button class="btn" type="submit">Assign to batch</button><p role="status" id="lvAssignMsg"></p>
   </form><div class="stack" id="assignmentList" aria-live="polite"></div>`
+  :tab==="challenges"?chForm()
   :`
   <section class="card stack"><h2>Trial students</h2><p class="li-m">Use Copy trial invite on an upcoming class. The link is only for that class and expires automatically.</p></section>
   <section class="card stack"><h2>Backup</h2><p class="li-m">Saves a copy of all accounts, classes and student progress to this computer. Do this once a week.</p>
@@ -2280,6 +2293,7 @@ function liveHome(root){
       liveHome(root);$("#lvTitle")?.focus();
     });
     if($("#lvEditCancel"))$("#lvEditCancel").onclick=()=>{LV.edit=null;liveHome(root)};
+    chTeacherBind(root);
     const form=root.querySelector("#lvAssign");
     if(form){
       loadTeacherAssignments(root);
@@ -2705,7 +2719,7 @@ function afterAnalysis(){const R=ANA,g=R.g,live=!R.promo&&!g.game_over();
   window.__anaKey=e=>{if(route()!=="analysis"||(e.target.closest&&e.target.closest("input,textarea")))return;
     if(e.key==="ArrowLeft"){const b=$("#anaUndo");if(b)b.click()}else if(e.key==="ArrowRight"){const b=$("#anaRedo");if(b)b.click()}};
   document.addEventListener("keydown",window.__anaKey)}
-const VIEWS={analysis:[vAnalysis,afterAnalysis],basics:[vBasics,afterBasics],plevel:[vPlevel,afterPlevel],classic:[vClassic,afterClassic],practice:[vPractice,afterPractice],drill:[vDrill,afterDrill],live:[vLive,afterLive],home:[vHome,afterHome],puzzles:[vPuzzles,afterPuzzles],tests:[vTests,afterTests],progress:[vProgress,afterProgress],openings:[vOpenings,afterOpenings],opening:[vOpening,afterOpening],ofam:[vOfam,afterOfam],theme:[vTheme,afterTheme],wdrill:[vWdrill,afterPlevel],doctor:[vDoctor,afterDoctor],tourney:[vTourney,afterTourney],review:[vDailyReview,afterDailyReview]};
+const VIEWS={rush:[vRush,afterRush],analysis:[vAnalysis,afterAnalysis],basics:[vBasics,afterBasics],plevel:[vPlevel,afterPlevel],classic:[vClassic,afterClassic],practice:[vPractice,afterPractice],drill:[vDrill,afterDrill],live:[vLive,afterLive],home:[vHome,afterHome],puzzles:[vPuzzles,afterPuzzles],tests:[vTests,afterTests],progress:[vProgress,afterProgress],openings:[vOpenings,afterOpenings],opening:[vOpening,afterOpening],ofam:[vOfam,afterOfam],theme:[vTheme,afterTheme],wdrill:[vWdrill,afterPlevel],doctor:[vDoctor,afterDoctor],tourney:[vTourney,afterTourney],review:[vDailyReview,afterDailyReview]};
 function route(){const h=(location.hash||"#home").slice(1).split("?")[0];return VIEWS[h]?h:"home"}
 function render(){
   document.body.classList.toggle("gated",AUTH.state!=="in"&&AUTH.state!=="guest");renderWho();
@@ -2728,7 +2742,7 @@ function render(){
     const id=LN_LEGACY[step]||step;
     if(lnStage(id)){BAS.tok++;BAS.mode="ln";const done=lnStars()[id]||[],s=lnStage(id);LNS={v:"play",id,i:Math.max(0,s.lv.findIndex((_,j)=>!done[j]))};lnLoad()}
   }
-  const catalog=({puzzles:["levels",lvLoad,()=>LVD],plevel:["levels",lvLoad,()=>LVD],wdrill:["levels",lvLoad,()=>LVD],review:["levels",lvLoad,()=>LVD],tests:["levels",lvLoad,()=>LVD],practice:["practice",prLoad,()=>PR],drill:["practice",prLoad,()=>PR],
+  const catalog=({puzzles:["levels",lvLoad,()=>LVD],plevel:["levels",lvLoad,()=>LVD],wdrill:["levels",lvLoad,()=>LVD],rush:["levels",lvLoad,()=>LVD],review:["levels",lvLoad,()=>LVD],tests:["levels",lvLoad,()=>LVD],practice:["practice",prLoad,()=>PR],drill:["practice",prLoad,()=>PR],
     openings:["openings",()=>opLoad(false),()=>OPG],ofam:["openings",()=>opLoad(true),()=>OPG&&OPA],opening:["openings",()=>opLoad(!opHq("id")),()=>OPG&&(opHq("id")||OPA)]})[r];
   if(catalog&&!catalog[2]()){
     const [name,load]=catalog,root=$("#app");
@@ -2742,7 +2756,7 @@ function render(){
     return;
   }
   const [v,a]=VIEWS[r];$("#app").innerHTML=v();a&&a();boardKeyboard(previous);
-  const tab=r==="review"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="doctor"||r==="analysis")?"puzzles":r;
+  const tab=r==="review"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="rush"||r==="doctor"||r==="analysis")?"puzzles":r;
   document.querySelectorAll("#tabs a").forEach(x=>{if(x.getAttribute("href")==="#"+tab)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
   $("#tabs a[href='#basics']").onclick=r==="basics"&&location.hash==="#basics"?e=>{e.preventDefault();basGo("menu");window.scrollTo(0,0)}:null;
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>location.hash=b.dataset.go);

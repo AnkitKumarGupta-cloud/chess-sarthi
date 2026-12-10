@@ -191,6 +191,33 @@ assert.equal((await call("progress", { method: "DELETE", query: { x: "assignment
 assert.equal((await call("progress", { query: { x: "assignments" }, auth: P })).assignments[0].status, "done");
 assert.equal((await call("progress", { query: { x: "assignments", student: "elsewhere" }, auth: P })).status, 403);
 
+// Class challenges: the teacher runs one for a batch; classmates see first names and scores worked out from saved progress.
+const today = new Date().toISOString().slice(0, 10);
+const challenge = await call("progress", { method: "POST", query: { x: "challenges" }, auth: T,
+  body: { title: "Fork week", batch: "Beginners Saturday", metric: "xp", start: today, days: 7 } });
+assert.equal(challenge.status, 200);
+assert.equal(challenge.challenge.end > today, true);
+assert.equal((await call("progress", { method: "POST", query: { x: "challenges" }, auth: T, body: { title: "x", batch: "Beginners Saturday", metric: "time", start: today, days: 7 } })).status, 400);
+assert.equal((await call("progress", { method: "POST", query: { x: "challenges" }, auth: T, body: { title: "x", batch: "Beginners Saturday", metric: "xp", start: today, days: 30 } })).status, 400);
+assert.equal((await call("progress", { method: "POST", query: { x: "challenges" }, auth: S, body: { title: "x", batch: "Beginners Saturday", metric: "xp", start: today, days: 3 } })).status, 403);
+const seenByStudent = (await call("progress", { query: { x: "challenges", today }, auth: S })).challenges;
+assert.equal(seenByStudent.length, 1);
+const myRow = seenByStudent[0].board.find(r => r.me);
+assert.ok(myRow, "the student finds their own row");
+assert.equal(myRow.name, stu.name.split(" ")[0], "classmates only see first names");
+assert.equal((await call("progress", { query: { x: "challenges", today }, auth: P })).challenges[0].board.some(r => r.me), true);
+assert.equal((await call("progress", { query: { x: "challenges" }, auth: T })).challenges[0].board.length >= 1, true);
+assert.equal((await call("progress", { method: "DELETE", query: { x: "challenges", id: challenge.challenge.id }, auth: S })).status, 403);
+assert.equal((await call("progress", { method: "DELETE", query: { x: "challenges", id: challenge.challenge.id }, auth: T })).status, 200);
+assert.equal((await call("progress", { query: { x: "challenges", today }, auth: S })).challenges.length, 0);
+{
+  const { challengeScore } = await import("../api/_challenges.js");
+  const job = { metric: "xp", start: "2026-12-01", end: "2026-12-07" };
+  assert.equal(challengeScore(job, { days: { "2026-11-30": 50, "2026-12-01": 20, "2026-12-07": 15, "2026-12-08": 99 } }), 35);
+  assert.equal(challengeScore({ ...job, metric: "daily" }, { eg: { d3: { "2026-12-02": 1, "2026-12-09": 1 } } }), 1);
+  assert.equal(challengeScore({ ...job, metric: "puzzles" }, null, { list: [["a", "p1", "fork", 1, 5, 0, "2026-12-02"], ["b", "p1", "fork", 1, 5, 0, "2026-12-03"], ["c", "p2", "pin", 0, 5, 0, "2026-12-03"], ["d", "p3", "pin", 1, 5, 0, "2026-11-20"]] }), 1);
+}
+
 // A series is saved once, including if the teacher retries the same request.
 const orig = new Date(Date.now() + 5 * 60000);
 const schedule = [0, 7, 14].map(days => new Date(+orig + days * 86400000).toISOString());

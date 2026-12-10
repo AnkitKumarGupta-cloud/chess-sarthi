@@ -5,6 +5,7 @@ import games from "./_games.js";
 import tournaments from "./_tournaments.js";
 import reminders from "./_reminders.js";
 import assignments from "./_assignments.js";
+import challenges from "./_challenges.js";
 
 // Student progress, saved so the teacher can see it and so it follows the student to any device.
 //  POST  (student)  { state, summary }  -> saves both
@@ -13,7 +14,7 @@ import assignments from "./_assignments.js";
 //         seen = when the student last opened the app (ms), or null if they never signed in
 // Redis keys: p:<username> = full state, ps:<username> = small summary for the teacher's table.
 const MAX_STATE = 200_000; // bytes of JSON; a very active student is well under this
-const STATE_KEYS = ["puzzles", "tests", "practice", "days", "lv", "pr", "pm", "sc", "p0", "mk"];   // sc = Sathi Check settings (Phase 4); p0 = beginner basics (Phase 0); mk = mistake types
+const STATE_KEYS = ["puzzles", "tests", "practice", "days", "lv", "pr", "pm", "sc", "p0", "mk", "eg"];   // sc = Sathi Check settings (Phase 4); p0 = beginner basics (Phase 0); mk = mistake types; eg = Daily 3, Puzzle Rush, badges
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 const num = (v, max = 1e7) => (Number.isFinite(+v) ? Math.max(0, Math.min(max, Math.round(+v))) : 0);
 const str = (v, n = 40) => (typeof v === "string" ? v.slice(0, n) : "");
@@ -70,6 +71,8 @@ function cleanSummary(s = {}) {
     puzzleRating: s.puzzleRating == null ? null : num(s.puzzleRating, 4000), ratedPuzzles: num(s.ratedPuzzles, 99999),
     insight: cleanInsight(s.insight),
     lvs: cleanLvs(s.lvs), bs: cleanBs(s.bs), mk: cleanMk(s.mk), pt: cleanPt(s.pt),
+    badges: arr(s.badges).slice(0, 40).map((b) => str(b, 24).replace(/[^a-z0-9-]/g, "")).filter(Boolean),
+    rush: num(s.rush, 999), d3: num(s.d3, 9999),
   };
 }
 
@@ -136,7 +139,7 @@ return 'ok'`;
 
 // Vercel's free plan allows 12 serverless functions, so related endpoints share this one.
 // vercel.json rewrites /api/attempts -> /api/progress?x=attempts (the browser still calls /api/attempts).
-const SUB = { attempts, games, tournaments, reminders, assignments };
+const SUB = { attempts, games, tournaments, reminders, assignments, challenges };
 export default function (req, res) {
   const x = req.query && req.query.x;
   return typeof x === "string" && Object.hasOwn(SUB, x) ? SUB[x](req, res) : progressHandler(req, res);

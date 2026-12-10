@@ -52,6 +52,17 @@ function mergeMistakes(a,b){
   return {base,devices,c,r};
 }
 
+// Daily 3 days, Rush scores and badges: keep everything either copy has (badges keep the earliest day).
+function mergeEngage(a,b){
+  const o={d3:{...a.d3,...b.d3},bdg:{...a.bdg,...b.bdg}};
+  for(const [id,day] of Object.entries(a.bdg||{}))if(typeof day==="string"&&(!o.bdg[id]||day<o.bdg[id]))o.bdg[id]=day;
+  const ra=a.rush||{},rb=b.rush||{},runs=new Map();
+  for(const r of [...(ra.last||[]),...(rb.last||[])])if(Array.isArray(r))runs.set(r.join("|"),r);
+  o.rush={best:Math.max(ra.best||0,rb.best||0),n:Math.max(ra.n||0,rb.n||0),last:[...runs.values()].sort((x,y)=>String(x[0]).localeCompare(String(y[0]))).slice(-10)};
+  const pa=a.d3p,pb=b.d3p;o.d3p=(pa?.d||"")>=(pb?.d||"")?pa:pb;if(!o.d3p)delete o.d3p;
+  if(a.bdgInit||b.bdgInit)o.bdgInit=1;
+  return o;
+}
 // Combine two copies of progress without losing anything either has.
 function mergeProgress(a,b,levels){a=a||{};b=b||{};const o={};
   ["puzzles","practice"].forEach(k=>{o[k]=Object.assign({},a[k]||{},b[k]||{})});
@@ -68,6 +79,7 @@ function mergeProgress(a,b,levels){a=a||{};b=b||{};const o={};
     }
   }
   if(a.p0||b.p0)o.p0=mergeBasics(a.p0||{},b.p0||{});
+  if(a.eg||b.eg)o.eg=mergeEngage(a.eg||{},b.eg||{});
   if(a.mk||b.mk)o.mk=mergeMistakes(a.mk,b.mk);
   if(a.sc||b.sc){const x=a.sc||{},y=b.sc||{},latest=(x.updated||0)>(y.updated||0)?x:b.sc||x;o.sc={...latest,n:Math.max(x.n||0,y.n||0)}}
   const pa=a.pr,pb=b.pr;

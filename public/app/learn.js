@@ -152,35 +152,50 @@ const LN_ST=[
   {fen:"2k5/5Q2/8/2K5/8/8/8/8 w - - 0 1",g:"mate2",t:"Checkmate in two moves. The first move is quiet."},
   {fen:"K5k1/8/8/R7/8/8/2R5/8 w - - 0 1",g:"mate2",t:"Checkmate in two moves. The first move is not a check."},
   {fen:"7k/5p1p/1R6/8/R7/8/8/7K w - - 0 1",g:"mate2",t:"Checkmate in two moves. Black has four answers: beat them all."}]},
- {id:"castle",cat:2,pc:"castle",name:"Castling",sub:"King to safety, rook to work",kind:"fen",intro:"Castling moves the king two squares toward a rook, and the rook jumps over it. Not allowed out of, through, or into check.",lv:[
+ {id:"qmate",cat:1,pc:"qm",name:"Queen mate",sub:"King and queen against a lone king",kind:"fen",intro:"With a king and queen you can always checkmate a lone king. Push it to the edge, bring your king close, and watch out for stalemate.",lv:[
+  {fen:"7k/8/6K1/8/8/Q7/8/8 w - - 0 1",g:"mate",t:"Checkmate on the edge. Your king guards the escape squares."},
+  {fen:"8/8/8/8/4Q3/4K3/8/4k3 w - - 0 1",g:"mate",t:"The king is on the edge. Checkmate in one, but don't take away all its moves without check."},
+  {fen:"8/7Q/8/8/8/7K/8/7k w - - 0 1",g:"mate",t:"Only one queen move mates here. Four others are stalemate."},
+  {fen:"8/8/6Q1/8/8/K7/8/k7 w - - 0 1",g:"mate",t:"Checkmate in the corner. Seven moves here are stalemate!"},
+  {fen:"4k3/8/8/4K3/8/8/8/3Q4 w - - 0 1",g:"mate2",t:"Checkmate in two. First bring your king closer: a quiet move."},
+  {fen:"8/8/8/8/8/k7/8/1QK5 w - - 0 1",g:"mate2",t:"Checkmate in two. Box the king in with a quiet queen move, without stalemate."}]},
+ {id:"castle",cat:2,pc:"castle",name:"Castling",sub:"King to safety, rook to work",kind:"fen",intro:"Castling moves the king two squares toward a rook, and the rook jumps over it. Not allowed once the king or that rook has moved, and never out of, through, or into check.",lv:[
   {fen:"4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1",g:"castle",t:"Castle on the short side: move the king two squares right."},
   {fen:"4k3/8/8/8/8/8/PPP5/R3K3 w Q - 0 1",g:"castle",t:"Castle on the long side."},
+  {fen:"4k3/8/8/8/8/8/5PPP/4K2R w - - 0 1",q:1,v:"nocastle",t:"Earlier in this game your king stepped to f1 and came back to e1. Can White castle short now?",a:["Yes, castle short","No, castling is gone"],ok:1,
+   no:"Look again: the king has already moved once.",why:"Once the king has moved, it can never castle again, even after it walks back to e1."},
   {fen:"4k3/8/b7/8/8/8/8/R3K2R w KQ - 0 1",g:"castle",t:"Only one way of castling is allowed here. Find it.",no:"The king may not pass through a square the bishop attacks."},
   {fen:"2r1k3/8/8/8/8/8/8/R3K2R w KQ - 0 1",g:"castle",t:"Castle, but look where the rook on c8 is aiming.",no:"Long castling would put your king on c1, which the rook attacks."},
-  {fen:"5k2/8/8/8/8/8/8/4K2R w K - 0 1",g:"castle check",t:"Castle and give check at the same time."},
   {fen:"2rkr3/2p1p3/8/8/8/8/8/R3K3 w Q - 0 1",g:"castle mate",t:"Checkmate by castling!"}]},
  {id:"ep",cat:2,pc:"p",name:"En passant",sub:"The sneaky pawn capture",kind:"fen",intro:"When a pawn jumps two squares and lands beside your pawn, you may take it as if it moved one. Only on the very next move.",lv:[
   {fen:"4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",g:"ep",t:"Black's pawn just jumped from d7 to d5. Capture it en passant."},
   {fen:"4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1",g:"ep",t:"You play Black. White's pawn jumped to d4. Take it en passant."},
+  {fen:"4k3/8/8/3pP3/8/7P/8/4K3 w - - 0 1",q:1,v:"noep",t:"Black's pawn jumped from d7 to d5 two moves ago. Since then you played h3 and Black moved the king. Can you still take it en passant?",a:["Yes, take on d6","No, the chance has passed"],ok:1,
+   no:"Count the moves: the jump was not Black's last move.",why:"En passant is only allowed on the very next move after the jump. Wait one move and it's gone."},
   {fen:"8/8/8/3pP3/4K3/8/8/k7 w - d6 0 1",g:"ep",t:"The pawn that just jumped gives check! Escape by taking it en passant."},
-  {fen:"4k3/8/8/3pP3/8/8/8/4RK2 w - d6 0 1",g:"ep check",t:"Take en passant and give check with the rook."}]},
+  {fen:"4k3/8/8/3pP3/8/8/8/4RK2 w - d6 0 1",g:"ep check",t:"Take en passant and give check with the rook."},
+  {fen:"k7/2K5/8/Pp6/R7/8/8/8 w - b6 0 1",g:"ep mate",t:"Black's pawn just jumped to b5. Take it en passant and checkmate!"}]},
  {id:"promo",cat:2,pc:"q",name:"Promotion",sub:"A pawn becomes a new piece",kind:"fen",intro:"A pawn that reaches the last row turns into a queen, rook, bishop or knight. Usually a queen, but not always.",lv:[
   {fen:"8/4P3/8/8/8/k7/8/4K3 w - - 0 1",g:"promo q",t:"Promote your pawn to a queen."},
   {fen:"3r4/4P3/8/8/8/k7/8/4K3 w - - 0 1",g:"promo cap",t:"Promote by capturing the rook."},
   {fen:"k7/4P3/8/8/8/8/8/4K3 w - - 0 1",g:"promo check",t:"Promote and give check."},
-  {fen:"8/2q1P1k1/8/8/8/8/8/4K3 w - - 0 1",g:"promo n forkq",t:"Promote to the piece that checks the king and attacks the queen."}]},
+  {fen:"8/2q1P1k1/8/8/8/8/8/4K3 w - - 0 1",g:"promo n forkq",t:"Promote to the piece that checks the king and attacks the queen."},
+  {fen:"8/5P1k/8/6K1/8/8/8/8 w - - 0 1",g:"promo r nostale",t:"Promote, but a queen here would be stalemate. Pick the piece that keeps winning.",no:"Not that piece. A queen is stalemate here; a rook keeps the win."},
+  {fen:"8/5P1R/6k1/4B3/5K2/8/8/8 w - - 0 1",g:"promo n mate",t:"Promote and checkmate at once. A queen won't do it.",no:"That doesn't mate. Which new piece could jump to give check?"}]},
  {id:"stale",cat:2,pc:"stale",name:"Stalemate",sub:"No moves, no check: a draw",kind:"fen",intro:"Stalemate: it's your opponent's turn, they are not in check, and they have no legal move. The game is a draw.",lv:[
   {fen:"k7/8/8/8/8/8/8/2Q2K2 w - - 0 1",g:"draw",t:"Make a stalemate: leave the black king with no moves, without check."},
   {fen:"3K1k2/8/Q7/8/8/8/8/8 w - - 0 1",g:"draw",t:"Make a stalemate with one queen move."},
-  {fen:"7k/5K2/8/1Q6/8/8/8/8 w - - 0 1",g:"mate",t:"Checkmate, and watch out: most queen moves here are stalemate.",no:"Careful: that is a draw by stalemate, not checkmate."},
-  {fen:"k1K5/8/8/8/8/8/8/6Q1 w - - 0 1",g:"mate",t:"Only one move checkmates. Seven other queen moves are stalemate!"},
-  {fen:"8/5P1k/8/6K1/8/8/8/8 w - - 0 1",g:"promo r nostale",t:"Promote, but a queen here would be stalemate. Pick the piece that keeps winning.",no:"Not that piece. A queen is stalemate here; a rook keeps the win."}]}];
+  {fen:"7k/5Q2/6K1/8/8/8/p7/8 b - - 0 1",q:1,v:"notstale",t:"Black to move. The black king has no safe square and is not in check. Is it stalemate?",a:["Yes, it's a draw","No, Black can still move"],ok:1,
+   no:"Look at every black piece, not just the king.",why:"The pawn on a2 can still move, so it isn't stalemate. Stalemate means no legal move for any piece."},
+  {fen:"7k/5K2/8/1Q6/8/8/8/8 w - - 0 1",g:"mate",t:"Checkmate, and watch out: three queen moves here are stalemate.",no:"Careful: that is a draw by stalemate, not checkmate."},
+  {fen:"k1K5/8/8/8/8/8/8/6Q1 w - - 0 1",g:"mate",t:"Only one move checkmates. Seven other moves are stalemate!"},
+  {fen:"8/8/k7/8/8/4q2p/1Q5P/7K w - - 0 1",g:"sacdraw",t:"You're losing: Black has a queen and your king is stuck. Give away your queen with check so any capture leaves you stalemated.",no:"Black doesn't have to take that. Find a check Black can only answer by capturing."}]}];
 const lnStage=id=>LN_ST.find(s=>s.id===id);
 const lnStars=()=>{const p=p0();return p.ln||(p.ln={})};
 const lnStageStars=s=>(lnStars()[s.id]||[]).slice(0,s.lv.length).reduce((a,v)=>a+(v||0),0);
 const lnTotal=()=>LN_ST.reduce((a,s)=>a+lnStageStars(s),0),lnMax=()=>LN_ST.reduce((a,s)=>a+s.lv.length*3,0);
 const lnDone=s=>(lnStars()[s.id]||[]).filter(Boolean).length>=s.lv.length;
-const LN_ICON={x:"⚔",check:"+",shield:"⛨",crown:"#",crown2:"##",castle:"O-O",stale:"½"};
+const LN_ICON={x:"⚔",check:"+",shield:"⛨",crown:"#",crown2:"##",castle:"O-O",stale:"½",qm:"♛#"};
 const lnIcon=s=>"kqrbnp".includes(s.pc)&&s.pc.length===1?`<span class="pc w pk-${s.pc}"></span>`:`<span class="ln-glyph">${LN_ICON[s.pc]||"?"}</span>`;
 
 /* ---------- position goals (same rules as test/learn.test.mjs) ---------- */
@@ -190,7 +205,7 @@ function lnCheckers(g){const B=lnBoardMap(g),me=g.turn(),them=me==="w"?"b":"w",k
   return Object.keys(B).filter(s=>B[s][0]===them&&lAtt(B[s][1].toLowerCase(),them,s,B).includes(k))}
 function lnGoal(lv,before,m,after){const t=lv.g.split(" "),k=t[0],has=x=>t.slice(1).includes(x),f=m.flags;
   let ok=k==="mate"?after.in_checkmate():k==="check"?after.in_check():k==="draw"?after.in_stalemate():k==="castle"?/[kq]/.test(f):
-    k==="ep"?f.includes("e"):k==="promo"?!!m.promotion&&(!t.some(x=>/^[qrbn]$/.test(x))||has(m.promotion)):k==="escape"?before.in_check():false;
+    k==="ep"?f.includes("e"):k==="sacdraw"?lnSacOk(after):k==="promo"?!!m.promotion&&(!t.some(x=>/^[qrbn]$/.test(x))||has(m.promotion)):k==="escape"?before.in_check():false;
   if(!ok)return false;
   if(has("mate")&&!after.in_checkmate())return false;
   if(has("check")&&!after.in_check())return false;
@@ -204,12 +219,15 @@ function lnGoal(lv,before,m,after){const t=lv.g.split(" "),k=t[0],has=x=>t.slice
   if(has("forkq")){const B=lnBoardMap(after),them=after.turn();if(!lAtt(m.promotion||m.piece,m.color,m.to,B).some(s=>B[s]===them+"Q"))return false}
   if(has("keepq")&&replies().some(r=>r.captured==="q"))return false;
   return true}
+/* stalemate rescue: after the move Black is in check and every answer leaves the mover stalemated */
+function lnSacOk(after){if(!after.in_check())return false;const rs=after.moves({verbose:true});if(!rs.length)return false;
+  return rs.every(r=>{after.move(r);const x=after.in_stalemate();after.undo();return x})}
 const lnMates=g=>g.moves({verbose:true}).filter(m=>{g.move(m);const x=g.in_checkmate();g.undo();return x});
 /* mate in two: after the first move, does every Black answer leave a mate in one? */
 function lnMate2Ok(g){if(g.in_checkmate()||g.in_stalemate())return false;
   for(const r of g.moves({verbose:true})){g.move(r);const ok=lnMates(g).length>0;g.undo();if(!ok)return false}return true}
 function lnBestReply(g){let best=null;for(const r of g.moves({verbose:true})){g.move(r);const n=lnMates(g).length;g.undo();if(!best||n<best.n||n===best.n&&r.piece==="k")best={r,n}}return best&&best.r}
-function lnSolutions(lv,g){if(lv.g==="mate2"){return g.moves({verbose:true}).filter(m=>{g.move(m);const ok=lnMate2Ok(g);g.undo();return ok})}
+function lnSolutions(lv,g){if(lv.q)return [];if(lv.g==="mate2"){return g.moves({verbose:true}).filter(m=>{g.move(m);const ok=lnMate2Ok(g);g.undo();return ok})}
   return g.moves({verbose:true}).filter(m=>{const b=new Chess(g.fen());const a=new Chess(g.fen());a.move(m);return lnGoal(lv,b,m,a)})}
 const lnName=t=>({p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"})[t];
 /* Why a wrong move failed, in plain words */
@@ -228,6 +246,7 @@ function lnWhy(lv,before,m,after){const t=lv.g.split(" "),k=t[0],has=x=>t.includ
     if(has("double"))return "Only one piece is giving check. Find the move where two pieces check together.";if(has("forkq"))return "Check, but the queen isn't attacked too.";}
   if(k==="escape"){if(has("cap"))return "Out of check, but you can do better: capture the attacker.";if(has("block"))return "Put a piece in the way of the check.";
     if(has("keepq"))return "Your king is safe, but now Black takes your queen.";}
+  if(k==="sacdraw")return after.in_check()?"Check, but Black can step out of it instead of taking.":"Black doesn't have to take that. Find a check Black can only answer by capturing.";
   if(k==="draw"){if(after.in_checkmate())return "That's checkmate! Here we want stalemate.";if(after.in_check())return "That's check, not stalemate.";
     const r=rs[0];return r?`Black can still move: ${r.san}.`:"Not quite.";}
   if(k==="castle")return /[kq]/.test(m.flags)?(has("check")?"That castles, but gives no check.":"Castling that way isn't the answer here."):"That isn't castling. Move the king two squares toward a rook.";
@@ -239,9 +258,9 @@ function lnWhy(lv,before,m,after){const t=lv.g.split(" "),k=t[0],has=x=>t.includ
 let LNS={v:"map",id:"",i:0};
 function lnOpen(id,i){const s=lnStage(id);if(!s)return;BAS.tok++;BAS.mode="ln";const done=lnStars()[id]||[];
   LNS={v:"play",id,i:i!=null?i:Math.max(0,s.lv.findIndex((_,j)=>!done[j]))};if(LNS.i<0)LNS.i=0;lnLoad();render();window.scrollTo(0,0)}
-function lnLoad(){const s=lnStage(LNS.id),L=s.lv[LNS.i];Object.assign(LNS,{seq:(LNS.seq||0)+1,fin:null,msg:"",hint:0,miss:0,moves:0,hist:[],sel:"",lock:false,anim:null,gone:null,pop:"",arrow:null,warn:[],last:[],promo:null,phase:0});
+function lnLoad(){const s=lnStage(LNS.id),L=s.lv[LNS.i];Object.assign(LNS,{seq:(LNS.seq||0)+1,fin:null,msg:"",hint:0,miss:0,moves:0,hist:[],sel:"",lock:false,anim:null,gone:null,pop:"",arrow:null,warn:[],last:[],promo:null,phase:0,picked:[]});
   if(s.kind==="go"){LNS.st=lParse(L);LNS.par=lSolve(LNS.st,30).par;LNS.B=lnGoBoard(LNS.st);LNS.flip=false}
-  else{LNS.g=new Chess(L.fen);LNS.B=lnBoardMap(LNS.g);LNS.flip=LNS.g.turn()==="b";LNS.me=LNS.g.turn()}}
+  else{LNS.g=new Chess(L.fen);LNS.B=lnBoardMap(LNS.g);LNS.flip=!L.q&&LNS.g.turn()==="b";LNS.me=LNS.g.turn()}}
 function lnGoBoard(st){const B={};Object.entries(st.en).forEach(([s,t])=>B[s]="b"+t.toUpperCase());B[st.at]="w"+st.t.toUpperCase();return B}
 function lnLater(fn,ms){const k=BAS.tok,me=LNS,q=LNS.seq;setTimeout(()=>{if(k===BAS.tok&&me===LNS&&q===LNS.seq&&BAS.mode==="ln"&&route()==="basics")fn()},ms)}
 function lnSave(stars){const a=lnStars()[LNS.id]||(lnStars()[LNS.id]=[]);if(stars>(a[LNS.i]||0))a[LNS.i]=stars;save()}
@@ -288,7 +307,7 @@ function lnGoUndo(){const h=LNS.hist.pop();if(!h)return;const before={...LNS.B};
 
 /* ---------- position stages ---------- */
 function lnFenTargets(from){return LNS.g.moves({square:from,verbose:true})}
-function lnFenTap(sq){if(LNS.lock||LNS.fin||LNS.promo)return;const g=LNS.g,me=LNS.me,pc=g.get(sq);
+function lnFenTap(sq){if(LNS.lock||LNS.fin||LNS.promo||lnStage(LNS.id).lv[LNS.i].q)return;const g=LNS.g,me=LNS.me,pc=g.get(sq);
   if(pc&&pc.color===me){LNS.sel=LNS.sel===sq?"":sq;LNS.msg="";render();return}
   if(!LNS.sel)return;
   const ms=lnFenTargets(LNS.sel).filter(m=>m.to===sq);
@@ -304,7 +323,15 @@ function lnFenMove(mv){const s=lnStage(LNS.id),L=s.lv[LNS.i],g=LNS.g,before=new 
     lnLater(()=>{g.undo();const B1={...LNS.B};LNS.B=lnBoardMap(g);LNS.last=[];lnAnim(B1);LNS.lock=false;render()},1300);return}
   if(two){LNS.phase=1;LNS.lock=true;LNS.msg="Good first move. Here comes Black's answer...";render();
     lnLater(()=>{const r=lnBestReply(g),B1={...LNS.B};g.move(r);LNS.B=lnBoardMap(g);LNS.last=[r.from,r.to];lnAnim(B1);sfx(r.captured?"capture":"move");LNS.lock=false;LNS.msg=`Black played ${r.san}. Now checkmate!`;render()},700);return}
-  const st=LNS.miss===0&&!LNS.hint?3:LNS.miss<=1&&LNS.hint<2?2:1;lnWin(st,m.san)}
+  const st=LNS.miss===0&&!LNS.hint?3:LNS.miss<=1&&LNS.hint<2?2:1;
+  if(L.g==="sacdraw"){LNS.lock=true;LNS.msg="Check! Black has to take...";render();
+    lnLater(()=>{const r=g.moves({verbose:true})[0],B1={...LNS.B};g.move(r);LNS.B=lnBoardMap(g);LNS.last=[r.from,r.to];lnAnim(B1);sfx("capture");
+      lnWin(st,m.san);LNS.fin.why=`Black played ${r.san}. Now you have no legal move and you're not in check: stalemate, a draw!`;render()},800);return}
+  lnWin(st,m.san)}
+/* rule questions: the board is a picture, the answer is a button */
+function lnAnswer(i){const L=lnStage(LNS.id).lv[LNS.i];if(LNS.fin||LNS.lock)return;
+  if(i===L.ok){lnWin(LNS.miss?(LNS.miss>1?1:2):3,"");LNS.fin.why=L.why;render();return}
+  LNS.miss++;LNS.picked=(LNS.picked||[]).concat(i);LNS.msg=L.no||"Not quite. Look again.";sfx("wrong");render()}
 function lnFenHint(){const L=lnStage(LNS.id).lv[LNS.i],sol=LNS.phase===1?lnMates(LNS.g):lnSolutions(L,LNS.g);LNS.hint++;LNS.sel="";
   if(!sol.length){LNS.msg="Press Restart.";render();return}
   if(LNS.hint===1){LNS.sel="";LNS.arrow=null;LNS.hiFrom=sol[0].from;LNS.msg=`Look at your ${lnName(sol[0].piece)} on ${sol[0].from}.`}
@@ -340,9 +367,9 @@ function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnS
     stats=[["Moves",LNS.moves],["Best",LNS.par],[st.cap?"Pieces left":"Stars left",st.cap?en:left]];
     board=lnBoard({B:LNS.B,sel:LNS.sel,dots:LNS.sel?lnGoTargets():[],stars:st.stars,warn:LNS.warn,anim:LNS.anim,gone:LNS.gone,pop:LNS.pop,arrow:LNS.arrow})}
   else{goal=L.t;
-    stats=[["Tries",LNS.miss],["Hints",LNS.hint]];
+    stats=L.q?[["Tries",LNS.miss]]:[["Tries",LNS.miss],["Hints",LNS.hint]];
     board=lnBoard({B:LNS.B,flip:LNS.flip,sel:LNS.sel,dots:LNS.sel?lnFenTargets(LNS.sel).map(m=>m.to):[],last:LNS.last,hi:LNS.hint===1&&!LNS.arrow?LNS.hiFrom:"",check:LNS.g.in_check()?lnKing(LNS.B,LNS.g.turn()):"",anim:LNS.anim,gone:LNS.gone,arrow:LNS.arrow})}
-  const status=f?"":LNS.msg||(go?(LNS.sel?(lnOpeningChoice()?"Choose a star or capture a piece.":"Tap a dot to move."):`Tap or drag your ${lnName(LNS.st.t)}.`):LNS.phase===1?"Now checkmate!":"Your move.");
+  const status=f?"":LNS.msg||(L.q?"Choose an answer.":go?(LNS.sel?(lnOpeningChoice()?"Choose a star or capture a piece.":"Tap a dot to move."):`Tap or drag your ${lnName(LNS.st.t)}.`):LNS.phase===1?"Now checkmate!":"Your move.");
   const idx=LN_ST.indexOf(s),nextStage=LN_ST[idx+1];
   return `<section class="view pb-challenge ln-play">
     <header class="pb-challenge-head">
@@ -359,11 +386,11 @@ function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnS
         <div><span class="pb-challenge-level">Level ${LNS.i+1} of ${tot}</span><h2>${goal}</h2></div>
         <dl class="pb-challenge-stats">${stats.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
         ${f?`<div class="ln-win" role="status"><div class="ln-win-st">${basStars(f.stars)}</div><b>${f.stars===3?"Perfect!":"Level cleared!"}</b>
-            <p class="li-m">${go?`${LNS.moves} move${LNS.moves===1?"":"s"}, best is ${LNS.par}.`:f.line?`${f.line} was the move.`:""}${f.stars<3?" Try again for 3 stars.":""}</p>
+            <p class="li-m">${go?`${LNS.moves} move${LNS.moves===1?"":"s"}, best is ${LNS.par}.`:f.why?esc(f.why):f.line?`${f.line} was the move.`:""}${f.stars<3?" Try again for 3 stars.":""}</p>
             <div class="row">${f.stars<3?`<button class="btn ghost" data-ln="retry">Try again</button>`:""}${LNS.i<tot-1?`<button class="btn" data-ln="next">Next level</button>`:nextStage?`<button class="btn" data-ln="open" data-id="${nextStage.id}">Next: ${nextStage.name}</button>`:`<button class="btn" data-ln="map">Back to the map</button>`}</div></div>`
           :`<p class="pb-challenge-status" role="status" aria-live="polite">${esc(status)}</p>
-        <div class="pb-challenge-actions"><button class="btn" data-ln="hint" ${LNS.lock?"disabled":""}>Hint</button>
-          <div class="pb-challenge-secondary">${go?`<button class="btn ghost" data-ln="undo" ${LNS.hist.length&&!LNS.lock?"":"disabled"}>Undo</button>`:""}<button class="btn ghost" data-ln="retry" ${LNS.lock?"disabled":""}>Restart</button></div></div>`}
+        ${L.q?`<div class="ln-quiz" role="group" aria-label="Answers">${L.a.map((a,j)=>`<button class="btn ${LNS.picked.includes(j)?"ghost ln-no":"ghost"}" data-ln="ans" data-i="${j}" ${LNS.picked.includes(j)?"disabled":""}>${esc(a)}</button>`).join("")}</div>`:`<div class="pb-challenge-actions"><button class="btn" data-ln="hint" ${LNS.lock?"disabled":""}>Hint</button>
+          <div class="pb-challenge-secondary">${go?`<button class="btn ghost" data-ln="undo" ${LNS.hist.length&&!LNS.lock?"":"disabled"}>Undo</button>`:""}<button class="btn ghost" data-ln="retry" ${LNS.lock?"disabled":""}>Restart</button></div></div>`}`}
       </aside>
     </div></section>`}
 function lnView(){return LNS.v==="play"?lnPlay():basMenu()}
@@ -371,11 +398,11 @@ function lnTap(sq){const s=lnStage(LNS.id);if(!s)return;s.kind==="go"?lnGoTap(sq
 function lnAfter(){
   const H={map:()=>{BAS.tok++;BAS.mode="menu";LNS.v="map";render();window.scrollTo(0,0)},open:b=>lnOpen(b.dataset.id),lvl:b=>{BAS.tok++;LNS.i=+b.dataset.i;lnLoad();render()},
     retry:()=>{BAS.tok++;lnLoad();render()},next:()=>{BAS.tok++;LNS.i++;lnLoad();render()},
-    hint:()=>lnStage(LNS.id).kind==="go"?lnGoHint():lnFenHint(),undo:lnGoUndo,promo:b=>LNS.promo&&lnFenMove({...LNS.promo,promotion:b.dataset.v})};
+    hint:()=>lnStage(LNS.id).kind==="go"?lnGoHint():lnFenHint(),ans:b=>lnAnswer(+b.dataset.i),undo:lnGoUndo,promo:b=>LNS.promo&&lnFenMove({...LNS.promo,promotion:b.dataset.v})};
   document.querySelectorAll("#app [data-ln]").forEach(b=>{const h=H[b.dataset.ln];if(h)b.onclick=()=>h(b)});
   const bd=$("#lnBoard");if(bd){bd.querySelectorAll(".sq").forEach(q=>q.onclick=()=>lnTap(q.dataset.s));lnDrag(bd)}
   LNS.anim=null;LNS.gone=null;LNS.pop=""}
-function lnDrag(board){if(LNS.lock||LNS.fin||LNS.promo)return;const s=lnStage(LNS.id),go=s.kind==="go";
+function lnDrag(board){const s=lnStage(LNS.id),go=s.kind==="go";if(LNS.lock||LNS.fin||LNS.promo||s.lv[LNS.i].q)return;
   const mine=sq=>go?sq===LNS.st.at:LNS.g.get(sq)?.color===LNS.me;
   board.querySelectorAll(".sq[data-s]").forEach(q=>{if(mine(q.dataset.s))q.classList.add("pb-draggable")});
   let d=null,skip=false;

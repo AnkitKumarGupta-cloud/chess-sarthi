@@ -28,6 +28,10 @@
     {
       "source": "/api/assignments",
       "destination": "/api/progress?x=assignments"
+    },
+    {
+      "source": "/api/challenges",
+      "destination": "/api/progress?x=challenges"
     }
   ],
   "headers": [

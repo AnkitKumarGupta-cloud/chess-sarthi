@@ -1209,3 +1209,77 @@ nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink
 .tp-prs{display:grid;gap:6px;margin-top:8px}.tp-prs>.li-m{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
 
 .lvdots>button:not(:disabled):not(.cur):hover{transform:translateY(-1px);box-shadow:0 0 0 2px var(--c1) inset}.lvdots>button:disabled{cursor:default;opacity:.55}.lvdots>button.ok:disabled,.lvdots>button.retry:disabled{opacity:1}.lvdots>button:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+
+/* ---------- Engagement (engage.js): Daily 3, Puzzle Rush, badges, class challenges ---------- */
+.b-engage{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.b-engage .tile{padding:20px}
+.tile-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile-h{font-size:1.12rem;margin:0}
+.pill.ok{background:var(--good-soft);color:var(--good);border-color:transparent}
+.pill .ic{width:13px;height:13px}
+.t-d3{background:linear-gradient(135deg,var(--surface) 55%,var(--gold-soft))}
+.t-d3-foot{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:auto}
+.t-freeze{display:inline-flex;align-items:center;gap:5px}
+.t-freeze .ic{width:14px;height:14px}
+.t-rush{flex-direction:row;align-items:center;gap:14px;color:inherit;text-decoration:none}
+.t-rush:hover{transform:translateY(-2px);box-shadow:var(--shadow-up)}
+.t-rush .t-row-txt{flex:1;min-width:0}
+.t-rush h3{margin:0 0 2px}
+.t-rush .scan-i{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+@media (max-width:760px){.b-engage{grid-template-columns:1fr}}
+.pz-quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:0 auto 14px}
+.pz-quick .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);color:var(--ink);text-decoration:none;box-shadow:var(--shadow)}
+.pz-quick .ic{width:15px;height:15px}
+.rush-intro{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.rush-card{display:flex;gap:22px;align-items:flex-start;padding:28px}
+.rush-card h1{font-size:clamp(1.4rem,3vw,2rem);margin:0}
+.rush-ic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.rush-ic .ic{width:30px;height:30px}
+.rush-over .rush-ic{background:var(--gold-soft);color:var(--gold)}
+.rush-rules{margin:4px 0;padding-left:18px;color:var(--muted);line-height:1.7}
+.rush-big{font-family:var(--f-display);font-size:1.6em;color:var(--accent)}
+.btn.big{padding:12px 26px;font-size:1rem}
+@media (max-width:560px){.rush-card{flex-direction:column;padding:20px}}
+.rush-hud{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:16px;background:var(--surface-2)}
+.rush-clock{font-family:var(--f-mono);font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.rush-clock.low{color:var(--accent)}
+.rush-lives{display:flex;gap:6px}
+.rush-lives i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.rush-lives i.on{background:var(--good-soft);color:var(--good)}
+.rush-lives .ic{width:15px;height:15px}
+.rush-diff{margin-top:auto}
+.bdg-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.bdg{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--surface-2);opacity:.62}
+.bdg.on{opacity:1;background:var(--gold-soft)}
+.bdg b{font-size:.88rem}
+.bdg .stack{gap:1px;min-width:0}
+.bdg-ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--muted);flex:none}
+.bdg.on .bdg-ic{color:var(--gold)}
+.bdg-ic .ic{width:18px;height:18px}
+#studentChallenges:empty{display:none}
+.t-ch{padding:20px}
+.t-ch.live{border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}
+.ch-board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ch-board li{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--surface-2);font-size:.9rem}
+.ch-board li.me{background:var(--gold-soft);font-weight:700}
+.ch-rank{font-family:var(--f-mono);color:var(--muted);text-align:center}
+.ch-val{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.ch-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn.sm{padding:6px 12px;font-size:.82rem}
+/* Rule quiz levels in Chess basics */
+.ln-quiz{display:flex;flex-direction:column;gap:8px}
+.ln-quiz button{display:flex;align-items:center;gap:10px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;cursor:pointer;transition:border-color .15s,background .15s}
+.ln-quiz button:hover:not(:disabled){border-color:var(--accent)}
+.ln-quiz button.right{background:var(--good-soft);border-color:var(--good)}
+.ln-quiz button.wrong{background:var(--accent-soft);border-color:var(--accent)}
+.ln-quiz button.ln-no{background:var(--accent-soft);border-color:var(--accent);opacity:.75}
+.drill.view.rush-play .ds-head{order:1}.drill.view.rush-play .rush-hud{order:2}.drill.view.rush-play .ds-status{order:3}.drill.view.rush-play .rush-diff{order:4}
+@media (max-width:899px){.drill.view.rush-play .ds-head{order:1}.drill.view.rush-play .rush-hud{order:2}.drill.view.rush-play .drill-board{order:3}.drill.view.rush-play .ds-status{order:4}.drill.view.rush-play .rush-diff{order:5}}
+.t-rush{flex-direction:column;align-items:stretch}
+.t-rush .t-rush-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto}
+@media (min-width:1100px){#chNew .adm-fields{grid-template-columns:1.6fr 1.6fr 1.6fr 1.2fr .9fr}}
+/* Puzzle panel header: the Think first switch never covers the level title */
+.ds-head:has(.sc-sw) .pricon{display:none}
+.ds-head:has(.sc-sw) .ds-ht{flex:1;min-width:0}
+.ds-head:has(.sc-sw) .ds-ht h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ds-head:has(.sc-sw){flex-wrap:wrap;row-gap:8px}
