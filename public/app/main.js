@@ -1840,7 +1840,9 @@ function vLocked(){return `<section class="card stack view lockcard" style="max-
   <p class="li-m" style="font-size:.85rem">Want to join? Just ask your coach after class.</p></section>`}
 function vProgressTeacher(){
   if(TPROG.state==="idle"){setTimeout(loadTeacherProgress,0);TPROG.state="loading"}
-  const head=`<section class="stack view"><div class="eyebrow">Progress</div><div class="row" style="justify-content:space-between;align-items:end"><h1>Student progress</h1><div class="row"><a class="btn ghost" href="#tourney">Tournament list</a><button class="btn ghost" id="tpRefresh">Refresh</button></div></div></section>`;
+  else if(TPROG.state==="ok"&&Date.now()-(TPROG.at||0)>30000)setTimeout(()=>loadTeacherProgress(true),0);
+  const upd=TPROG.at?`<span class="li-m tp-upd">Updated ${new Date(TPROG.at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</span>`:"";
+  const head=`<section class="stack view"><div class="eyebrow">Progress</div><div class="row" style="justify-content:space-between;align-items:end"><h1>Student progress</h1><div class="row" style="align-items:center">${upd}<a class="btn ghost" href="#tourney">Tournament list</a><button class="btn ghost" id="tpRefresh">Refresh</button></div></div></section>`;
   if(TPROG.state==="loading")return head+`<section class="stack view" role="status" aria-label="Loading">${[1,2,3,4].map(()=>`<div class="sk sk-row"></div>`).join("")}</section>`;
   if(TPROG.state==="err")return head+`<section class="card view"><p>${esc(TPROG.msg||"Could not load progress.")}</p></section>`;
   const all=TPROG.list,batches=[...new Map(all.map(u=>[u.batch,u.batchName||u.batch])).entries()];
@@ -1865,6 +1867,8 @@ function vProgressTeacher(){
         <div><span class="li-m">Tests taken</span><b>${m.tests}</b></div>
         <div><span class="li-m">Last test</span><b>${m.lastTest?`${m.lastTest.score}/${m.lastTest.total}${m.lastTest.tier?" · "+esc(m.lastTest.tier):""}`:"–"}</b></div>
         <div><span class="li-m">Days active</span><b>${m.daysActive||0}</b></div>
+        <div><span class="li-m">Daily 3 days done</span><b>${m.d3||0}</b></div>
+        <div><span class="li-m">Puzzle Rush best</span><b>${m.rush||"–"}</b></div>
         <div class="tp-wide"><span class="li-m">Level puzzles solved <b>${m.puzzlesSolved}</b> · first try <i class="tpd o"></i> with help <i class="tpd s"></i> not yet <i class="tpd"></i></span>${tpLevels(m)}</div>
         <div class="tp-wide"><span class="li-m">Chess basics</span>${tpBasics(m)}</div>
         <div class="tp-wide"><span class="li-m">Practice by topic <b>${m.practiceSolved}</b> of ${m.practiceTotal} positions</span>${tpPractice(m)}</div>
@@ -1873,7 +1877,7 @@ function vProgressTeacher(){
   return head+`<section class="view"><div class="chips tp-chips">${[["all","All batches"],...batches].map(([k,n])=>`<button class="chip${TPROG.batch===k?" on":""}" data-tpb="${esc(k)}">${esc(n)}</button>`).join("")}</div></section>
   <section class="card view" style="overflow-x:auto;padding:0"><table class="tp-table"><thead><tr><th>Student</th><th style="text-align:right">Puzzles</th><th style="text-align:right">Rating</th><th style="text-align:right">Practice</th><th style="text-align:right">Best test</th><th style="text-align:right">XP</th><th>Last opened</th></tr></thead>
   <tbody>${list.map(row).join("")}</tbody></table></section>
-  <p class="li-m view" style="font-size:.85rem">Tap a student for more. Progress updates a few seconds after a student does something.</p>`;
+  <p class="li-m view" style="font-size:.85rem">Tap a student for more. A student's work shows here a few seconds after they do it, as long as they are online. This list refreshes by itself every 30 seconds.</p>`;
 }
 // Level puzzles the student has solved: one chip per level, finished levels show stars, levels in progress show a dot per puzzle
 function tpLevels(m){const a=m.lvs||[];
@@ -2092,7 +2096,12 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("online",()=>{if(isStudent())progPush()});
 // Teacher: everyone's progress for the Progress tab.
 let TPROG={state:"idle",list:[],batch:"all",open:null};
-async function loadTeacherProgress(){TPROG.state="loading";try{TPROG.list=(await liveApi("/progress")).students||[];TPROG.state="ok"}catch(e){TPROG.state="err";TPROG.msg=e.message}if(route()==="progress")render()}
+// quiet=true refreshes in the background (no loading skeleton, a failed refresh keeps the last list).
+async function loadTeacherProgress(quiet=false){if(!quiet)TPROG.state="loading";try{TPROG.list=(await liveApi("/progress")).students||[];TPROG.state="ok";TPROG.at=Date.now()}catch(e){if(!quiet){TPROG.state="err";TPROG.msg=e.message}}if(route()==="progress")render()}
+// The teacher's list refreshes by itself every 30 seconds while Progress is open, and when the teacher comes back to the tab.
+const tpStale=()=>TPROG.state==="ok"&&Date.now()-(TPROG.at||0)>30000&&route()==="progress"&&document.visibilityState==="visible"&&AUTH?.user?.role==="teacher";
+setInterval(()=>{if(tpStale())loadTeacherProgress(true)},10000);
+document.addEventListener("visibilitychange",()=>{if(tpStale())loadTeacherProgress(true)});
 function signOut(){if(progT&&progLoaded)progPush();clearTimeout(progT);progT=null;progLoaded=false;progRevision=null;TPROG={state:"idle",list:[],batch:"all",open:null};TR={state:"idle",data:null,msg:"",tab:null,adding:false,askDel:null,emailEdit:false,busy:false};PAR={state:"idle",data:null,msg:"",ask:false};AUTH={state:"out",user:null,msg:""};S.liveToken="";S.liveUser=null;resetDoctor();save();resetLive();location.hash="#home";render()}
 
 function authView(){
