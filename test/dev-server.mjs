@@ -26,7 +26,10 @@ http.createServer(async (req, res) => {
   }
   const f = path.join(dist, u.pathname.endsWith("/") ? path.normalize(u.pathname) + "index.html" : path.normalize(u.pathname));
   if (!f.startsWith(dist) || !fs.existsSync(f)) { res.writeHead(404); return res.end("not found"); }
-  res.writeHead(200, { "Content-Type": types[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(res);
+  const st = fs.statSync(f), etag = `"${st.size}-${st.mtimeMs}"`;   // like Vercel, so the "new version" check can be tried locally
+  res.writeHead(200, { "Content-Type": types[path.extname(f)] || "application/octet-stream", ETag: etag });
+  if (req.method === "HEAD") return res.end();
+  fs.createReadStream(f).pipe(res);
 }).listen(Number(process.env.CHESS_TEST_PORT) || 4173, "localhost", function () {
   console.log("Chess Sathi demo on http://localhost:" + this.address().port);
 });

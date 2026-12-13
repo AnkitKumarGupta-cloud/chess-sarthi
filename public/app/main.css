@@ -1283,3 +1283,6 @@ nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink
 .ds-head:has(.sc-sw) .ds-ht{flex:1;min-width:0}
 .ds-head:has(.sc-sw) .ds-ht h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ds-head:has(.sc-sw){flex-wrap:wrap;row-gap:8px}
+
+/* Teacher Progress: a student whose app has not saved progress lately */
+.tp-warn{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;background:#fff4e5;color:#8a4b00;font-size:14px;font-weight:600}

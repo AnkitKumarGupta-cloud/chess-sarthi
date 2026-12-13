@@ -47,6 +47,6 @@ for i = 2, #KEYS do redis.call('DEL', KEYS[i]) end
 return version`;
 
 export async function eraseStudentData(username) {
-  const keys = ["reset:", "at:", "g:", "p:", "ps:", "t:", "attendance:"].map(prefix => prefix + username);
+  const keys = ["reset:", "at:", "g:", "p:", "ps:", "t:", "attendance:", "pdiag:"].map(prefix => prefix + username);
   return kv("EVAL", ERASE, keys.length, ...keys, Date.now());
 }

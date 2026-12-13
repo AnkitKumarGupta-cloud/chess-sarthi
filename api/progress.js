@@ -6,6 +6,7 @@ import tournaments from "./_tournaments.js";
 import reminders from "./_reminders.js";
 import assignments from "./_assignments.js";
 import challenges from "./_challenges.js";
+import { mergeProgress, triesSummary } from "./_merge.js";
 
 // Student progress, saved so the teacher can see it and so it follows the student to any device.
 //  POST  (student)  { state, summary }  -> saves both
@@ -91,8 +92,13 @@ const progressHandler = handler(async ({ req, body }) => {
     if (me.role === "teacher") {
       const users = (await listUsers()).filter((u) => u.role === "student");
       if (!users.length) return { students: [] };
-      const [vals, seen] = await Promise.all([kv("MGET", ...users.map((u) => "ps:" + u.username)), seenTimes(users.map((u) => u.username))]);
-      const students = users.map((u, i) => { const p = parse(vals[i]); return { ...u, summary: p ? p.summary : null, at: p ? p.at : null, seen: seen[i] }; });
+      const names = users.map((u) => u.username);
+      const [vals, seen, tries, issues] = await Promise.all([kv("MGET", ...names.map((n) => "ps:" + n)), seenTimes(names),
+        kv("MGET", ...names.map((n) => "at:" + n)), kv("MGET", ...names.map((n) => "pdiag:" + n))]);
+      // tries = puzzle attempts log (saved separately, so it still counts when an app cannot save progress)
+      // sync  = the last problem a student's app reported while saving progress
+      const students = users.map((u, i) => { const p = parse(vals[i]);
+        return { ...u, summary: p ? p.summary : null, at: p ? p.at : null, seen: seen[i], tries: triesSummary(parse(tries[i])), sync: parse(issues[i]) }; });
       const legacy = students.filter(s => s.summary?.bs?.lv === 90 || s.summary?.bs?.rpz === 16 || s.summary?.practiceTotal === 316);
       if (legacy.length) {
         const old = await kv("MGET", ...legacy.map(s => "p:" + s.username));
@@ -107,16 +113,26 @@ const progressHandler = handler(async ({ req, body }) => {
   if (req.method !== "POST") throw new HttpError(405, "Use GET or POST.");
   if (me.role !== "student") throw new HttpError(403, "Only students' progress is saved.");
   const keys = ["p:" + me.id, "ps:" + me.id, "reset:" + me.id, "u:" + me.id];
-  const [saved, reset] = await kv("MGET", keys[0], keys[2]);
+  const [saved, reset, diagNow] = await kv("MGET", keys[0], keys[2], "pdiag:" + me.id);
   const erased = () => new HttpError(409, "Your saved progress was erased by your parent or teacher.", "reset");
   if ((+reset || 0) > (+body.resetAck || 0)) throw erased();
   const current = parse(saved);
   const revision = current?.revision ?? current?.at ?? null;
   const changed = () => new HttpError(409, "Progress also changed on another device. Syncing again.", "progress-conflict");
-  if (Object.hasOwn(body, "revision") ? body.revision !== revision : current?.revision != null) throw changed();
+  // An app from before 3 Dec 2026 sends no revision and ignores a conflict, so it could never save again.
+  // Merge its copy with the saved one here instead (nothing either copy has is lost).
+  const oldApp = !Object.hasOwn(body, "revision") && current?.revision != null;
+  if (!oldApp && Object.hasOwn(body, "revision") && body.revision !== revision) throw changed();
   const src = body.state && typeof body.state === "object" ? body.state : null;
   if (!src) throw new HttpError(400, "No progress was sent.");
-  const state = {}; for (const k of STATE_KEYS) if (src[k] !== undefined) state[k] = src[k];
+  let state = {}; for (const k of STATE_KEYS) if (src[k] !== undefined) state[k] = src[k];
+  if (oldApp) {
+    try { const m = mergeProgress(state, current.state || {}); state = {}; for (const k of STATE_KEYS) if (m[k] !== undefined) state[k] = m[k]; }
+    catch (e) { console.error(e); throw changed(); }
+    await kv("SET", "pdiag:" + me.id, JSON.stringify({ t: Date.now(), m: "old-app" }), "EX", 30 * 86400);
+  }
+  if (typeof body.diag === "string" && body.diag) await kv("SET", "pdiag:" + me.id, JSON.stringify({ t: Date.now(), m: body.diag.slice(0, 300) }), "EX", 30 * 86400);
+  else if (!oldApp && diagNow) await kv("DEL", "pdiag:" + me.id);
   const json = JSON.stringify(state);
   if (Buffer.byteLength(json) > MAX_STATE) throw new HttpError(413, "Progress is too large to save.");
   const at = Date.now();

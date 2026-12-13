@@ -1850,11 +1850,15 @@ function vProgressTeacher(){
   const list=all.filter(u=>TPROG.batch==="all"||u.batch===TPROG.batch).sort((a,b)=>((b.summary||{}).xp||0)-((a.summary||{}).xp||0));
   const ago=d=>{if(!d)return "–";const t=dayKey(),y=new Date();y.setDate(y.getDate()-1);if(d===t)return "Today";if(d===dayKey(y))return "Yesterday";
     const n=Math.round((new Date(t)-new Date(d))/864e5);return n<30?n+" days ago":new Date(d).toLocaleDateString([], {day:"numeric",month:"short"})};
+  // Puzzle tries come from a separate log, so they show even when a student's app has not saved progress lately.
+  const tries=u=>u.tries?`<br><span class="li-m">${u.tries.n} tr${u.tries.n===1?"y":"ies"} · ${u.tries.solved} solved</span>`:"";
+  const stale=u=>u.tries&&u.tries.last>(u.at||0)+3600e3||u.sync&&u.sync.m&&u.sync.m!=="old-app";
+  const warn=u=>stale(u)?`<br><span class="tp-warn" title="${esc(u.sync&&u.sync.m||"Puzzle tries are newer than the saved progress")}">Progress not saving – ask them to reload the page</span>`:"";
   const row=u=>{const m=u.summary,open=TPROG.open===u.username;
-    if(!m)return `<tr><td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span></td><td colspan="5" class="li-m">${u.seen?"Signed in, but no puzzles done yet":"Has not signed in yet"}</td><td>${u.seen?esc(seenText(u.seen)):"Never"}</td></tr>`;
+    if(!m)return `<tr><td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span>${warn(u)}</td><td colspan="5" class="li-m">${u.tries?`${u.tries.n} puzzle tries · ${u.tries.solved} solved`:u.seen?"Signed in, but no puzzles done yet":"Has not signed in yet"}</td><td>${u.seen?esc(seenText(u.seen)):"Never"}</td></tr>`;
     return `<tr class="tp-row${open?" open":""}" data-tp="${esc(u.username)}" tabindex="0" aria-expanded="${open}">
-      <td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span></td>
-      <td class="num"><b>${m.puzzlesSolved}</b><br><span class="li-m">Level ${m.puzzleLevel}</span></td>
+      <td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span>${warn(u)}</td>
+      <td class="num"><b>${m.puzzlesSolved}</b><br><span class="li-m">Level ${m.puzzleLevel}</span>${tries(u)}</td>
       <td class="num"><b>${m.puzzleRating||"–"}</b>${m.ratedPuzzles?`<br><span class="li-m">${m.ratedPuzzles} rated</span>`:""}</td>
       <td class="num">${m.practiceSolved}<span class="li-m">/${m.practiceTotal}</span></td>
       <td class="num">${m.bestTest!=null?`${m.bestTest}<span class="li-m">/10</span>`:"–"}${m.lastTest&&m.lastTest.tier?`<br><span class="li-m">${esc(m.lastTest.tier)}</span>`:""}</td>
@@ -2059,14 +2063,27 @@ async function progPush(){
   if(!progLoaded){await progPull();return}
   progBusy=true;
   try{
-    const r=await liveApi("/progress",{method:"POST",keepalive:true,body:{state:progState(),summary:progSummary(),resetAck:S.resetAck||0,revision:progRevision}});
-    if(token===S.liveToken)progRevision=r.revision;
+    // A broken summary must never stop the progress itself from saving: send what we have and tell the teacher why.
+    let summary,diag=progDiag;try{summary=progSummary()}catch(err){summary={};diag="summary: "+String(err&&err.message||err)}
+    const r=await liveApi("/progress",{method:"POST",keepalive:true,body:{state:progState(),summary,resetAck:S.resetAck||0,revision:progRevision,...(diag?{diag}:{})}});
+    if(token===S.liveToken){progRevision=r.revision;if(diag===progDiag)progDiag=""}
   }catch(e){
     if(token!==S.liveToken)return;
     if(e.code==="reset"||e.code==="progress-conflict"){progLoaded=false;await progPull(true)}
     else if(e.code==="offline"||e.status>=500)progT=setTimeout(progPush,15000);
+    else if(e.code!=="signin"){progDiag="save: "+String(e&&e.message||e);progT=setTimeout(progPush,60000)}   // never give up quietly
   }finally{progBusy=false}
 }
+let progDiag="";
+// A tab left open for days keeps running old code that the server may no longer understand (this stopped one student's
+// progress from saving for a week). Notice a new version and reload at the next page change, after saving.
+let appTag=null,appOld=false;
+async function appCheck(){if(appOld)return;try{const r=await fetch("/app/main.js",{method:"HEAD",cache:"no-store"}),tag=r.ok&&(r.headers.get("etag")||r.headers.get("last-modified"));
+  if(!tag)return;if(appTag==null)appTag=tag;else if(tag!==appTag)appOld=true}catch(e){}}
+async function appUpdate(){if(!appOld)return;appOld=false;try{if(progT||!progLoaded)await progPush()}catch(e){}try{atRecord();await atFlush()}catch(e){}location.reload()}
+appCheck();setInterval(appCheck,10*60*1000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")appCheck()});
+window.addEventListener("hashchange",appUpdate);
 // After a student signs in: bring in their saved progress. A different student's leftovers on this device are cleared first.
 async function progPull(afterConflict=false){if(!isStudent())return;const me=AUTH.user.username,token=S.liveToken;
   progLoaded=false;
@@ -2088,7 +2105,8 @@ async function progPull(afterConflict=false){if(!isStudent())return;const me=AUT
   if(reset>(S.resetAck||0)){PROG_KEYS.forEach(k=>delete S[k]);S.puzzles={};S.tests=[];S.practice={};S.atq=[];S.dr=null;DRILL=null;LVS=null;AT=null;ATP=null;resetDoctor();S.resetAck=reset;S.owner=me}
   const local=progState();
   progRevision=server?.revision??server?.at??null;progLoaded=true;
-  const merged=mergeProgress(local,server?.state,LVD);
+  // If the two copies cannot be combined, keep this device's copy (never wipe it) and report the problem.
+  let merged;try{merged=mergeProgress(local,server?.state,LVD)}catch(err){progDiag="merge: "+String(err&&err.message||err);merged=local;progQueue()}
   Object.assign(S,merged);save();
   if(afterConflict&&JSON.stringify(merged)===JSON.stringify(server?.state)){clearTimeout(progT);progT=null}
   render()}

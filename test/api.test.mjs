@@ -141,6 +141,23 @@ assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces:
     body: { revision: saved.revision, state: { ...mine.state, p0: { learn: i } }, summary: row.summary } })));
   assert.deepEqual(writes.map(r => r.status).sort(), [200, 409], "a simultaneous snapshot must not silently replace the first");
 }
+{
+  // An app from before 3 Dec 2026 (a tab left open for days) sends no revision: the server merges instead of refusing forever.
+  const before = (await call("progress", { auth: S })).progress;
+  const old = await call("progress", { method: "POST", auth: S, body: { state: { lv: { unlocked: 5, done: { 4: { stars: 2, count: 10 } } }, practice: { z: true } }, summary: { puzzlesSolved: 30 } } });
+  assert.equal(old.status, 200, "an old app's save is accepted");
+  const after = (await call("progress", { auth: S })).progress.state;
+  assert.equal(after.lv.unlocked, 5); assert.ok(after.lv.done[4] && after.lv.done[1], "both copies' levels are kept");
+  assert.ok(after.practice.z && Object.keys(after.practice).length >= Object.keys(before.state.practice || {}).length, "nothing already saved is lost");
+  let t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username);
+  assert.equal(t.sync.m, "old-app");
+  // A new app that reports a problem: the teacher sees it; a clean save clears it
+  const cur = (await call("progress", { auth: S })).progress;
+  const d = await call("progress", { method: "POST", auth: S, body: { revision: cur.revision, state: cur.state, summary: {}, diag: "summary: boom" } });
+  t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username); assert.equal(t.sync.m, "summary: boom");
+  await call("progress", { method: "POST", auth: S, body: { revision: d.revision, state: cur.state, summary: {} } });
+  t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username); assert.equal(t.sync, null, "a clean save clears the warning");
+}
 assert.equal(board.students.some((x) => x.role === "parent"), false, "parents are not listed");
 assert.equal(board.students.find((x) => x.username !== stu.username).summary, null);   // never synced
 // "last opened": set when a student signs in or the app calls /me; null for a student who never signed in
