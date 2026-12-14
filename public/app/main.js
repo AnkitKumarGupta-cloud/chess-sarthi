@@ -420,7 +420,7 @@ const FIRST_GAME={id:"first-game",section:"checkmates",title:"Your first full ga
 const prTopic=id=>id===FIRST_GAME.id?FIRST_GAME:PR.topics.find(t=>t.id===id);
 const prDone=t=>t.chapters.filter((c,i)=>S.practice&&S.practice[prKey(t,i)]).length;
 const prAll=()=>PR?PR.topics.reduce((a,t)=>a+prDone(t),0):Object.keys(S.practice||{}).length;
-async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=9"))}
+async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=10"))}
 
 /* Stockfish runs in the browser (Web Worker). One request at a time. */
 const SF={w:null,ready:null,busy:Promise.resolve()};
@@ -503,7 +503,7 @@ function vDrill(){
   return `<section class="drill view" data-sec="${t.section}">
   <div class="drill-board">
     <div class="board" id="prBoard"></div>
-    ${PRS.promo?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(p=>`<button class="chip" data-promo="${p}" aria-label="${NAMES[p]}"><i class="pc inline ${PRS.color} pk-${p}" aria-hidden="true"></i> ${NAMES[p]}</button>`).join("")}</div>`:""}
+    ${PRS.promo?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(p=>`<button class="chip" data-promo="${p}" aria-label="${NAMES[p]}"><i class="pc inline ${PRS.color} pk-${p}" aria-hidden="true"></i> ${NAMES[p]}</button>`).join("")}<button class="chip promo-x" data-promo-x aria-label="Cancel">✕</button></div>`:""}
   </div>
   <aside class="drill-side">
     <header class="ds-head"><a class="ds-back" href="${t===FIRST_GAME?"#basics":"#practice"}">← <span>${t===FIRST_GAME?"Chess Basics":"Practice"}</span></a>
@@ -555,8 +555,8 @@ function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render();prAfterE
 // After a position ends (solved or failed): name Stockfish's best move, let the computer answer, then the student may keep playing.
 async function prAfterEnd(msg){const tok=PRS,g=PRS.g,f=PRS.hist[PRS.hist.length-1];let add="";
   try{if(f&&!/strongest move|puzzle move/.test(msg||"")){const b=await prBestSan(f);if(PRS!==tok)return;if(b)add+=` Stockfish's best move was ${b}.`}
-    if(g.turn()!==PRS.color&&!prEnd(g)){const r=await sfAsk(g.fen(),{depth:12,movetime:600});if(PRS!==tok||PRS.g!==g)return;
-      if(r.best&&r.best!=="(none)"){const mv=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(mv)add+=` The computer answered ${mv.san}.`}}}catch(e){}
+    if(g.turn()!==PRS.color&&!prEnd(g)){const mine=(PRS.last||[])[1],r=await sfAsk(g.fen(),{depth:12,movetime:600});if(PRS!==tok||PRS.g!==g)return;
+      if(r.best&&r.best!=="(none)"){const mv=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(mv)add+=` The computer answered ${mv.san}.`+prStillHanging(g,mine,mv)}}}catch(e){}
   if(PRS!==tok||PRS.g!==g)return;PRS.msg=(msg||"")+add+(prEnd(g)?"":/puzzle move/.test(msg||"")?" Keep playing to see what happens, or press Take back to try again.":" You can keep playing from here, or press Take back.");render()}
 // Free play after the goal is decided: the student moves, Stockfish judges it, names its best move and answers.
 async function prFreeMove(mv){const tok=PRS,g=PRS.g,me=PRS.color,f=PRS.hist[PRS.hist.length-1];
@@ -567,10 +567,14 @@ async function prFreeMove(mv){const tok=PRS,g=PRS.g,me=PRS.color,f=PRS.hist[PRS.
     if(g.in_checkmate())txt+=" Checkmate!";else if(prEnd(g))txt+=" The game is a draw.";
     else{const r=await sfAsk(g.fen(),{depth:12,movetime:700});if(PRS!==tok)return;
       const fb=prFeedback(base,r,f,me,mv);if(fb&&fb.cls==="no")txt+=` That gave up some advantage.`;
-      if(r.best&&r.best!=="(none)"){const rm=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(rm)txt+=` The computer answered ${rm.san}.`}
+      if(r.best&&r.best!=="(none)"){const rm=prPlay({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]});if(rm)txt+=` The computer answered ${rm.san}.`+prStillHanging(g,mv.to,rm)}
       if(g.in_checkmate())txt+=" You were checkmated.";else if(prEnd(g))txt+=" The game is a draw."}
     PRS.freeMsg=txt;PRS.state="idle";PRS.msg="";render()}
   catch(e){if(PRS!==tok)return;PRS.state="idle";PRS.freeMsg="The chess engine couldn't answer. Try reloading the page.";render()}}
+// The computer didn't take the piece you just moved, although it could: say so, so it doesn't look like a free move.
+function prStillHanging(g,sq,rm){try{if(!sq||!rm||rm.to===sq||g.game_over())return "";const pc=g.get(sq);if(!pc||pc.color===rm.color||pc.type==="k"||pc.type==="p")return "";
+  const f=g.fen().split(" ");f[1]=rm.color;f[3]="-";const t=new Chess(f.join(" "));
+  return t.moves({verbose:true}).some(m=>m.to===sq&&m.captured)?` Your ${PIECE_N[pc.type]} on ${sq} can still be captured. Stockfish played ${rm.san} first because it is even stronger.`:""}catch(e){return ""}}
 function prPlay(m){const mv=PRS.g.move(m);if(!mv)return null;moveSound(mv,PRS.g);PRS.anim=[mv.from,mv.to];PRS.last=[mv.from,mv.to];return mv}
 function prAuto(){const tok=PRS,t=prTopic(tok.tid),c=t.chapters[tok.i];const u=c.line[tok.ply];if(!u)return;
   PRS.state="think";PRS.msg="";setTimeout(()=>{if(PRS!==tok)return;prPlay({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});PRS.ply++;
@@ -664,6 +668,7 @@ function afterDrill(){sfWarm();
   if(live)boardDrag($("#prBoard"),sq=>g.get(sq)?.color===g.turn(),(from,to)=>{PRS.sel=from;PRS.dragged=true;prSquare(to)});
   function prMove(m){if(!PRS.free&&(PRS.ended||PRS.state==="ok"||PRS.state==="fail")){PRS.free=true;PRS.freeFrom=PRS.hist.length+1;PRS.freeMsg=""}if(PRS.coach){PRS.coach.msg="";PRS.coach.seq++;PRS.coach.busy=false}PRS.hist.push(g.fen());const mv=prPlay(m);_d("practice",mv?`${PRS.tid} #${PRS.i+1}: played ${mv.san}`:`${PRS.tid} #${PRS.i+1}: ${m.from}-${m.to} not legal`);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=PRS.promo;PRS.promo=null;prMove({...p,promotion:b.dataset.promo})});
+  document.querySelectorAll("[data-promo-x]").forEach(b=>b.onclick=()=>{PRS.promo=null;render()});
   // Hint, step by step: click 1 = which piece to move (glows), click 2 = the best move itself (arrow squares + move name)
   const hintShow=u=>{PRS.hint=u;PRS.hn=1;render()};
   const hintMore=()=>{const m=new Chess(g.fen()).move({from:PRS.hint.slice(0,2),to:PRS.hint.slice(2,4),promotion:PRS.hint[4]});PRS.hintSan=m?m.san:"";PRS.hn=2;render()};
@@ -855,6 +860,10 @@ async function coachCall(body){if(AI_OFF)return null;
     if(e&&(e.code==="limit"||e.code==="busy"))return {error:e.message,limit:true};return null}}
 // Stockfish check of one move: { san, cpLoss, hangs, reply:{san,captures,check,mate}, pieceMoved, to, mateIn, afterMate, best:{captures,check,mate} }
 //   a = engine result for the position BEFORE the move, b = for the position AFTER it (both from sfAsk).
+// Which of the student's pieces the opponent's answer attacks from its new square (real board facts, so the AI coach
+// can't invent "your queen is attacked"). g = position right after the answer.
+function replyAttacks(g,rm){try{const f=g.fen().split(" ");f[1]=rm.color;f[3]="-";const t=new Chess(f.join(" "));
+  return t.moves({square:rm.to,verbose:true}).filter(m=>m.captured&&m.captured!=="k").map(m=>({p:PIECE_N[m.captured],sq:m.to})).slice(0,4)}catch(e){return []}}
 function moveFacts(fenBefore,uci,a,b){
   const g=new Chess(fenBefore),mover=g.turn(),mv=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||undefined});if(!mv)return null;
   const sign=mover==="w"?1:-1,cp=x=>Math.max(-1500,Math.min(1500,x.white*sign));
@@ -868,7 +877,7 @@ function moveFacts(fenBefore,uci,a,b){
   }
   let reply=null,hangs=false;
   if(b.best&&b.best!=="(none)"){const rm=g.move({from:b.best.slice(0,2),to:b.best.slice(2,4),promotion:b.best[4]||undefined});
-    if(rm){reply={san:rm.san,captures:rm.captured?PIECE_N[rm.captured]:"",check:/\+/.test(rm.san),mate:/#/.test(rm.san)};hangs=!!rm.captured&&rm.to===mv.to}}
+    if(rm){reply={san:rm.san,captures:rm.captured?PIECE_N[rm.captured]:"",check:/\+/.test(rm.san),mate:/#/.test(rm.san),attacks:replyAttacks(g,rm)};hangs=!!rm.captured&&rm.to===mv.to}}
   return {san:mv.san,cpLoss:a?Math.max(0,Math.min(1000,Math.round(cp(a)-cp(b)))):0,after:cp(b),hangs,reply,pieceMoved:PIECE_N[mv.piece],to:mv.to,
     mateIn,best,afterMate:b.mate!=null?b.mate*sign:null}}
 async function lvAnalyse(fenBefore,uci){
@@ -1609,7 +1618,7 @@ function vPlevel(){
   const canNext=s==="ok"||LVS.complete||LVS.dcomplete;
   return `<section class="drill view" data-sec="puzzles">
   <div class="drill-board"><div class="board" id="lvBoard"></div>
-    ${LVS.promo?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(x=>`<button class="chip" data-promo="${x}" aria-label="${NAMES[x]}"><i class="pc inline ${LVS.color} pk-${x}" aria-hidden="true"></i> ${NAMES[x]}</button>`).join("")}</div>`:""}</div>
+    ${LVS.promo?`<div class="promo" role="group" aria-label="Choose a piece"><span class="li-m">Promote to:</span>${["q","r","b","n"].map(x=>`<button class="chip" data-promo="${x}" aria-label="${NAMES[x]}"><i class="pc inline ${LVS.color} pk-${x}" aria-hidden="true"></i> ${NAMES[x]}</button>`).join("")}<button class="chip promo-x" data-promo-x aria-label="Cancel">✕</button></div>`:""}</div>
   <aside class="drill-side">
     <header class="ds-head"><a class="ds-back" href="${D?"#home":"#puzzles"}" aria-label="${D?"Back to home":"Back to puzzles"}">← <span>${D?"Home":"Puzzles"}</span></a><span class="pricon sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3h7z"/></svg></span>
       <div class="ds-ht"><span class="eyebrow">${D?(D.t==="daily"?"Today":"Practise this"):"Puzzles"}</span><h1>${D?esc(tchTh(D.t)?tchTh(D.t).name:themeName(D.t)):"Level "+l}</h1></div>
@@ -1653,6 +1662,7 @@ function afterPlevel(){
         coachSay("That is not the move I had in mind, but it wins too. Well done!",false);return lvSolved()}
       wrong(a)}).catch(()=>{if(LVS===tok)wrong(null)})}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=LVS.promo;LVS.promo=null;lvUser({...p,promotion:b.dataset.promo})});
+  document.querySelectorAll("[data-promo-x]").forEach(b=>b.onclick=()=>{LVS.promo=null;render()});
   $("#lvHint").onclick=()=>{LVS.show=null;LVS.chk=null;LVS.miss=true;LVS.hinted=true;coachHint(list[LVS.k])};
   $("#lvShow").onclick=()=>{LVS.show=null;LVS.chk=null;LVS.miss=true;LVS.shown=true;LVS.state="think";render();const tok=LVS;
     const step=()=>{if(LVS!==tok)return;if(LVS.ply>=LVS.moves.length)return lvSolved();lvPlay(LVS.moves[LVS.ply]);LVS.ply++;render();setTimeout(step,700)};setTimeout(step,300)};

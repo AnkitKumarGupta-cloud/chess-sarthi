@@ -31,7 +31,7 @@ Write in simple English with short sentences. Reply in at most 3 sentences and u
 How to coach a mistake: first name what went wrong in concrete words, using the piece, square and move from the facts (for example "Your bishop on c4 can be taken by the pawn"). Then give ONE thinking habit or guiding question the student can use next time (for example "Before you move, ask: is the new square safe?").
 How to answer a question: answer it directly from the facts, then add one short tip if it helps.
 Rules:
-- Use ONLY the facts you are given. Never invent moves, squares, pieces or evaluations. If the facts do not answer the question, say you are not sure and suggest pressing Hint.
+- Use ONLY the facts you are given. Never invent moves, squares, pieces or evaluations. Never say a piece is attacked, threatened or trapped unless the facts list it. If the facts do not answer the question, say you are not sure and suggest pressing Hint.
 - Never reveal the winning move unless the facts contain a line starting "Winning line (already shown to the student)". When that line is there, explain why it works.
 - Guide with ideas and questions (checks, captures, threats, is my piece safe?) instead of giving the answer.
 - Be kind and encouraging, never harsh. Do not start with "Great question" or empty praise.
@@ -67,7 +67,8 @@ function cleanMove(m) {
   const b = m.best && typeof m.best === "object" ? m.best : null;
   return {
     san: s, cpLoss: int(m.cpLoss, -2000, 2000), hangs: !!m.hangs, mateIn: int(m.mateIn, 0, 9),
-    reply: rs ? { san: rs, captures: PIECES.includes(r.captures) ? r.captures : "", check: !!r.check, mate: !!r.mate } : null,
+    reply: rs ? { san: rs, captures: PIECES.includes(r.captures) ? r.captures : "", check: !!r.check, mate: !!r.mate,
+      attacks: Array.isArray(r.attacks) ? r.attacks.slice(0, 4).filter((x) => x && PIECES.includes(x.p) && x.p !== "king" && /^[a-h][1-8]$/.test(x.sq)).map((x) => ({ p: x.p, sq: x.sq })) : null } : null,
     best: b ? { captures: PIECES.includes(b.captures) ? b.captures : "", check: !!b.check, mate: !!b.mate } : null,
   };
 }
@@ -76,6 +77,9 @@ const moveFacts = (label, m, side, opp, showBest) => {
   if (m.mateIn) out.push(`Before this move, ${side} had a forced checkmate in ${m.mateIn}.`);
   if (m.reply) {
     out.push(`Stockfish says ${opp}'s best answer is ${m.reply.san}${m.reply.mate ? ", which is checkmate" : m.reply.captures ? `, which captures a ${m.reply.captures}` : m.reply.check ? ", which gives check" : ""}.`);
+    if (m.reply.attacks && !m.reply.mate) out.push(m.reply.attacks.length
+      ? `After ${m.reply.san}, the piece that moved attacks only these ${side} pieces: ${m.reply.attacks.map((x) => `${x.p} on ${x.sq}`).join(", ")}.`
+      : `After ${m.reply.san}, the piece that moved does not attack any ${side} piece; it is a defensive or blocking move.`);
   }
   if (m.hangs) out.push(`The piece that moved can be captured.`);
   if (showBest && m.best && m.cpLoss >= 60) {

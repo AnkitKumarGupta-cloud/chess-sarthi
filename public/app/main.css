@@ -1318,3 +1318,11 @@ nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink
 .tp-dbg pre{margin:8px 0 0;font-size:12px;white-space:pre-wrap;word-break:break-word;color:var(--muted,#666)}
 .tp-dbg .dbg-good{color:#15803d}.tp-dbg .dbg-bad{color:#b91c1c}
 .dbg-n{color:#7b818c}
+
+/* Promotion picker: float it over the board so it is always in view (the board fills the screen height) */
+.drill.view .drill-board{position:relative}
+.drill-board>.promo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;margin:0;flex-wrap:nowrap;gap:8px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);max-width:calc(100% - 16px)}
+.drill-board>.promo .li-m{font-weight:700;white-space:nowrap}
+.drill-board>.promo .chip{min-height:48px}
+.drill-board>.promo .promo-x{min-width:44px;justify-content:center}
+@media (max-width:600px){.drill-board>.promo{flex-wrap:wrap;justify-content:center;width:calc(100% - 24px)}.drill-board>.promo .li-m{width:100%;text-align:center}}
