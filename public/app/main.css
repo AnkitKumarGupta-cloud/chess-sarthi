@@ -1286,3 +1286,35 @@ nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink
 
 /* Teacher Progress: a student whose app has not saved progress lately */
 .tp-warn{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;background:#fff4e5;color:#8a4b00;font-size:14px;font-weight:600}
+
+/* Drag a piece to move it (Practice) */
+.board .drag-ok{cursor:grab;touch-action:none}
+.board .dragging{cursor:grabbing;z-index:6}
+.board .dragging .pc{transition:none;animation:none;position:relative;z-index:7;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
+
+/* Debugger panel (?debug or Alt+Shift+D) and the teacher's per-student report */
+.dbg{position:fixed;right:12px;bottom:12px;z-index:9999;width:min(560px,calc(100vw - 24px));max-height:min(70vh,640px);display:flex;flex-direction:column;
+  background:#15171c;color:#e8e8ea;border:1px solid #2c3038;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.45);font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.dbg[hidden]{display:none}
+.dbg header{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #2c3038}
+.dbg header span{flex:1;color:#9aa0aa;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbg header button{font:inherit;font-size:12px;color:#e8e8ea;background:#262a32;border:1px solid #363b45;border-radius:6px;padding:4px 8px;cursor:pointer}
+.dbg header button:hover{background:#30353f}
+.dbg-sum{margin:0;padding:8px 10px;border-bottom:1px solid #2c3038}
+.dbg-sum span{color:#9aa0aa}
+.dbg-good{color:#4ade80}.dbg-bad{color:#f87171}
+.dbg .dbg-list{overflow:auto;margin:0;padding:6px 0}
+.dbg-list{list-style:none;padding:0;margin:6px 0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.dbg-list li{padding:1px 10px;white-space:pre-wrap;word-break:break-word}
+.dbg-list time{color:#7b818c;margin-right:8px}
+.dbg-list i{font-style:normal;display:inline-block;width:14px}
+.dbg-list b{margin-right:4px}
+.dbg-list .dbg-ok i{color:#4ade80}.dbg-list .dbg-warn{color:#fbbf24}.dbg-list .dbg-err{color:#f87171;background:rgba(248,113,113,.08)}
+.tp-bug{display:inline-block;margin-top:4px;font-size:.85rem;font-weight:600;color:#b91c1c}
+.tp-dbg{margin-top:14px;border:1px solid var(--line,#e5e5e5);border-radius:8px;padding:10px 12px}
+.tp-dbg summary{cursor:pointer;font-weight:600}
+.tp-dbg p{margin:8px 0 0}
+.tp-dbg .dbg-list{background:#15171c;color:#e8e8ea;border-radius:6px;padding:6px 0}
+.tp-dbg pre{margin:8px 0 0;font-size:12px;white-space:pre-wrap;word-break:break-word;color:var(--muted,#666)}
+.tp-dbg .dbg-good{color:#15803d}.tp-dbg .dbg-bad{color:#b91c1c}
+.dbg-n{color:#7b818c}

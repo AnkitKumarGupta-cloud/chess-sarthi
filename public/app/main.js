@@ -1,3 +1,4 @@
+const _d=typeof dbg==="function"?dbg:()=>{},_dw=typeof dbgWarn==="function"?dbgWarn:()=>{},_df=typeof dbgFail==="function"?dbgFail:()=>{};
 /* ---------- Storage (safe) ---------- */
 const KEY="targetchess.v2";
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}}
@@ -426,14 +427,15 @@ const SF={w:null,ready:null,busy:Promise.resolve()};
 addEventListener("load",()=>setTimeout(()=>{prLoad().catch(()=>{})},2500));   // Practice data ready before the first visit
 function sfReset(){SF.w?.terminate();SF.w=null;SF.ready=null}
 function sfStart(){if(SF.ready)return SF.ready;
+  _d("engine","starting Stockfish");
   SF.ready=new Promise((res,rej)=>{try{SF.w=new Worker("/stockfish/stockfish-18-lite-single.js")}catch(e){return rej(e)}
     const t=setTimeout(()=>rej(new Error("engine timeout")),30000);
     SF.w.onmessage=e=>{if(String(e.data).startsWith("uciok")){clearTimeout(t);SF.w.postMessage("setoption name Hash value 16");res()}};
-    SF.w.onerror=e=>{clearTimeout(t);rej(e)};SF.w.postMessage("uci")}).catch(e=>{sfReset();throw e});
+    SF.w.onerror=e=>{clearTimeout(t);rej(e)};SF.w.postMessage("uci")}).then(()=>_d("engine","Stockfish ready")).catch(e=>{_df("engine",e,"starting Stockfish");sfReset();throw e});
   return SF.ready}
 function sfAsk(fen,{depth=12,movetime}={}){
   const run=()=>new Promise(async(res,rej)=>{try{await sfStart()}catch(e){return rej(e)}
-    const fail=()=>{clearTimeout(timer);sfReset();rej(new Error("engine timeout"))};
+    const fail=()=>{clearTimeout(timer);sfReset();_df("engine","Stockfish stopped answering",fen);rej(new Error("engine timeout"))};
     const timer=setTimeout(fail,20000);
     SF.w.onerror=fail;
     let last=null;SF.w.onmessage=e=>{const l=String(e.data);
@@ -641,7 +643,7 @@ async function prAfterUser(mv){
     if(type==="mate"&&goal&&goal.n<99){const left=goal.n-PRS.moves;if(left>0){const e=await sfAsk(g.fen(),{depth:Math.min(20,left*2+8)});if(PRS!==tok)return;
       const mateFor=me==="w"?e.mate:(e.mate==null?null:-e.mate),mine=me==="w"?e.white:-e.white;if(!(mateFor>0&&mateFor<=left)&&!(left>5&&(mateFor>0||mine>=500))){if(!facts)prCoachLater(mv);return prFail(`That lets the king slip away, so checkmate in ${goal.n} is no longer possible. Press Take back and try another move.`)}}}
     PRS.state="idle";PRS.msg="";render();
-  }catch(e){PRS.state="fail";PRS.msg="The chess engine couldn't start on this device. Try reloading the page.";render()}
+  }catch(e){_df("practice",e,"checking the move with Stockfish");PRS.state="fail";PRS.msg="The chess engine couldn't start on this device. Try reloading the page.";render()}
 }
 function afterDrill(){sfWarm();
   if(!PR){prLoad().then(()=>{if(route()==="drill")render()}).catch(()=>{});return}
@@ -649,14 +651,18 @@ function afterDrill(){sfWarm();
   const live=(PRS.state==="idle"||PRS.state==="no"||PRS.state==="ok"||PRS.state==="fail")&&!PRS.promo&&g.turn()===PRS.color&&!prEnd(g);
   const dots=PRS.sel?g.moves({square:PRS.sel,verbose:true}).map(m=>m.to):[];
   const anim=PRS.anim;PRS.anim=null;
-  drawBoard($("#prBoard"),g.fen(),{flip,anim,sel:PRS.sel,dots,bad:PRS.bad,hi:PRS.hint?[]:PRS.last,hint:PRS.hint?(PRS.hn>=2?[PRS.hint.slice(0,2),PRS.hint.slice(2,4)]:[PRS.hint.slice(0,2)]):null,
-    onSquare:live?sq=>{const pc=g.get(sq);
+  const prSquare=sq=>{const pc=g.get(sq);
       if(pc&&pc.color===g.turn()){PRS.sel=PRS.sel===sq?null:sq;PRS.bad=[];if(PRS.state==="no")PRS.state="idle";return render()}
       if(!PRS.sel)return;ac();
       const cand=g.moves({square:PRS.sel,verbose:true}).filter(m=>m.to===sq);if(!cand.length){PRS.sel=null;return render()}
       if(cand.some(m=>m.promotion)){PRS.promo={from:PRS.sel,to:sq};PRS.sel=null;return render()}
-      prMove({from:PRS.sel,to:sq})}:null});
-  function prMove(m){if(!PRS.free&&(PRS.ended||PRS.state==="ok"||PRS.state==="fail")){PRS.free=true;PRS.freeFrom=PRS.hist.length+1;PRS.freeMsg=""}if(PRS.coach){PRS.coach.msg="";PRS.coach.seq++;PRS.coach.busy=false}PRS.hist.push(g.fen());const mv=prPlay(m);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
+      prMove({from:PRS.sel,to:sq})};
+  drawBoard($("#prBoard"),g.fen(),{flip,anim:PRS.dragged?null:anim,sel:PRS.sel,dots,bad:PRS.bad,hi:PRS.hint?[]:PRS.last,hint:PRS.hint?(PRS.hn>=2?[PRS.hint.slice(0,2),PRS.hint.slice(2,4)]:[PRS.hint.slice(0,2)]):null,
+    onSquare:live?prSquare:null});
+  PRS.dragged=false;
+  // Drag your piece to a square (the same rules as tapping it, then tapping the square).
+  if(live)boardDrag($("#prBoard"),sq=>g.get(sq)?.color===g.turn(),(from,to)=>{PRS.sel=from;PRS.dragged=true;prSquare(to)});
+  function prMove(m){if(!PRS.free&&(PRS.ended||PRS.state==="ok"||PRS.state==="fail")){PRS.free=true;PRS.freeFrom=PRS.hist.length+1;PRS.freeMsg=""}if(PRS.coach){PRS.coach.msg="";PRS.coach.seq++;PRS.coach.busy=false}PRS.hist.push(g.fen());const mv=prPlay(m);_d("practice",mv?`${PRS.tid} #${PRS.i+1}: played ${mv.san}`:`${PRS.tid} #${PRS.i+1}: ${m.from}-${m.to} not legal`);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=PRS.promo;PRS.promo=null;prMove({...p,promotion:b.dataset.promo})});
   // Hint, step by step: click 1 = which piece to move (glows), click 2 = the best move itself (arrow squares + move name)
   const hintShow=u=>{PRS.hint=u;PRS.hn=1;render()};
@@ -1858,10 +1864,13 @@ function vProgressTeacher(){
   const tries=u=>u.tries?`<br><span class="li-m">${u.tries.n} tr${u.tries.n===1?"y":"ies"} · ${u.tries.solved} solved</span>`:"";
   const stale=u=>u.tries&&u.tries.last>(u.at||0)+3600e3||u.sync&&u.sync.m&&u.sync.m!=="old-app";
   const warn=u=>stale(u)?`<br><span class="tp-warn" title="${esc(u.sync&&u.sync.m||"Puzzle tries are newer than the saved progress")}">Progress not saving – ask them to reload the page</span>`:"";
+  // Debugger: the newest error the student's app reported (shown for 7 days)
+  const bugOn=u=>u.debug&&Date.now()-(u.debug.t||0)<7*864e5;
+  const bugChip=u=>bugOn(u)?`<br><span class="tp-bug" title="${esc(u.debug.a+": "+u.debug.m)}">App error ${esc(seenText(u.debug.t))}${u.summary?" – tap for details":""}</span>`:"";
   const row=u=>{const m=u.summary,open=TPROG.open===u.username;
-    if(!m)return `<tr><td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span>${warn(u)}</td><td colspan="5" class="li-m">${u.tries?`${u.tries.n} puzzle tries · ${u.tries.solved} solved`:u.seen?"Signed in, but no puzzles done yet":"Has not signed in yet"}</td><td>${u.seen?esc(seenText(u.seen)):"Never"}</td></tr>`;
+    if(!m)return `<tr><td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span>${warn(u)}${bugChip(u)}</td><td colspan="5" class="li-m">${u.tries?`${u.tries.n} puzzle tries · ${u.tries.solved} solved`:u.seen?"Signed in, but no puzzles done yet":"Has not signed in yet"}</td><td>${u.seen?esc(seenText(u.seen)):"Never"}</td></tr>`;
     return `<tr class="tp-row${open?" open":""}" data-tp="${esc(u.username)}" tabindex="0" aria-expanded="${open}">
-      <td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span>${warn(u)}</td>
+      <td><b>${esc(u.name)}</b><br><span class="li-m">${esc(u.batchName||"")}</span>${warn(u)}${bugChip(u)}</td>
       <td class="num"><b>${m.puzzlesSolved}</b><br><span class="li-m">Level ${m.puzzleLevel}</span>${tries(u)}</td>
       <td class="num"><b>${m.puzzleRating||"–"}</b>${m.ratedPuzzles?`<br><span class="li-m">${m.ratedPuzzles} rated</span>`:""}</td>
       <td class="num">${m.practiceSolved}<span class="li-m">/${m.practiceTotal}</span></td>
@@ -1881,12 +1890,20 @@ function vProgressTeacher(){
         <div class="tp-wide"><span class="li-m">Chess basics</span>${tpBasics(m)}</div>
         <div class="tp-wide"><span class="li-m">Practice by topic <b>${m.practiceSolved}</b> of ${m.practiceTotal} positions</span>${tpPractice(m)}</div>
         <div class="tp-week"><span class="li-m">Activity, last 7 days</span><div>${(m.week||[]).map(x=>`<i title="${x} XP" style="height:${Math.max(3,Math.min(100,x/Math.max(30,...m.week)*100))}%"></i>`).join("")}</div></div>
-      </div>${tpInsight(u)}</div></td></tr>`:""}`};
+      </div>${tpInsight(u)}${tpDebug(u)}</div></td></tr>`:""}`};
   return head+`<section class="view"><div class="chips tp-chips">${[["all","All batches"],...batches].map(([k,n])=>`<button class="chip${TPROG.batch===k?" on":""}" data-tpb="${esc(k)}">${esc(n)}</button>`).join("")}</div></section>
   <section class="card view" style="overflow-x:auto;padding:0"><table class="tp-table"><thead><tr><th>Student</th><th style="text-align:right">Puzzles</th><th style="text-align:right">Rating</th><th style="text-align:right">Practice</th><th style="text-align:right">Best test</th><th style="text-align:right">XP</th><th>Last opened</th></tr></thead>
   <tbody>${list.map(row).join("")}</tbody></table></section>
   <p class="li-m view" style="font-size:.85rem">Tap a student for more. A student's work shows here a few seconds after they do it, as long as they are online. This list refreshes by itself every 30 seconds.</p>`;
 }
+// Debugger report for one student: where their app stopped working, and the steps that led there
+function tpDebug(u){const d=u.debug;if(!d)return "";
+  return `<details class="tp-dbg"><summary>What broke on ${esc(u.name)}'s device <span class="li-m">${esc(seenText(d.t))}${d.n>1?` · happened ${d.n} times`:""}${d.errors>1?` · ${d.errors} errors recorded`:""}</span></summary>
+    <p><b class="dbg-good">Worked up to</b> ${esc(d.okAt||"(nothing yet)")}</p>
+    <p><b class="dbg-bad">Broke at</b> ${esc(d.a)}: ${esc(d.m)}${d.ctx?` <span class="li-m">(${esc(d.ctx)})</span>`:""} <span class="li-m">on page “${esc(d.r)}”</span></p>
+    ${d.dev?`<p class="li-m">${esc(d.dev)}</p>`:""}
+    ${(d.before||[]).length?`<ol class="dbg-list">${d.before.map(x=>`<li class="dbg-${x[0]==="✓"?"ok":x[0]==="!"?"warn":"err"}">${esc(x)}</li>`).join("")}</ol>`:""}
+    ${d.stack?`<pre>${esc(d.stack)}</pre>`:""}</details>`}
 // Level puzzles the student has solved: one chip per level, finished levels show stars, levels in progress show a dot per puzzle
 function tpLevels(m){const a=m.lvs||[];
   if(!a.length)return `<p class="li-m">${m.puzzlesSolved?"The list appears after the student next opens the app.":"No level puzzles yet."}</p>`;
@@ -2026,7 +2043,7 @@ async function authCheck(){
   const token=S.liveToken,cached=S.liveUser&&S.liveUser.username?S.liveUser:null;
   if(cached){AUTH={state:"in",user:cached,msg:""};render()}
   try{const u=(await liveApi("/me")).user;if(token!==S.liveToken)return;const changed=!cached||JSON.stringify(u)!==JSON.stringify(cached);
-    S.liveUser=u;save();AUTH={state:"in",user:u,msg:""};progPull();if(changed)render()}
+    S.liveUser=u;save();AUTH={state:"in",user:u,msg:""};_d("auth","signed in as "+u.role);progPull();if(changed)render()}
   catch(e){
     if(token!==S.liveToken)return;
     if(e.code==="signin"||e.status===401){S.liveToken="";S.liveUser=null;save();AUTH={state:"out",user:null,msg:""};render()}
@@ -2051,7 +2068,7 @@ function lvSummary(){const st=lvState(),o=[],top=Math.min(st.unlocked||1,LVD?LVD
 function basicsSummary(){const p=p0(),st=x=>(x&&x.stars)||0;
   return {learn:p.learn?1:0,name:st(p.name),find:st(p.find),timed:(p.timed&&p.timed.best)||0,pname:st(p.pname),ln:lnTotal(),lnm:lnMax(),lnd:LN_ST.filter(lnDone).length}}
 // One broken part must not blank the whole summary (the teacher would see 0 for everything); report it and send the rest.
-const sumPart=(f,d)=>{try{return f()}catch(e){if(!progDiag)progDiag="summary: "+String(e&&e.message||e);return d}};
+const sumPart=(f,d)=>{try{return f()}catch(e){_df("summary "+(f.name||"part"),e);if(!progDiag)progDiag="summary: "+String(e&&e.message||e);return d}};
 function progSummary(){const xp=totalXP(),st=lvState(),done=Object.values(st.done||{}),last=S.tests[S.tests.length-1];
   const days=Object.keys(S.days||{}).filter(k=>S.days[k]>0).sort();
   return {xp,rank:rankOf(xp).cur.n,streak:streak(),todayXP:todayXP(),week:week().map(w=>w.xp),
@@ -2070,11 +2087,13 @@ async function progPush(){
   progBusy=true;
   try{
     // A broken summary must never stop the progress itself from saving: send what we have and tell the teacher why.
-    let summary,diag=progDiag;try{summary=progSummary()}catch(err){summary={};diag="summary: "+String(err&&err.message||err)}
-    const r=await liveApi("/progress",{method:"POST",keepalive:true,body:{state:progState(),summary,resetAck:S.resetAck||0,revision:progRevision,...(diag?{diag}:{})}});
-    if(token===S.liveToken){progRevision=r.revision;if(diag===progDiag)progDiag=""}
+    let summary,diag=progDiag;try{summary=progSummary();_d("save","summary built",`${summary.puzzlesSolved} puzzles, L${summary.puzzleLevel}`)}catch(err){_df("save",err,"building teacher summary");summary={};diag="summary: "+String(err&&err.message||err)}
+    const debug=window.DBG?DBG.unsent():null;   // the newest app error goes to the teacher with this save
+    const r=await liveApi("/progress",{method:"POST",keepalive:true,body:{state:progState(),summary,resetAck:S.resetAck||0,revision:progRevision,...(diag?{diag}:{}),...(debug?{debug}:{})}});
+    if(token===S.liveToken){progRevision=r.revision;if(diag===progDiag)progDiag="";_d("save","progress saved");if(debug)DBG.markSent(debug.t)}
   }catch(e){
     if(token!==S.liveToken)return;
+    _dw("save","not saved: "+(e.code||e.status||"")+" "+String(e&&e.message||e));
     if(e.code==="reset"||e.code==="progress-conflict"){progLoaded=false;await progPull(true)}
     else if(e.code==="offline"||e.status>=500)progT=setTimeout(progPush,15000);
     else if(e.code!=="signin"){progDiag="save: "+String(e&&e.message||e);progT=setTimeout(progPush,60000)}   // never give up quietly
@@ -2105,14 +2124,15 @@ async function progPull(afterConflict=false){if(!isStudent())return;const me=AUT
     }catch(e){}
     S.owner=me;save();
   }
-  let server=null,reset=0;try{const [j]=await Promise.all([liveApi("/progress"),lvLoad().catch(()=>null)]);server=j.progress;reset=j.reset||0}catch(e){if(token===S.liveToken)progT=setTimeout(progPush,15000);return}
+  let server=null,reset=0;try{const [j]=await Promise.all([liveApi("/progress"),lvLoad().catch(()=>null)]);server=j.progress;reset=j.reset||0;_d("sync","server copy loaded",server?new Date(server.at||0).toLocaleString():"none")}catch(e){_dw("sync","could not load server copy: "+(e&&e.message||e));if(token===S.liveToken)progT=setTimeout(progPush,15000);return}
   if(token!==S.liveToken||!isStudent())return;
   // A parent or the teacher erased this child's data: clear what is on this phone too (once), so it cannot come back
   if(reset>(S.resetAck||0)){PROG_KEYS.forEach(k=>delete S[k]);S.puzzles={};S.tests=[];S.practice={};S.atq=[];S.dr=null;DRILL=null;LVS=null;AT=null;ATP=null;resetDoctor();S.resetAck=reset;S.owner=me}
   const local=progState();
   progRevision=server?.revision??server?.at??null;progLoaded=true;
   // If the two copies cannot be combined, keep this device's copy (never wipe it) and report the problem.
-  let merged;try{merged=mergeProgress(local,server?.state,LVD)}catch(err){progDiag="merge: "+String(err&&err.message||err);merged=local;progQueue()}
+  let merged;try{merged=mergeProgress(local,server?.state,LVD)}catch(err){_df("sync",err,"merging this device with the server copy");progDiag="merge: "+String(err&&err.message||err);merged=local;progQueue()}
+  if(merged!==local)_d("sync","merged with server copy");
   Object.assign(S,merged);save();
   if(afterConflict&&JSON.stringify(merged)===JSON.stringify(server?.state)){clearTimeout(progT);progT=null}
   render()}
@@ -2788,12 +2808,21 @@ function render(){
     }
     return;
   }
-  const [v,a]=VIEWS[r];$("#app").innerHTML=v();a&&a();boardKeyboard(previous);
+  const [v,a]=VIEWS[r];
+  // Debugger: draw the page step by step, so a crash says which step broke (building the page, or wiring its buttons)
+  try{$("#app").innerHTML=v()}catch(e){_df("render "+r,e,"building the page");return renderBroken(r,e)}
+  try{a&&a()}catch(e){_df("render "+r,e,"wiring buttons/board");return renderBroken(r,e)}
+  try{boardKeyboard(previous)}catch(e){_df("keyboard",e)}
+  _d("render",r);
   const tab=r==="review"?"home":r==="tourney"?(isStudent()?"home":"progress"):(r==="opening"||r==="ofam")?"openings":r==="drill"?"practice":(r==="plevel"||r==="classic"||r==="theme"||r==="wdrill"||r==="rush"||r==="doctor"||r==="analysis")?"puzzles":r;
   document.querySelectorAll("#tabs a").forEach(x=>{if(x.getAttribute("href")==="#"+tab)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});
   $("#tabs a[href='#basics']").onclick=r==="basics"&&location.hash==="#basics"?e=>{e.preventDefault();basGo("menu");window.scrollTo(0,0)}:null;
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>location.hash=b.dataset.go);
 }
+// A page that crashed: say so (instead of a blank screen) and offer the debugger
+function renderBroken(r,e){$("#app").innerHTML=`<section class="card stack" role="alert"><h2>This page hit a problem</h2>
+  <p class="li-m">${esc(String(e&&e.message||e))}</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="brRetry">Try again</button><button class="btn ghost" id="brDbg">Show what broke</button></div></section>`;
+  $("#brRetry").onclick=()=>render();$("#brDbg").onclick=()=>window.DBG&&DBG.open()}
 let catalogError=null,basicsEntry=null;
 const workerReady="serviceWorker" in navigator?navigator.serviceWorker.register("/sw.js").catch(()=>null):null;
 window.addEventListener("hashchange",()=>{catalogError=null;if(route()!=="basics")basicsEntry=null;if(route()==="tourney"&&AUTH.state==="in"&&(TR.state==="ok"||TR.state==="err"))trLoad();render();window.scrollTo(0,0)});

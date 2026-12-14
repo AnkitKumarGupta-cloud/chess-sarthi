@@ -46,3 +46,21 @@ function boardKeyboard(previous){
 // The king of the side to move, when it is in check ("" otherwise). Every board shows it the same way.
 function checkSquare(fen){try{if(typeof Chess!=="function"||!fen||fen.split(" ").length<2)return "";const g=new Chess();if(!g.load(fen)||!g.in_check())return "";
   const t=g.turn(),b=g.board();for(let i=0;i<8;i++)for(let f=0;f<8;f++){const x=b[i][f];if(x&&x.type==="k"&&x.color===t)return "abcdefgh"[f]+(8-i)}}catch(e){}return ""}
+
+// Drag a piece to move it (mouse, pen or finger); tapping still works. canDrag(square) says which pieces may be picked up,
+// drop(from,to) plays the move. Call again after every drawBoard (the squares are new each time).
+function boardDrag(board,canDrag,drop){
+  if(!board)return;
+  board.querySelectorAll("button.sq[data-s]").forEach(q=>{if(q.querySelector(".pc")&&canDrag(q.dataset.s))q.classList.add("drag-ok")});
+  if(!board._dragInit){board._dragInit=true;   // swallow the click that follows a real drag, so it doesn't re-select the piece
+    board.addEventListener("click",e=>{if(board._dragSkip&&e.detail!==0){board._dragSkip=false;e.preventDefault();e.stopImmediatePropagation()}},true)}
+  let d=null;const end=()=>{if(!d)return;d.o.classList.remove("dragging");d.p.style.removeProperty("transform");d=null};
+  board.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;board._dragSkip=false;const o=e.target.closest(".drag-ok"),p=o?.querySelector(".pc");if(!p)return;
+    d={id:e.pointerId,o,p,x:e.clientX,y:e.clientY,mv:false};try{o.setPointerCapture(e.pointerId)}catch(err){}};
+  board.onpointermove=e=>{if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(!d.mv){if(Math.hypot(dx,dy)<6)return;d.mv=true;d.o.classList.add("dragging")}d.p.style.transform=`translate(${dx}px,${dy}px)`};
+  board.onpointerup=e=>{if(!d||e.pointerId!==d.id)return;const {o,mv}=d;end();if(!mv)return;board._dragSkip=true;
+    const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".sq[data-s]");if(!t||!board.contains(t)||t===o)return;
+    if(typeof dbg==="function")dbg("drag",o.dataset.s+"-"+t.dataset.s);drop(o.dataset.s,t.dataset.s)};
+  board.onpointercancel=board.onlostpointercapture=e=>{if(d&&d.id===e.pointerId)end()};
+}

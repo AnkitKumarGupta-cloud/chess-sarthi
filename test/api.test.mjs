@@ -157,6 +157,13 @@ assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces:
   t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username); assert.equal(t.sync.m, "summary: boom");
   await call("progress", { method: "POST", auth: S, body: { revision: d.revision, state: cur.state, summary: {} } });
   t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username); assert.equal(t.sync, null, "a clean save clears the warning");
+  // Debugger: the newest app error reaches the teacher, trimmed to the known fields
+  const c2 = (await call("progress", { auth: S })).progress;
+  await call("progress", { method: "POST", auth: S, body: { revision: c2.revision, state: c2.state, summary: {},
+    debug: { t: Date.now() - 1000, a: "render drill", m: "x is undefined", r: "drill", okAt: "practice: pin #3: played Bb5", n: 2, errors: 3, before: ["✓ nav: → drill", "✗ render drill: BROKE"], junk: "x".repeat(9000), stack: "y".repeat(5000) } } });
+  t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username);
+  assert.equal(t.debug.a, "render drill"); assert.equal(t.debug.okAt, "practice: pin #3: played Bb5"); assert.equal(t.debug.n, 2);
+  assert.equal(t.debug.junk, undefined); assert.ok(t.debug.stack.length <= 600); assert.equal(t.debug.before.length, 2);
 }
 assert.equal(board.students.some((x) => x.role === "parent"), false, "parents are not listed");
 assert.equal(board.students.find((x) => x.username !== stu.username).summary, null);   // never synced

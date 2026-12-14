@@ -86,6 +86,17 @@ function repairLegacyBasics(summary, progress) {
     total + arr(p0.pieces?.[piece]?.lv).slice(0,6).reduce((n, stars) => n + num(stars, 3), 0), 0), 108);
 }
 
+// Keep only the fields the teacher view shows, as short strings, so a student's app cannot store anything large or odd.
+function cleanDebug(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  const t = Number(d.t);
+  if (!Number.isFinite(t) || t <= 0) return null;
+  return { t: Math.min(t, Date.now()), at: Date.now(), a: str(d.a, 60), m: str(d.m, 200), r: str(d.r, 40), okAt: str(d.okAt, 200), ctx: str(d.ctx, 200),
+    n: Math.max(1, Math.min(9999, Math.floor(Number(d.n) || 1))), errors: Math.max(1, Math.min(99, Math.floor(Number(d.errors) || 1))),
+    dev: str(d.dev, 80), stack: str(d.stack, 600), before: (Array.isArray(d.before) ? d.before : []).slice(-10).map(x => str(x, 200)) };
+}
+
 const progressHandler = handler(async ({ req, body }) => {
   const me = await whoIs(req);
   if (req.method === "GET") {
@@ -93,12 +104,12 @@ const progressHandler = handler(async ({ req, body }) => {
       const users = (await listUsers()).filter((u) => u.role === "student");
       if (!users.length) return { students: [] };
       const names = users.map((u) => u.username);
-      const [vals, seen, tries, issues] = await Promise.all([kv("MGET", ...names.map((n) => "ps:" + n)), seenTimes(names),
-        kv("MGET", ...names.map((n) => "at:" + n)), kv("MGET", ...names.map((n) => "pdiag:" + n))]);
+      const [vals, seen, tries, issues, bugs] = await Promise.all([kv("MGET", ...names.map((n) => "ps:" + n)), seenTimes(names),
+        kv("MGET", ...names.map((n) => "at:" + n)), kv("MGET", ...names.map((n) => "pdiag:" + n)), kv("MGET", ...names.map((n) => "pdbg:" + n))]);
       // tries = puzzle attempts log (saved separately, so it still counts when an app cannot save progress)
       // sync  = the last problem a student's app reported while saving progress
       const students = users.map((u, i) => { const p = parse(vals[i]);
-        return { ...u, summary: p ? p.summary : null, at: p ? p.at : null, seen: seen[i], tries: triesSummary(parse(tries[i])), sync: parse(issues[i]) }; });
+        return { ...u, summary: p ? p.summary : null, at: p ? p.at : null, seen: seen[i], tries: triesSummary(parse(tries[i])), sync: parse(issues[i]), debug: parse(bugs[i]) }; });
       const legacy = students.filter(s => s.summary?.bs?.lv === 90 || s.summary?.bs?.rpz === 16 || s.summary?.practiceTotal === 316);
       if (legacy.length) {
         const old = await kv("MGET", ...legacy.map(s => "p:" + s.username));
@@ -131,6 +142,9 @@ const progressHandler = handler(async ({ req, body }) => {
     catch (e) { console.error(e); throw changed(); }
     await kv("SET", "pdiag:" + me.id, JSON.stringify({ t: Date.now(), m: "old-app" }), "EX", 30 * 86400);
   }
+  // Debugger: the newest error the student's app recorded (what broke, the last step that worked, the steps before it)
+  const bug = cleanDebug(body.debug);
+  if (bug) await kv("SET", "pdbg:" + me.id, JSON.stringify(bug), "EX", 30 * 86400);
   if (typeof body.diag === "string" && body.diag) await kv("SET", "pdiag:" + me.id, JSON.stringify({ t: Date.now(), m: body.diag.slice(0, 300) }), "EX", 30 * 86400);
   else if (!oldApp && diagNow) await kv("DEL", "pdiag:" + me.id);
   const json = JSON.stringify(state);
