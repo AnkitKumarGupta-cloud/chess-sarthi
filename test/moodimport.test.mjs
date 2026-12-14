@@ -49,7 +49,9 @@ for (const t of rebuilt) {
 console.log("Practice topics OK: " + rebuilt.map((t) => t.title + " " + t.chapters.length).join(", "));
 
 // Theme topics from the Lichess puzzle database (CC0): the opponent's move comes first, the kid's line is legal, ratings climb
-const lich = prac.topics.filter((t) => t.v === 3); assert.equal(lich.length, 9, "nine theme topics use Lichess puzzles");
+const lich = prac.topics.filter((t) => t.v === 4); assert.equal(lich.length, 9, "nine theme topics use Lichess puzzles");
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const matFor = (g, me) => g.board().flat().reduce((s, x) => s + (x ? (x.color === me ? 1 : -1) * VAL[x.type] : 0), 0);
 for (const t of lich) {
   assert.equal(t.chapters.length, 15, t.title + " has 15 puzzles");
   t.chapters.forEach((c, i) => {
@@ -58,6 +60,12 @@ for (const t of lich) {
     c.line.forEach((m, k) => assert.ok(g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }), c.name + " move " + k));
     assert.ok(/^[A-Za-z0-9]{5}$/.test(c.lichess) && c.task, c.name + " has a source id and a task");
     if (i) assert.ok(c.rating >= t.chapters[i - 1].rating, t.title + " climbs from easy to hard");
+    // harder set: every puzzle is 1150+ and the solver has to give up material on the way (a real sacrifice)
+    assert.ok(c.rating >= 1150 && c.rating <= 2550, c.name + " rating " + c.rating);
+    const s = new Chess(c.fen); s.move({ from: c.line[0].slice(0, 2), to: c.line[0].slice(2, 4), promotion: c.line[0][4] }); const me = s.turn(), base = matFor(s, me); let low = 0;
+    c.line.slice(1).forEach((m) => { s.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }); low = Math.min(low, matFor(s, me) - base); });
+    assert.ok(low <= -2, c.name + " needs a sacrifice");
+    assert.ok(s.in_checkmate() || matFor(s, me) - base >= 2, c.name + " ends in mate or with more material");
   });
 }
 console.log("Lichess theme topics OK: " + lich.map((t) => t.title).join(", "));
