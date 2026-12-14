@@ -767,7 +767,11 @@ const themeName=t=>THEME_NAME[t]||t.replace(/([A-Z])/g," $1").toLowerCase();
 /* Puzzle mistakes, for the teacher's insight. Recorded once per puzzle, on the first attempt.
    S.pm = { n:[tries, clean, hints, solutions], th:{theme:[tries, clean]}, miss:[[level, index, how, day]] }
    how: "w" one wrong move, "ww" several wrong moves, "h" used a hint, "s" opened the solution. */
-const pmState=()=>{S.pm=S.pm||{n:[0,0,0,0],th:{},miss:[]};return S.pm};
+// Repair a copy that lost its counts (an older sync could save {miss:[]} alone, which then stopped every progress summary).
+const pmState=()=>{const pm=S.pm&&typeof S.pm==="object"?S.pm:(S.pm={});
+  if(!Array.isArray(pm.n)||pm.n.length<4)pm.n=[0,1,2,3].map(i=>+(pm.n&&pm.n[i])||0);
+  if(!pm.th||typeof pm.th!=="object"||Array.isArray(pm.th))pm.th={};
+  if(!Array.isArray(pm.miss))pm.miss=[];return pm};
 function pmRecord(l,k,themes,how){const pm=pmState();pm.n[0]++;if(!how)pm.n[1]++;if(how==="h")pm.n[2]++;if(how==="s")pm.n[3]++;
   (themes||"").split(" ").filter(Boolean).forEach(t=>{const x=pm.th[t]=pm.th[t]||[0,0];x[0]++;if(!how)x[1]++});
   if(how){pm.miss.push([l,k,how,dayKey()]);if(pm.miss.length>40)pm.miss=pm.miss.slice(-40)}}
@@ -2046,15 +2050,17 @@ function lvSummary(){const st=lvState(),o=[],top=Math.min(st.unlocked||1,LVD?LVD
   return o}
 function basicsSummary(){const p=p0(),st=x=>(x&&x.stars)||0;
   return {learn:p.learn?1:0,name:st(p.name),find:st(p.find),timed:(p.timed&&p.timed.best)||0,pname:st(p.pname),ln:lnTotal(),lnm:lnMax(),lnd:LN_ST.filter(lnDone).length}}
+// One broken part must not blank the whole summary (the teacher would see 0 for everything); report it and send the rest.
+const sumPart=(f,d)=>{try{return f()}catch(e){if(!progDiag)progDiag="summary: "+String(e&&e.message||e);return d}};
 function progSummary(){const xp=totalXP(),st=lvState(),done=Object.values(st.done||{}),last=S.tests[S.tests.length-1];
   const days=Object.keys(S.days||{}).filter(k=>S.days[k]>0).sort();
   return {xp,rank:rankOf(xp).cur.n,streak:streak(),todayXP:todayXP(),week:week().map(w=>w.xp),
     puzzlesSolved:lvSolvedCount(),puzzleLevel:st.unlocked,levelsDone:done.length,levelsTotal:LVD?LVD.length:115,stars:done.reduce((a,d)=>a+(d.stars||0),0),
-    classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:pmSummary(),lvs:lvSummary(),bs:basicsSummary(),mk:S.mk||null,
-    practiceSolved:prAll(),practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,pt:PR?PR.topics.map(t=>[t.id,prDone(t),t.chapters.length]).filter(x=>x[1]>0):undefined,
+    classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:sumPart(pmSummary,null),lvs:sumPart(lvSummary,[]),bs:sumPart(basicsSummary,null),mk:S.mk||null,
+    practiceSolved:prAll(),practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,pt:PR?sumPart(()=>PR.topics.map(t=>[t.id,prDone(t),t.chapters.length]).filter(x=>x[1]>0),undefined):undefined,
     tests:S.tests.length,bestTest:bestTest(),lastTest:last?{score:last.score,total:testTotal(last),tier:last.tier!=null?TIERS[last.tier]:"",at:last.at||""}:null,
     lastActive:days[days.length-1]||"",daysActive:days.length,puzzleRating:prState().r,ratedPuzzles:prState().n,
-    badges:bdgEarned().map(b=>b.id),rush:egState().rush.best||0,d3:d3Count()}}
+    badges:sumPart(()=>bdgEarned().map(b=>b.id),[]),rush:sumPart(()=>egState().rush.best||0,0),d3:sumPart(d3Count,0)}}
 async function progPush(){
   clearTimeout(progT);progT=null;
   if(!isStudent()||S.owner!==AUTH.user.username)return;

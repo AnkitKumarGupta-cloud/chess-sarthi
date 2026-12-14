@@ -1,4 +1,4 @@
-const CACHE = "chess-sathi-learning-v6";
+const CACHE = "chess-sathi-learning-v7";
 const CORE = ["/", "/vendor/chess-0.10.3.min.js", "/levels.json?v=4", "/practice.json?v=9",
   "/app/main.css", "/app/board.js", "/app/catalogs.js", "/app/progress-state.js", "/app/review.js", "/app/learn.js", "/app/engage.js", "/app/main.js"];
 const PRACTICE = ["/stockfish/stockfish-18-lite-single.js", "/stockfish/stockfish-18-lite-single.wasm"];

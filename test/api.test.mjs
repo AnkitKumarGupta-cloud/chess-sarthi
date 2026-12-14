@@ -316,3 +316,14 @@ console.log("All API checks passed.");
   assert.equal(lib.canSee({ role: "student", batch: "batch1" }, { batch: "batch-1" }), true);
   console.log("Batch matching checks passed.");
 }
+
+// Merging a device with no pm and one whose pm has zero tries must keep the counts (a lost pm.n blanked one student's teacher summary).
+{
+  const { mergeProgress } = await import("../api/_merge.js");
+  const fresh = { n: [0, 0, 0, 0], th: {}, miss: [] };
+  for (const [a, b] of [[{}, { pm: fresh }], [{ pm: fresh }, {}], [{ pm: { miss: [] } }, { pm: fresh }]]) {
+    const m = mergeProgress(a, b);
+    if (!Array.isArray(m.pm?.n) || !m.pm.th) throw new Error("pm counts lost in merge: " + JSON.stringify(m.pm));
+  }
+  console.log("Progress merge keeps puzzle-mistake counts.");
+}

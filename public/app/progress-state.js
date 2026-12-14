@@ -89,7 +89,7 @@ function mergeProgress(a,b,levels){a=a||{};b=b||{};const o={};
     o.pr={...big,seen:combined,n:Math.max(big.n||0,Object.keys(combined).length)};
   }
   if(a.pm||b.pm){
-    const left=a.pm||{},right=b.pm||{},big=(left.n?.[0]||0)>=(right.n?.[0]||0)?left:right;
+    const left=a.pm||{},right=b.pm||{},big=!Array.isArray(left.n)?right:!Array.isArray(right.n)?left:(left.n[0]||0)>=(right.n[0]||0)?left:right;   // never pick an empty side over one with counts
     const misses=new Map();
     for(const miss of [...(left.miss||[]),...(right.miss||[])])if(Array.isArray(miss))misses.set(miss.join("|"),miss);
     o.pm={...big,miss:[...misses.values()].sort((x,y)=>String(x[3]).localeCompare(String(y[3]))||x[0]-y[0]||x[1]-y[1]).slice(-40)};
