@@ -420,7 +420,7 @@ const FIRST_GAME={id:"first-game",section:"checkmates",title:"Your first full ga
 const prTopic=id=>id===FIRST_GAME.id?FIRST_GAME:PR.topics.find(t=>t.id===id);
 const prDone=t=>t.chapters.filter((c,i)=>S.practice&&S.practice[prKey(t,i)]).length;
 const prAll=()=>PR?PR.topics.reduce((a,t)=>a+prDone(t),0):Object.keys(S.practice||{}).length;
-async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=10"))}
+async function prLoad(){return PR||=(await loadCatalog("/practice.json?v=11"))}
 
 /* Stockfish runs in the browser (Web Worker). One request at a time. */
 const SF={w:null,ready:null,busy:Promise.resolve()};
@@ -446,7 +446,41 @@ function sfAsk(fen,{depth=12,movetime}={}){
     SF.w.postMessage("position fen "+fen);SF.w.postMessage(movetime?"go movetime "+movetime:"go depth "+depth)});
   const p=SF.busy.then(run,run);SF.busy=p.catch(()=>{});return p}
 
-const PR_SEC_ORDER=["checkmates","fundamental-tactics","advanced-tactics","pawn-endgames","rook-endgames"];
+const PR_SEC_ORDER=["checkmates","mate-drills","fundamental-tactics","advanced-tactics","pawn-endgames","rook-endgames"];
+// What each named pattern looks like, shown in "About" when the position is one of them (the topic text alone did not explain e.g. Boden's mate).
+const PATTERN_ABOUT={
+  "Back-Rank Mate":"A rook or queen gives check along the back row, and the king cannot step up because its own pawns block the way.",
+  "Hook Mate":"A rook gives mate next to the king, protected by a knight, and the knight is protected by a pawn. The king's own pawn takes its last escape square.",
+  "Anastasia's Mate":"A knight takes away the king's escape squares from the side while a rook or queen gives mate along the edge file. The king is stuck behind its own pawn.",
+  "Blind Swine Mate":"Two rooks on the 7th rank (the 2nd for Black) work together next to the castled king, often mating on g7 or h7 or winning everything along the row.",
+  "Smothered Mate":"A knight gives check to a king completely surrounded by its own pieces. It cannot move, and a knight check cannot be blocked. Often a queen sacrifice forces a piece into the last square first.",
+  "Double Bishop Mate":"Two bishops on neighbouring diagonals cover the king's squares together: one gives check, the other takes away the escape squares.",
+  "Boden's Mate":"Two bishops on crossing diagonals mate a king, usually one that castled queenside. The king is boxed in by its own pieces, often after a queen sacrifice opens the diagonal.",
+  "Balestra Mate":"A bishop gives check from a distance while the queen, a knight's jump away, covers the king's escape squares.",
+  "Arabian Mate":"A rook gives mate next to a king in the corner, while a knight protects the rook and covers the last escape square.",
+  "Corner Mate":"A king stuck in the corner behind its pawn is mated by a knight check, with a rook or queen sealing the edge file.",
+  "Morphy's Mate":"A bishop gives check along the long diagonal to a cornered king, while a rook on the open file takes away the last square.",
+  "Pillsbury's Mate":"Like Morphy's mate: a rook gives check on the open file and a bishop on the long diagonal takes away the escape square, after the king's shelter is opened.",
+  "Damiano's Mate":"The queen mates on h7 (or h2), protected by a pawn on g6 (or g3). Often a rook is sacrificed on h8 first to drag the king into the corner.",
+  "Lolli's Mate":"A pawn on f6 (or f3) protects the queen as it slips into g7 (or g2) to give mate, often after a sacrifice opens the h-file.",
+  "Opera Mate":"A rook gives mate on the back row, protected by a bishop from far away. Named after Morphy's famous game at the Paris opera house.",
+  "Anderssen's Mate":"A rook gives mate on the back row, protected by a pawn or bishop on the 7th, with the king stuck in the corner.",
+  "Dovetail Mate":"The queen mates right next to the king, protected by another piece. The king's two escape squares behind it are blocked by its own pieces, like a dovetail.",
+  "Cozio's Mate":"An upside-down dovetail: the queen mates diagonally next to the king, and the king's own pieces block the squares behind it.",
+  "Swallow's Tail Mate":"The queen mates in front of the king, protected from behind, while the king's own rooks or pieces block both side squares, like the forked tail of a swallow.",
+  "Epaulette Mate":"The king is mated with a check from in front, because its own pieces stand on both sides of it like shoulder pads (epaulettes).",
+  "Pawn Mate":"Even a pawn can give checkmate. Other pieces cover the escape squares, and the pawn gives the final check.",
+  "Suffocation Mate":"A knight gives check, and a bishop on the long diagonal takes away the king's escape square. The king's own pieces do the rest.",
+  "Greco's Mate":"A bishop on the long diagonal takes away g8 (or g1), then the queen or rook gives mate on the h-file to the cornered king.",
+  "Max Lange's Mate":"The queen and a bishop work together: the bishop covers the escape squares and the queen gives mate after a sacrifice near the king.",
+  "Blackburne's Mate":"Two bishops and a knight: one bishop cuts the king off from far away while the other bishop gives mate next to the king with the knight's help.",
+  "Réti's Mate":"A bishop and rook mate a king trapped among its own pieces, after a queen sacrifice drags the defender away.",
+  "Légal's Mate":"An opening trap: the queen is given up, and the minor pieces give mate around the king that has not castled.",
+  "Kill Box Mate":"The rook and queen make a box: the rook gives check along a line, the queen protects it from a diagonal square and covers every escape.",
+  "Triangle Mate":"The queen and rook form a triangle with the king. The queen gives check from right beside it, protected by the rook.",
+  "Vukovic Mate":"A rook gives mate on the edge, protected by the king or a knight, while the knight covers the squares the rook cannot.",
+};
+const patternName=n=>String(n||"").replace(/\s*#\d+$/,"").trim();
 function goalText(c,color){const g=c.goal,side=color==="w"?"White":"Black";
   if(g?.type==="first-game")return "Play to the end. Use Hint any time. A win, draw or loss completes this lesson.";
   if(!g)return c.task||(c.line.length?"Play the right moves. The computer answers.":"Checkmate the computer.");
@@ -508,7 +542,7 @@ function vDrill(){
   <aside class="drill-side">
     <header class="ds-head"><a class="ds-back" href="${t===FIRST_GAME?"#basics":"#practice"}">← <span>${t===FIRST_GAME?"Chess Basics":"Practice"}</span></a>
       <div class="ds-ht"><span class="eyebrow">${t===FIRST_GAME?"Chess Basics":esc(PR.sections[t.section].title)}</span><h1>${esc(t.title)}</h1></div></header>
-    <details class="ds-about"${window.innerWidth>900?" open":""}><summary><span class="ds-about-i" aria-hidden="true">i</span>About this topic</summary><p>${esc(t.intro)}</p></details>
+    ${(()=>{const pn=patternName(c.name),pa=PATTERN_ABOUT[pn];return `<details class="ds-about"${window.innerWidth>900||pa?" open":""}><summary><span class="ds-about-i" aria-hidden="true">i</span>${pa?`About ${esc(pn)}`:"About this topic"}</summary>${pa?`<p>${esc(pa)}</p>`:""}<p${pa?' class="li-m"':""}>${esc(t.intro)}</p></details>`})()}
     <div class="ds-goal${st==="ok"?" ok":""}"><span class="ds-goal-i" aria-hidden="true">${st==="ok"?"✓":ICON("target")}</span>
       <div><b class="ds-pos">${esc(c.name)}</b><span class="ds-goal-t">${esc(goalText(c,PRS.color))}</span></div></div>
     <div class="ds-status prs ${scls}${stat?"":" idle"}" role="status">${stat}</div>
@@ -666,7 +700,7 @@ function afterDrill(){sfWarm();
   PRS.dragged=false;
   // Drag your piece to a square (the same rules as tapping it, then tapping the square).
   if(live)boardDrag($("#prBoard"),sq=>g.get(sq)?.color===g.turn(),(from,to)=>{PRS.sel=from;PRS.dragged=true;prSquare(to)});
-  function prMove(m){if(!PRS.free&&(PRS.ended||PRS.state==="ok"||PRS.state==="fail")){PRS.free=true;PRS.freeFrom=PRS.hist.length+1;PRS.freeMsg=""}if(PRS.coach){PRS.coach.msg="";PRS.coach.seq++;PRS.coach.busy=false}PRS.hist.push(g.fen());const mv=prPlay(m);_d("practice",mv?`${PRS.tid} #${PRS.i+1}: played ${mv.san}`:`${PRS.tid} #${PRS.i+1}: ${m.from}-${m.to} not legal`);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
+  function prMove(m){if(!PRS.free&&(PRS.ended||PRS.state==="ok"||PRS.state==="fail")){PRS.free=true;PRS.freeFrom=PRS.hist.length+1;PRS.freeMsg=""}{const c=cs();c.msg="";c.seq++;c.busy=false;c.pending=""}PRS.hist.push(g.fen());const mv=prPlay(m);_d("practice",mv?`${PRS.tid} #${PRS.i+1}: played ${mv.san}`:`${PRS.tid} #${PRS.i+1}: ${m.from}-${m.to} not legal`);PRS.sel=null;PRS.bad=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;if(!mv){PRS.hist.pop();return render()}PRS.moves++;prAfterUser(mv)}
   document.querySelectorAll("[data-promo]").forEach(b=>b.onclick=()=>{const p=PRS.promo;PRS.promo=null;prMove({...p,promotion:b.dataset.promo})});
   document.querySelectorAll("[data-promo-x]").forEach(b=>b.onclick=()=>{PRS.promo=null;render()});
   // Hint, step by step: click 1 = which piece to move (glows), click 2 = the best move itself (arrow squares + move name)
@@ -840,20 +874,36 @@ const HINT1={mateIn1:"There is a checkmate in one move. Which of your pieces can
   zugzwang:"Every move they make can make things worse. Can you wait with a useful move?",xRayAttack:"Look along the line, through the first piece. What is behind it?"};
 let AI_OFF=false;
 /* The coach works on three screens: puzzle levels (LVS), Practice (PRS) and Tests (TT, one chat per question). */
-const coNew=()=>({msg:"",busy:false,log:[],seq:0,last:null});
+const coNew=()=>({msg:"",busy:false,log:[],seq:0,last:null,draft:"",focus:false,pending:""});
 function coachHost(){const r=route();return r==="drill"?PRS:r==="tests"?TT:LVS}
-const cs=()=>{const H=coachHost();if(!H)return coNew();if(H===TT){if(!H.coach||H.coach.q!==tq)H.coach={...coNew(),q:tq};return H.coach}return H.coach||(H.coach=coNew())};
+// One chat per position, kept in memory for this visit: restarting, taking back, moving, or leaving and coming back keeps it.
+const COACH_MEM=new Map();
+function coachKey(){const r=route();
+  if(r==="drill")return PRS?`pr:${PRS.tid}:${PRS.i}`:"";
+  if(r==="tests")return TT?`ts:${TT.sid||(TT.sid=Date.now())}:${tq}`:"";
+  if(!LVS)return "";const p=lvPuz(LVS.l,LVS.k);return `lv:${LVS.l}:${p?p[0]:LVS.k}`}
+const cs=()=>{const k=coachKey();if(!k)return coNew();let c=COACH_MEM.get(k);
+  if(!c){c=coNew();COACH_MEM.set(k,c);if(COACH_MEM.size>80)COACH_MEM.delete(COACH_MEM.keys().next().value)}return c};
 function coachCanAsk(){if(AI_OFF)return false;if(route()!=="tests")return true;const q=TT&&TT.qs[tq];return !!q&&q.kind==="pz"&&tAns[tq]!=null}
 function coachHtml(){const c=cs(),r=route();
   const def=r==="drill"?"Play your move. If a move goes wrong, I'll tell you why. You can also ask me about this position."
     :r==="tests"?(tAns[tq]!=null?(tGood[tq]?"Nice, that's right. Ask me anything about this position.":"Let me look at that move…"):"Pick your answer. If you miss it, I'll explain what went wrong.")
     :"Play your move. If you get stuck, press Hint or ask me a question.";
+  const log=c.log.slice(-4),lastA=log.length?log[log.length-1].a:"",msg=c.msg&&c.msg!==lastA?c.msg:"";
+  const thread=log.map(h=>`<p class="coach-q">${esc(h.q)}</p><p class="coach-a">${esc(h.a)}</p>`).join("")+(c.busy&&c.pending?`<p class="coach-q">${esc(c.pending)}</p>`:"");
   return `<div class="coach-h"><span class="coach-av" aria-hidden="true">S</span><span class="eyebrow">Sathi, your coach</span></div>
-  <p class="coach-m" aria-live="polite">${esc(c.msg||def)}</p>${c.busy?`<span class="coach-b li-m"><span class="spin sm" aria-hidden="true"></span> Sathi is thinking…</span>`:""}
-  ${coachCanAsk()?`<form class="coach-f" id="lvAsk" autocomplete="off"><input id="lvQ" maxlength="160" placeholder="Ask Sathi a question" aria-label="Ask Sathi a question"><button class="btn ghost" type="submit"${c.busy?" disabled":""}>Ask</button></form>`:""}`}
+  ${thread?`<div class="coach-log">${thread}</div>`:""}
+  ${msg||!thread?`<p class="coach-m" aria-live="polite">${esc(msg||def)}</p>`:""}${c.busy?`<span class="coach-b li-m"><span class="spin sm" aria-hidden="true"></span> Sathi is thinking…</span>`:""}
+  ${coachCanAsk()?`<form class="coach-f" id="lvAsk" autocomplete="off"><input id="lvQ" maxlength="160" placeholder="Ask Sathi a question" aria-label="Ask Sathi a question" value="${esc(c.draft||"")}"><button class="btn ghost" type="submit"${c.busy?" disabled":""}>Ask</button></form>`:""}`}
 function coachPaint(){const el=$("#lvCoach");if(!el)return;el.innerHTML=coachHtml();coachBind()}
 function coachSay(msg,busy){const c=cs();c.msg=msg;c.busy=!!busy;coachPaint()}
-function coachBind(){const f=$("#lvAsk");if(f)f.onsubmit=e=>{e.preventDefault();const q=$("#lvQ").value;if(q.trim())coachAsk(q)}}
+// The box is redrawn when the board changes; keep what the student is typing and keep the cursor in the box.
+function coachBind(){const f=$("#lvAsk"),inp=$("#lvQ");if(!f||!inp)return;const c=cs();
+  const lg=$("#lvCoach .coach-log");if(lg)lg.scrollTop=lg.scrollHeight;
+  inp.oninput=()=>{c.draft=inp.value};inp.onfocus=()=>{c.focus=true};
+  inp.onblur=()=>setTimeout(()=>{if(inp.isConnected&&document.activeElement!==inp)c.focus=false},0);
+  if(c.focus&&document.activeElement!==inp){inp.focus({preventScroll:true});const n=inp.value.length;try{inp.setSelectionRange(n,n)}catch(e){}}
+  f.onsubmit=e=>{e.preventDefault();const q=inp.value;if(q.trim()){c.draft="";coachAsk(q)}}}
 async function coachCall(body){if(AI_OFF)return null;
   try{return await liveApi("/coach",{method:"POST",body})}
   catch(e){if(e&&(e.code==="setup"||e.code==="role"||e.status===404))AI_OFF=true;
@@ -979,15 +1029,16 @@ async function coachAsk(q){
   const H=coachHost(),c=cs();q=q.trim().slice(0,160);if(!q||c.busy)return;
   const x=coachCtx();if(!x)return;if(x.wait){coachSay(x.wait);return}
   const my=++c.seq,alive=()=>coachHost()===H&&cs()===c&&c.seq===my;
-  coachSay("",true);
+  c.pending=q;coachSay("",true);
   let asked=null;if(!x.winning.length){const u=coachFindMove(q,x.fen);if(u){try{asked=await lvAnalyse(x.fen,u)}catch(e){}}}
   if(!alive())return;
   const hist=c.log.filter(h=>h.a).slice(-3);
   const r=await coachCall({kind:"chat",fen:x.fen,where:x.where,goal:x.goal||"",themes:x.themes,hintLevel:x.hl,question:q,history:hist,winning:x.winning,asked,
     played:c.last&&c.last.fen===x.fen?c.last.played:null});
   if(!alive())return;
-  if(r&&r.text){c.log.push({q,a:r.text});coachSay(r.text,false)}
-  else coachSay(r&&r.limit?r.error:"I could not answer that right now. Try the Hint button.",false)}
+  c.pending="";
+  if(r&&r.text){c.log.push({q,a:r.text});if(c.log.length>20)c.log.splice(0,c.log.length-20);coachSay(r.text,false)}
+  else{c.log.push({q,a:r&&r.limit?r.error:"I could not answer that right now. Try the Hint button."});coachSay("",false)}}
 function coachHint(p){const l=LVS.hl=Math.min(2,(LVS.hl||0)+1),mv=LVS.moves[LVS.ply],from=mv.slice(0,2),to=mv.slice(2,4),pc=LVS.g.get(from),th=themesOf(p),c=cs();c.seq++;
   // Two clicks: 1 = the piece to move glows (+ the idea), 2 = the move itself (both squares glow, move name shown)
   let msg;
@@ -2084,7 +2135,7 @@ function progSummary(){const xp=totalXP(),st=lvState(),done=Object.values(st.don
   return {xp,rank:rankOf(xp).cur.n,streak:streak(),todayXP:todayXP(),week:week().map(w=>w.xp),
     puzzlesSolved:lvSolvedCount(),puzzleLevel:st.unlocked,levelsDone:done.length,levelsTotal:LVD?LVD.length:115,stars:done.reduce((a,d)=>a+(d.stars||0),0),
     classicSolved:Object.values(S.puzzles||{}).filter(Boolean).length,insight:sumPart(pmSummary,null),lvs:sumPart(lvSummary,[]),bs:sumPart(basicsSummary,null),mk:S.mk||null,
-    practiceSolved:prAll(),practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):382,pt:PR?sumPart(()=>PR.topics.map(t=>[t.id,prDone(t),t.chapters.length]).filter(x=>x[1]>0),undefined):undefined,
+    practiceSolved:prAll(),practiceTotal:PR?PR.topics.reduce((a,t)=>a+t.chapters.length,0):717,pt:PR?sumPart(()=>PR.topics.map(t=>[t.id,prDone(t),t.chapters.length]).filter(x=>x[1]>0),undefined):undefined,
     tests:S.tests.length,bestTest:bestTest(),lastTest:last?{score:last.score,total:testTotal(last),tier:last.tier!=null?TIERS[last.tier]:"",at:last.at||""}:null,
     lastActive:days[days.length-1]||"",daysActive:days.length,puzzleRating:prState().r,ratedPuzzles:prState().n,
     badges:sumPart(()=>bdgEarned().map(b=>b.id),[]),rush:sumPart(()=>egState().rush.best||0,0),d3:sumPart(d3Count,0)}}

@@ -77,9 +77,32 @@ function cleanSummary(s = {}) {
   };
 }
 
+// The teacher's numbers, worked out from the saved progress itself. Used when a student's app sends an empty or broken
+// summary (an old open tab, or one broken part of the summary), so the teacher never sees zeros while the progress is saved.
+export function summaryFromState(st) {
+  if (!st || typeof st !== "object") return {};
+  const lv = st.lv && typeof st.lv === "object" ? st.lv : {}, done = Object.values(lv.done && typeof lv.done === "object" ? lv.done : {}).filter((d) => d && typeof d === "object");
+  const days = Object.keys(st.days && typeof st.days === "object" ? st.days : {}).filter((k) => /^\d{4}-\d\d-\d\d$/.test(k) && +st.days[k] > 0).sort();
+  const practice = Object.values(st.practice && typeof st.practice === "object" ? st.practice : {}).filter(Boolean).length;
+  const tests = arr(st.tests), scores = tests.map((t) => (t && t.total ? Math.round((100 * (+t.score || 0)) / +t.total) : null)).filter((x) => x != null);
+  const stars = done.reduce((a, d) => a + (+d.stars || 0), 0), pr = st.pr && typeof st.pr === "object" ? st.pr : {};
+  const out = {
+    puzzleLevel: +lv.unlocked || 1, levelsDone: done.length, stars, puzzlesSolved: done.reduce((a, d) => a + (+d.count || 10), 0),
+    classicSolved: Object.values(st.puzzles && typeof st.puzzles === "object" ? st.puzzles : {}).filter(Boolean).length,
+    practiceSolved: practice, tests: tests.length, bestTest: scores.length ? Math.max(...scores) : null,
+    lastActive: days[days.length - 1] || "", daysActive: days.length,
+    puzzleRating: Number.isFinite(+pr.r) && pr.r != null ? +pr.r : null, ratedPuzzles: +pr.n || 0,
+    xp: practice * 10 + stars * 10, mk: st.mk && st.mk.c ? { c: st.mk.c, r: arr(st.mk.r) } : null,
+    lvs: Object.entries(lv.done && typeof lv.done === "object" ? lv.done : {}).map(([l, d]) => [+l, String(Math.max(1, +d?.stars || 1))]),
+  };
+  return out;
+}
+// A summary is "empty" when the app could not build it: nothing the teacher table needs is there.
+const emptySummary = (s) => !s || typeof s !== "object" || !(s.puzzlesSolved > 0 || s.levelsDone > 0 || s.xp > 0 || s.practiceSolved > 0 || s.tests > 0 || s.puzzleRating > 0);
+
 function repairLegacyBasics(summary, progress) {
   const p0 = progress?.state?.p0, bs = summary?.bs;
-  if (summary?.practiceTotal === 316) summary.practiceTotal = 382;
+  if (summary?.practiceTotal === 316 || summary?.practiceTotal === 382 || summary?.practiceTotal === 417) summary.practiceTotal = 717;
   if (!bs || !p0) return;
   if (bs.rpz === 16) bs.rpz = num(Object.values(p0.rpz || {}).filter(Boolean).length, 42);
   if (bs.lv === 90) bs.lv = num("kqrbnp".split("").reduce((total, piece) =>
@@ -110,7 +133,15 @@ const progressHandler = handler(async ({ req, body }) => {
       // sync  = the last problem a student's app reported while saving progress
       const students = users.map((u, i) => { const p = parse(vals[i]);
         return { ...u, summary: p ? p.summary : null, at: p ? p.at : null, seen: seen[i], tries: triesSummary(parse(tries[i])), sync: parse(issues[i]), debug: parse(bugs[i]) }; });
-      const legacy = students.filter(s => s.summary?.bs?.lv === 90 || s.summary?.bs?.rpz === 16 || s.summary?.practiceTotal === 316);
+      const blank = students.filter(s => emptySummary(s.summary));
+      if (blank.length) {
+        const full = await kv("MGET", ...blank.map(s => "p:" + s.username));
+        blank.forEach((s, i) => { const p = parse(full[i]); if (!p || !p.state) return;
+          const fb = summaryFromState(p.state); if (emptySummary(fb)) return;
+          s.summary = cleanSummary({ ...fb, ...Object.fromEntries(Object.entries(s.summary || {}).filter(([, v]) => v != null && v !== "" && v !== 0 && !(Array.isArray(v) && !v.length))) });
+          s.at = s.at || p.at; s.rebuilt = true; });
+      }
+      const legacy = students.filter(s => s.summary?.bs?.lv === 90 || s.summary?.bs?.rpz === 16 || [316, 382, 417].includes(s.summary?.practiceTotal));
       if (legacy.length) {
         const old = await kv("MGET", ...legacy.map(s => "p:" + s.username));
         legacy.forEach((s,i) => repairLegacyBasics(s.summary, parse(old[i])));
@@ -152,7 +183,7 @@ const progressHandler = handler(async ({ req, body }) => {
   const at = Date.now();
   const next = randomUUID();
   const result = await kv("EVAL", SAVE_PROGRESS, keys.length, ...keys, +body.resetAck || 0, saved || "",
-    JSON.stringify({ state, at, revision: next }), JSON.stringify({ summary: cleanSummary(body.summary || {}), at }));
+    JSON.stringify({ state, at, revision: next }), JSON.stringify({ summary: cleanSummary(emptySummary(body.summary) ? { ...(body.summary || {}), ...summaryFromState(state) } : (body.summary || {})), at }));
   if (result === "reset") throw erased();
   if (result === "conflict") throw changed();
   if (result === "missing") throw new HttpError(401, "This account is no longer active.", "signin");

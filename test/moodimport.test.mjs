@@ -80,6 +80,27 @@ console.log("Lichess theme topics OK: " + lich.map((t) => t.title).join(", "));
     assert.ok(c.goal.n === undefined || c.goal.n >= 1, c.name + " goal moves");   // older Lichess goals may have no move limit
     if (c.goal.type === "eval") assert.ok(g.turn() === "w" ? c.goal.cp !== 0 : c.goal.cp !== 0);
   }
-  assert.ok(fixed - 135 <= 10, "only a few fixed-line lessons are left besides the Lichess theme puzzles (" + fixed + ")");
+  const drills = prac.topics.filter((t) => t.section === "mate-drills").reduce((a, t) => a + t.chapters.length, 0);
+  assert.ok(fixed - 135 - drills <= 10, "only a few fixed-line lessons are left besides the Lichess theme and mate puzzles (" + fixed + ")");
   console.log("Practice goals OK, fixed-line lessons left: " + fixed);
+}
+
+// Mate in 1, 2, 3: 100 each, easy to hard, every line legal and ending in checkmate after exactly N of the solver's moves
+{
+  const sets = prac.topics.filter((t) => t.section === "mate-drills");
+  assert.deepEqual(sets.map((t) => t.id), ["mateIn1x", "mateIn2x", "mateIn3x"]);
+  assert.ok(prac.sections["mate-drills"], "mate drills section exists");
+  sets.forEach((t, k) => {
+    const n = k + 1; assert.equal(t.chapters.length, 100, t.title + " has 100 puzzles"); assert.ok(t.intro.length > 40);
+    const ids = new Set();
+    t.chapters.forEach((c, i) => {
+      assert.ok(!ids.has(c.lichess), c.name + " unique"); ids.add(c.lichess);
+      if (i) assert.ok(c.rating >= t.chapters[i - 1].rating, t.title + " climbs from easy to hard");
+      assert.equal(c.line.length, 2 * n, c.name + " length"); assert.equal(c.task, `Checkmate in ${n} move${n > 1 ? "s" : ""}.`);
+      const g = new Chess(c.fen); c.line.forEach((m) => assert.ok(g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }), c.name));
+      assert.ok(g.in_checkmate(), c.name + " ends in mate");
+      assert.equal(c.orient, new Chess(c.fen).turn() === "w" ? "black" : "white", c.name + " board faces the solver");
+    });
+  });
+  console.log("Mate drills OK: 3 x 100");
 }

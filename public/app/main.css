@@ -718,6 +718,10 @@ html{scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent
 .mk-list li{display:flex;flex-direction:column;gap:4px}
 .mk-r{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .coach-m{margin:0;line-height:1.45;font-weight:500;min-height:2.9em}
+.coach-log{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;padding-right:2px}
+.coach-q,.coach-a{margin:0;padding:8px 11px;border-radius:12px;line-height:1.45;max-width:92%}
+.coach-q{align-self:flex-end;background:var(--accent,#d93a43);color:#fff;border-bottom-right-radius:4px}
+.coach-a{align-self:flex-start;background:var(--surface);border:1px solid var(--line);font-weight:500;border-bottom-left-radius:4px}
 .coach-b{display:flex;align-items:center;gap:8px;font-size:.85rem}
 .coach-f{display:flex;gap:8px}
 .coach-f input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}

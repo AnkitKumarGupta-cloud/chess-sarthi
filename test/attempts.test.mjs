@@ -190,3 +190,14 @@ assert.equal((await runMigrations({ log: quiet })).length, 0, "a second run does
 assert.deepEqual((await call("attempts", { auth: T, query: { student: old.username } })).stats.weak.map((x) => x.id), ["pin", "fork"], "the seeded history already shows weak themes");
 
 console.log("Weakness tracker checks passed.");
+
+// Teacher Progress never shows zeros when progress is saved: an empty summary from the app is rebuilt from the saved state
+{
+  const { summaryFromState } = await import("../api/progress.js");
+  const s = summaryFromState({ lv: { unlocked: 3, done: { 1: { stars: 3, count: 13 }, 2: { stars: 1, count: 16 } } }, pr: { r: 718, n: 38 },
+    days: { "2026-12-04": 20, "2026-12-11": 15 }, practice: { "a:0": true, "a:1": true }, tests: [{ score: 8, total: 10 }], mk: { c: { hung: [3, 0, 0] }, r: [] } });
+  assert.equal(s.puzzlesSolved, 29); assert.equal(s.puzzleLevel, 3); assert.equal(s.levelsDone, 2); assert.equal(s.puzzleRating, 718);
+  assert.equal(s.practiceSolved, 2); assert.equal(s.tests, 1); assert.equal(s.bestTest, 80); assert.equal(s.lastActive, "2026-12-11");
+  assert.deepEqual(summaryFromState(null), {}); assert.equal(summaryFromState({ lv: "bad", days: 5 }).puzzlesSolved, 0);
+  console.log("Summary rebuilt from saved progress: ok");
+}

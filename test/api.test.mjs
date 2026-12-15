@@ -157,6 +157,7 @@ assert.deepEqual(row.summary.bs, { learn: 1, name: 2, find: 3, timed: 9, pieces:
   t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username); assert.equal(t.sync.m, "summary: boom");
   await call("progress", { method: "POST", auth: S, body: { revision: d.revision, state: cur.state, summary: {} } });
   t = (await call("progress", { auth: T })).students.find((x) => x.username === stu.username); assert.equal(t.sync, null, "a clean save clears the warning");
+  assert.ok(t.summary.puzzlesSolved > 0 && t.summary.puzzleLevel >= 5, "an empty summary from the app is rebuilt from the saved levels, so the teacher never sees zeros");
   // Debugger: the newest app error reaches the teacher, trimmed to the known fields
   const c2 = (await call("progress", { auth: S })).progress;
   await call("progress", { method: "POST", auth: S, body: { revision: c2.revision, state: c2.state, summary: {},
