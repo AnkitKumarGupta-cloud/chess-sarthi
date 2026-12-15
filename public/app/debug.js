@@ -42,12 +42,12 @@
   window.addEventListener("error",e=>{if(e.target&&e.target!==window&&(e.target.src||e.target.href)){dbgFail("load","Could not load "+(e.target.src||e.target.href));return}
     dbgFail("page",e.error||e.message,e.filename?`${String(e.filename).split("/").pop()}:${e.lineno}:${e.colno}`:"")},true);
   window.addEventListener("unhandledrejection",e=>dbgFail("promise",e.reason));
-  // Every server call: method, path, status, time. Failed calls count as errors (offline counts as a warning).
+  // Every server call: method, path, status, time. Failed calls count as errors (offline, or Sathi busy/not set up, counts as a warning).
   if(window.fetch){const f0=window.fetch.bind(window);window.fetch=function(input,init){const url=String(input&&input.url||input),t0=performance.now(),
       method=(init&&init.method||input&&input.method||"GET").toUpperCase(),path=url.replace(location.origin,"").split("?")[0];
     const quiet=!/^\/api\//.test(path);   // only server API calls go in the timeline (not every image or sound)
     return f0(input,init).then(r=>{if(!quiet){const ms=Math.round(performance.now()-t0);
-        if(r.ok)dbg("api",`${method} ${path} ${r.status} (${ms} ms)`);else if(r.status===401||r.status===409)dbgWarn("api",`${method} ${path} ${r.status} (${ms} ms)`);
+        if(r.ok)dbg("api",`${method} ${path} ${r.status} (${ms} ms)`);else if(r.status===401||r.status===409||(path==="/api/coach"&&(r.status===429||r.status===503)))dbgWarn("api",`${method} ${path} ${r.status} (${ms} ms)`);
         else dbgFail("api",`${method} ${path} answered ${r.status} after ${ms} ms`)}return r},
       e=>{if(!quiet){if(navigator.onLine===false)dbgWarn("api",`${method} ${path} offline`);else dbgFail("api",`${method} ${path} failed: ${e&&e.message||e}`)}throw e})}}
   window.addEventListener("hashchange",()=>dbg("nav","→ "+route()));

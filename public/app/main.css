@@ -819,7 +819,7 @@ body.parentv #tabs a:not([href="#live"]):not([href="#progress"]){display:none}
 /* Tournament planner */
 .trn{--f-body:"DM Sans",system-ui,sans-serif;display:grid;gap:18px;font-family:var(--f-body);min-width:0}
 .trn-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;padding:6px 0 16px;border-bottom:1px solid var(--line)}
-.trn .trn-heading h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(2.25rem,5vw,3.65rem);letter-spacing:-.045em;line-height:1.02}
+/* Tournaments heading uses the same type as every other page */
 .trn-heading p{margin-top:8px;color:var(--muted);font-size:.95rem}
 .trn-heading-actions,.trn-filters,.trn-source{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .trn-heading-actions .btn{min-height:44px;padding:8px 15px;font-size:.9rem}
@@ -1014,7 +1014,7 @@ body:has(.pb-challenge) .topbar { background: var(--surface); }
 .ana-side{display:flex;flex-direction:column;gap:12px}
 .ana .ds-tools{grid-template-columns:repeat(4,1fr)}
 .tbtn:disabled{opacity:.45}
-@media (max-width:899px){.ana-side{display:contents}.ana .ds-head{order:1}.ana-board{order:2}.ana .st1{order:3}.ana .ds-tools{order:4}.ana #anaAsk{order:5}.ana .st2{order:6}.ana-moves{order:7}}
+@media (max-width:899px){.ana-side{display:contents}.ana .ds-head{order:1}.ana-board{order:2}.ana .st1{order:3}.ana .ds-tools{order:4}.ana #anaAsk{order:5}.ana .st2{order:6}.ana-moves{order:7}.ana #anaCopy{order:8}}
 .ana-moves p{margin:6px 0 0;line-height:1.7;font-weight:600;word-break:break-word}
 @media (min-width:900px){.ana{--panel:340px;--bw:min(calc(100svh - var(--topgap)),calc(100vw - var(--sidew) - var(--panel) - 104px));display:grid;grid-template-columns:var(--bw) var(--panel);gap:20px;align-items:start;justify-content:center}
 .ana-board{position:sticky;top:12px}.ana-board .board{max-width:none;width:var(--bw)}
@@ -1324,7 +1324,7 @@ nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink
 .dbg-n{color:#7b818c}
 
 /* Promotion picker: float it over the board so it is always in view (the board fills the screen height) */
-.drill.view .drill-board{position:relative}
+.drill.view .drill-board{position:relative;top:0}
 .drill-board>.promo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;margin:0;flex-wrap:nowrap;gap:8px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);max-width:calc(100% - 16px)}
 .drill-board>.promo .li-m{font-weight:700;white-space:nowrap}
 .drill-board>.promo .chip{min-height:48px}
@@ -1354,3 +1354,6 @@ nav.tabs a:hover:not([aria-current=page]){background:color-mix(in srgb,var(--ink
 .pb-challenge-panel .mfb{margin:2px 0}
 @media (prefers-reduced-motion:reduce){.mfb,.sq.miss .missx{animation:none}}
 .ds-next[hidden]{display:none!important}
+
+/* Teacher Live tabs: scroll sideways on phones instead of making the page wider */
+@media (max-width:600px){.adm-tabs{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.adm-tabs::-webkit-scrollbar{display:none}.adm-tabs>button{flex:none;white-space:nowrap}}
