@@ -280,11 +280,11 @@ function lnGoTap(sq){if(LNS.lock||LNS.fin)return;const st=LNS.st,n=lnName(st.t);
   if(!LNS.sel){if(LNS.B[sq])return;LNS.sel=st.at}
   if(!lnGoTargets().includes(sq)){
     LNS.msg=lnOpeningChoice()&&lMoves(st).includes(sq)?"Choose a star or capture a piece.":`The ${n} can't move there.`;
-    sfx("wrong");render();return
+    LNS.wrongMsg=LNS.msg,sfx("wrong");render();return
   }
   const r=lPlay(st,sq);LNS.arrow=null;LNS.warn=[];
   if(r.lost.length){const g=r.lost[0],gt=lnName(st.en[g]);
-    if(st.t==="k"){LNS.msg=`Your king can't step onto ${sq}: the ${gt} on ${g} attacks it.`;sfx("wrong");render();return}
+    if(st.t==="k"){LNS.msg=`Your king can't step onto ${sq}: the ${gt} on ${g} attacks it.`;LNS.wrongMsg=LNS.msg,sfx("wrong");render();return}
     const before={...LNS.B};LNS.B=lnGoBoard(r.st);LNS.B[sq]="w"+r.st.t.toUpperCase();lnAnim(before);LNS.lock=true;LNS.sel="";render();
     lnLater(()=>{const b2={...LNS.B};LNS.B[sq]=b2[g];delete LNS.B[g];lnAnim(b2);sfx("capture");
       LNS.msg=`The ${gt} on ${g} takes your ${n}! The level starts again.`;render();
@@ -311,7 +311,7 @@ function lnFenTap(sq){if(LNS.lock||LNS.fin||LNS.promo||lnStage(LNS.id).lv[LNS.i]
   if(pc&&pc.color===me){LNS.sel=LNS.sel===sq?"":sq;LNS.msg="";render();return}
   if(!LNS.sel)return;
   const ms=lnFenTargets(LNS.sel).filter(m=>m.to===sq);
-  if(!ms.length){LNS.msg="That move isn't allowed.";sfx("wrong");LNS.sel="";render();return}
+  if(!ms.length){LNS.msg="That move isn't allowed.";LNS.wrongMsg=LNS.msg,sfx("wrong");LNS.sel="";render();return}
   if(ms[0].promotion){LNS.promo={from:LNS.sel,to:sq};render();return}
   lnFenMove({from:LNS.sel,to:sq})}
 function lnFenMove(mv){const s=lnStage(LNS.id),L=s.lv[LNS.i],g=LNS.g,before=new Chess(g.fen()),B0={...LNS.B};
@@ -319,7 +319,7 @@ function lnFenMove(mv){const s=lnStage(LNS.id),L=s.lv[LNS.i],g=LNS.g,before=new 
   LNS.B=lnBoardMap(g);LNS.last=[m.from,m.to];lnAnim(B0);sfx(m.captured?"capture":"move");
   const two=L.g==="mate2"&&LNS.phase===0;
   const ok=two?lnMate2Ok(g):LNS.phase===1?g.in_checkmate():lnGoal(L,before,m,g);
-  if(!ok){LNS.miss++;LNS.lock=true;LNS.msg=lnWhy(LNS.phase===1?{g:"mate"}:L,before,m,g);sfx("wrong");render();
+  if(!ok){LNS.miss++;LNS.lock=true;LNS.msg=lnWhy(LNS.phase===1?{g:"mate"}:L,before,m,g);LNS.wrongMsg=LNS.msg,sfx("wrong");render();
     lnLater(()=>{g.undo();const B1={...LNS.B};LNS.B=lnBoardMap(g);LNS.last=[];lnAnim(B1);LNS.lock=false;render()},1300);return}
   if(two){LNS.phase=1;LNS.lock=true;LNS.msg="Good first move. Here comes Black's answer...";render();
     lnLater(()=>{const r=lnBestReply(g),B1={...LNS.B};g.move(r);LNS.B=lnBoardMap(g);LNS.last=[r.from,r.to];lnAnim(B1);sfx(r.captured?"capture":"move");LNS.lock=false;LNS.msg=`Black played ${r.san}. Now checkmate!`;render()},700);return}
@@ -331,7 +331,7 @@ function lnFenMove(mv){const s=lnStage(LNS.id),L=s.lv[LNS.i],g=LNS.g,before=new 
 /* rule questions: the board is a picture, the answer is a button */
 function lnAnswer(i){const L=lnStage(LNS.id).lv[LNS.i];if(LNS.fin||LNS.lock)return;
   if(i===L.ok){lnWin(LNS.miss?(LNS.miss>1?1:2):3,"");LNS.fin.why=L.why;render();return}
-  LNS.miss++;LNS.picked=(LNS.picked||[]).concat(i);LNS.msg=L.no||"Not quite. Look again.";sfx("wrong");render()}
+  LNS.miss++;LNS.picked=(LNS.picked||[]).concat(i);LNS.msg=L.no||"Not quite. Look again.";LNS.wrongMsg=LNS.msg,sfx("wrong");render()}
 function lnFenHint(){const L=lnStage(LNS.id).lv[LNS.i],sol=LNS.phase===1?lnMates(LNS.g):lnSolutions(L,LNS.g);LNS.hint++;LNS.sel="";
   if(!sol.length){LNS.msg="Press Restart.";render();return}
   if(LNS.hint===1){LNS.sel="";LNS.arrow=null;LNS.hiFrom=sol[0].from;LNS.msg=`Look at your ${lnName(sol[0].piece)} on ${sol[0].from}.`}
@@ -388,7 +388,7 @@ function lnPlay(){const s=lnStage(LNS.id),L=s.lv[LNS.i],tot=s.lv.length,done=lnS
         ${f?`<div class="ln-win" role="status"><div class="ln-win-st">${basStars(f.stars)}</div><b>${f.stars===3?"Perfect!":"Level cleared!"}</b>
             <p class="li-m">${go?`${LNS.moves} move${LNS.moves===1?"":"s"}, best is ${LNS.par}.`:f.why?esc(f.why):f.line?`${f.line} was the move.`:""}${f.stars<3?" Try again for 3 stars.":""}</p>
             <div class="row">${f.stars<3?`<button class="btn ghost" data-ln="retry">Try again</button>`:""}${LNS.i<tot-1?`<button class="btn" data-ln="next">Next level</button>`:nextStage?`<button class="btn" data-ln="open" data-id="${nextStage.id}">Next: ${nextStage.name}</button>`:`<button class="btn" data-ln="map">Back to the map</button>`}</div></div>`
-          :`<p class="pb-challenge-status" role="status" aria-live="polite">${esc(status)}</p>
+          :`${LNS.msg&&LNS.wrongMsg===LNS.msg?mfbHtml({title:mfbHead(Math.max(0,LNS.miss-1)),line:esc(LNS.msg),small:1}):`<p class="pb-challenge-status" role="status" aria-live="polite">${esc(status)}</p>`}
         ${L.q?`<div class="ln-quiz" role="group" aria-label="Answers">${L.a.map((a,j)=>`<button class="btn ${LNS.picked.includes(j)?"ghost ln-no":"ghost"}" data-ln="ans" data-i="${j}" ${LNS.picked.includes(j)?"disabled":""}>${esc(a)}</button>`).join("")}</div>`:`<div class="pb-challenge-actions"><button class="btn" data-ln="hint" ${LNS.lock?"disabled":""}>Hint</button>
           <div class="pb-challenge-secondary">${go?`<button class="btn ghost" data-ln="undo" ${LNS.hist.length&&!LNS.lock?"":"disabled"}>Undo</button>`:""}<button class="btn ghost" data-ln="retry" ${LNS.lock?"disabled":""}>Restart</button></div></div>`}`}
       </aside>

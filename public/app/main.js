@@ -524,8 +524,10 @@ function vDrill(){
   const ICON=k=>`<svg viewBox="0 0 24 24">${(PR.icons||{})[k]||""}</svg>`;
   let stat="",scls="";
   if(st==="ok"){stat=t===FIRST_GAME?esc(PRS.msg||"Game finished! Job done."):`<span><b>${PRS.alt?"That works too!":"Goal reached!"}</b> ${done&&!PRS.fresh?"Well played again.":"+10 XP"}${PRS.reply?` The computer answered <b>${esc(PRS.reply)}</b>.`:""}${prEnd(PRS.g)?"":" Keep playing to explore, or go to the next position."}</span>`;scls="ok"}
-  else if(st==="fail"){stat=esc(PRS.msg||"Not quite. Try again!");scls="no"}
-  else if(st==="no"){stat="Not quite. Try another move!";scls="no"}
+  else if(st==="fail"){const line=(PRS.msg||"").replace(/ ?(Keep playing to see what happens|You can keep playing from here)[^.]*\./g,"").replace(/ ?Press (Take back|Restart)[^.]*\./g,"").replace(/^That's not the puzzle move\. ?/,"").trim();
+    stat=mfbHtml({title:mfbHead((PRS.tries||1)-1),line:(PRS.missSan?`You played <b>${esc(PRS.missSan)}</b>. `:"")+esc(line||"Watch the computer's answer…")+(prEnd(PRS.g)?"":` <i>Or keep playing from here.</i>`),
+      actions:`<button class="btn" id="prTry" type="button">Try again</button>`});scls="mf"}
+  else if(st==="no"){stat=mfbHtml({title:mfbHead((PRS.tries||1)-1),line:"Try another move.",small:1});scls="mf"}
   else if(st==="think"){stat=`<span class="spin sm" aria-hidden="true"></span> ${esc(PRS.msg||"The computer is thinking…")}`;scls="think"}
   else if(PRS.g.turn()===PRS.color&&PRS.hint&&PRS.hn===1){stat="Move the glowing piece. Tap Hint again to see the move.";scls="think"}
   else if(PRS.g.turn()===PRS.color&&PRS.hint&&PRS.hn>=2){stat=`Best move: <b>${esc(PRS.hintSan||"")}</b>`;scls="think"}
@@ -553,7 +555,7 @@ function vDrill(){
       <button class="tbtn" id="prReset" title="Start this position again"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Restart</span></button>
       <button class="tbtn" id="prAna" type="button" title="Open the analysis board on this position"><svg viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span>Analyse</span></button>
     </div>
-    <button class="btn big ds-next${st==="ok"?" pulse":""}" id="prNext">${t===FIRST_GAME?"Back to Chess Basics":PRS.i<n-1?"Next position →":nt?"Next topic →":"Back to practice"}</button>
+    <button class="btn big ds-next${st==="ok"?" pulse":st==="fail"||st==="no"?" ghost quiet":""}" id="prNext">${t===FIRST_GAME?"Back to Chess Basics":PRS.i<n-1?"Next position →":nt?"Next topic →":"Back to practice"}</button>
     <div class="ds-dots" aria-label="Positions in this topic">${t.chapters.map((x,i)=>`<button data-ch="${i}" class="${i===PRS.i?"cur ":""}${(S.practice||{})[prKey(t,i)]?"solved":""}" title="${esc(x.name)}" aria-label="Position ${i+1}: ${esc(x.name)}">${i+1}</button>`).join("")}</div>
   </aside>
 </section>`;
@@ -585,7 +587,7 @@ async function prLineCheck(mv,want){const tok=PRS,g=PRS.g,me=PRS.color,f=PRS.his
   if(ok){PRS.alt=true;return prSolved()}
   PRS.free=true;PRS.freeFrom=PRS.hist.length;PRS.bad=[mv.from,mv.to];
   prFail("That's not the puzzle move.");prCoach(f,mv)}
-function prFail(msg){PRS.state="fail";PRS.msg=msg;sfx("wrong");render();prAfterEnd(msg)}
+function prFail(msg){PRS.state="fail";PRS.msg=msg;PRS.tries=(PRS.tries||0)+1;PRS.miss=(PRS.last||[])[1]||null;PRS.missSan=PRS.g.history().slice(-1)[0]||"";sfx("wrong");render();prAfterEnd(msg)}
 // After a position ends (solved or failed): name Stockfish's best move, let the computer answer, then the student may keep playing.
 async function prAfterEnd(msg){const tok=PRS,g=PRS.g,f=PRS.hist[PRS.hist.length-1];let add="";
   try{if(f&&!/strongest move|puzzle move/.test(msg||"")){const b=await prBestSan(f);if(PRS!==tok)return;if(b)add+=` Stockfish's best move was ${b}.`}
@@ -695,7 +697,7 @@ function afterDrill(){sfWarm();
       const cand=g.moves({square:PRS.sel,verbose:true}).filter(m=>m.to===sq);if(!cand.length){PRS.sel=null;return render()}
       if(cand.some(m=>m.promotion)){PRS.promo={from:PRS.sel,to:sq};PRS.sel=null;return render()}
       prMove({from:PRS.sel,to:sq})};
-  drawBoard($("#prBoard"),g.fen(),{flip,anim:PRS.dragged?null:anim,sel:PRS.sel,dots,bad:PRS.bad,hi:PRS.hint?[]:PRS.last,hint:PRS.hint?(PRS.hn>=2?[PRS.hint.slice(0,2),PRS.hint.slice(2,4)]:[PRS.hint.slice(0,2)]):null,
+  drawBoard($("#prBoard"),g.fen(),{flip,anim:PRS.dragged?null:anim,sel:PRS.sel,dots,bad:PRS.bad,miss:PRS.state==="fail"?PRS.miss:null,hi:PRS.hint?[]:PRS.last,hint:PRS.hint?(PRS.hn>=2?[PRS.hint.slice(0,2),PRS.hint.slice(2,4)]:[PRS.hint.slice(0,2)]):null,
     onSquare:live?prSquare:null});
   PRS.dragged=false;
   // Drag your piece to a square (the same rules as tapping it, then tapping the square).
@@ -716,7 +718,8 @@ function afterDrill(){sfWarm();
   $("#prUndo").onclick=()=>{const f=PRS.hist.pop();if(!f)return;PRS.g=new Chess(f);PRS.moves=Math.max(0,PRS.moves-1);
     if(!c.goal&&c.line.length){const back=PRS.g.history().length;/* guided: recompute ply from line */let ply=0;const g2=new Chess(c.fen);while(ply<c.line.length&&g2.fen()!==PRS.g.fen()){const u=c.line[ply];g2.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});ply++}PRS.ply=ply}
     PRS.state="idle";PRS.msg="";PRS.last=[];PRS.hint=null;PRS.hn=0;PRS.fb=null;PRS.bad=[];PRS.reply="";PRS.alt=false;
-    if(PRS.free){PRS.freeMsg="";if(PRS.hist.length<PRS.freeFrom){PRS.free=false;PRS.ended=false;PRS.freeFrom=0}}render()};
+    PRS.miss=null;if(PRS.free){PRS.freeMsg="";if(PRS.hist.length<PRS.freeFrom){PRS.free=false;PRS.ended=false;PRS.freeFrom=0}}render()};
+  const tryB=$("#prTry");if(tryB)tryB.onclick=()=>$("#prUndo").click();
   $("#prReset").onclick=()=>{prOpen(t,PRS.i);render()};
   $("#prNext").onclick=()=>{if(PRS.i<t.chapters.length-1){prOpen(t,PRS.i+1);render();window.scrollTo(0,0)}else{const nt=t===FIRST_GAME?null:PR.topics[PR.topics.indexOf(t)+1];PRS=null;location.hash=t===FIRST_GAME?"basics":nt?"drill?t="+nt.id:"practice"}};
   document.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{prOpen(t,+b.dataset.ch);render()});
@@ -1643,7 +1646,8 @@ function lvRefute(fen0,uci,a,tok){rfPlan(LVS,fen0,uci,a,()=>LVS===tok)}
 function lvShowStat(H){H=H||LVS;const R=H.refute,sh=H.show;if(!R||!sh)return "";
   if(sh.st===1)return `<span>You played <b>${esc(R.san1)}</b>. Watch the computer…</span>`;
   const r=R.reply,extra=r.mate?" That is checkmate.":r.captures?` It takes your ${r.captures}.`:r.check?" That is check.":"";
-  return `<div class="ra"><span>You played <b>${esc(R.san1)}</b>. The computer answers <b>${esc(R.san2)}</b>.${extra}</span><span class="ra-b"><button class="btn" id="lvRaBack" type="button">Try again</button><button class="btn ghost" id="lvRaAna" type="button">Analysis board</button></span></div>`}
+  return mfbHtml({title:mfbHead((H.wrongs||1)-1),line:`You played <b>${esc(R.san1)}</b>. The computer answers <b>${esc(R.san2)}</b>.${extra}`,
+    actions:`<button class="btn" id="lvRaBack" type="button">Try again</button><button class="btn ghost" id="lvRaAna" type="button">Analyse</button>`})}
 function anaOpen(fen,m,c){const b=location.hash.slice(1)||"puzzles";
   location.hash="analysis?fen="+encodeURIComponent(fen)+(m.length?"&m="+m.join(","):"")+"&c="+(c||"w")+"&b="+encodeURIComponent(b)}
 function lvOpenAnalysis(){const R=LVS.show&&LVS.refute;anaOpen(R?R.fen0:LVS.g.fen(),R?[R.u1,R.u2]:[],LVS.color)}
@@ -1662,7 +1666,7 @@ function vPlevel(){
   if(LVS.dcomplete){stat=D&&D.t==="daily"?`<b>Daily 3 done!</b> +${DRILL_BONUS} XP`:`<b>Practice done!</b> +${DRILL_BONUS} XP for finishing`;scls="ok"}
   else if(LVS.complete){stat=`<b>Level ${l} complete!</b> ${starsHtml(LVS.complete)}`;scls="ok"}
   else if(s==="ok"){const rd=LVS.rd,rt=rd!=null?` · Your rating ${prState().r} <span class="rd ${rd>=0?"up":"down"}">${rd>=0?"+":""}${rd}</span>`:"";stat=(LVS.res[LVS.k]==="ok"?(LVS.replay?"<b>Correct!</b>":"<b>Correct!</b> +5 XP"):"<b>Solved.</b> Next time, first try!")+rt;scls="ok"}
-  else if(s==="no"){stat=LVS.show?lvShowStat():"Not quite. Try another move!";scls="no"}
+  else if(s==="no"){stat=LVS.show?lvShowStat():mfbHtml({title:"Not quite",line:"Try another move.",small:1});scls=LVS.show&&LVS.show.st===1?"think":"mf"}
   else if(s==="think")stat=LVS.checking?`<span class="spin sm" aria-hidden="true"></span> Checking your move…`:LVS.ply===0?"Watch your opponent's move…":`<span class="spin sm" aria-hidden="true"></span> Opponent is replying…`;
   else stat=LVS.ply<=1?`<i class="tm ${LVS.color}" aria-hidden="true"></i> ${col} to move`:"Good! Keep going.";
   const nextBtn=LVS.dcomplete?"Back to home":LVS.complete||st.done[l]&&LVS.k===list.length-1?(l<LVD.length?`Go to Level ${l+1} →`:"Back to puzzles"):LVS.k<list.length-1?"Next puzzle →":D?"Finish practice":"Finish level";
@@ -1682,7 +1686,7 @@ function vPlevel(){
       <button class="tbtn" id="lvRetry"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Retry</span></button>
       <button class="tbtn" id="lvAna" type="button"><svg viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span>Analyse</span></button>
     </div>
-    <button class="btn big ds-next${canNext?" pulse":""}" id="lvNext" ${canNext?"":"disabled"}>${nextBtn}</button>
+    <button class="btn big ds-next${canNext?" pulse":""}" id="lvNext" ${canNext?"":"disabled hidden"}>${nextBtn}</button>
     ${s==="ok"?whyHtml(p):""}
     <div class="coach" id="lvCoach">${coachHtml()}</div>
   </aside></section>`;
@@ -1692,7 +1696,7 @@ function afterPlevel(){
   const l=LVS.l,list=lvList(l),g=LVS.g,flip=LVS.color==="b";
   const live=(LVS.state==="idle"||LVS.state==="no")&&!LVS.promo&&!LVS.chk&&!LVS.show&&g.turn()===LVS.color;
   const dots=LVS.sel?g.moves({square:LVS.sel,verbose:true}).map(m=>m.to):[];const anim=LVS.anim;LVS.anim=null;
-  drawBoard($("#lvBoard"),LVS.show?LVS.show.fen:g.fen(),{flip,anim,sel:LVS.sel,dots,bad:LVS.show?[]:LVS.bad,mark:LVS.chk&&LVS.chk.sq?LVS.chk.sq:null,hi:LVS.show?LVS.show.hi:LVS.chk||LVS.hint?[]:LVS.last,hint:LVS.hint&&!LVS.chk?(LVS.hintTo?[LVS.hint,LVS.hintTo]:[LVS.hint]):null,
+  drawBoard($("#lvBoard"),LVS.show?LVS.show.fen:g.fen(),{flip,anim,sel:LVS.sel,dots,bad:LVS.show?[]:LVS.bad,miss:LVS.show&&LVS.refute&&LVS.show.st===2?LVS.refute.u1.slice(2,4):null,mark:LVS.chk&&LVS.chk.sq?LVS.chk.sq:null,hi:LVS.show?LVS.show.hi:LVS.chk||LVS.hint?[]:LVS.last,hint:LVS.hint&&!LVS.chk?(LVS.hintTo?[LVS.hint,LVS.hintTo]:[LVS.hint]):null,
     onSquare:live?sq=>{const pc=g.get(sq);
       if(pc&&pc.color===g.turn()){LVS.sel=LVS.sel===sq?null:sq;LVS.bad=[];if(LVS.state==="no")LVS.state="idle";return render()}
       if(!LVS.sel)return;ac();const cand=g.moves({square:LVS.sel,verbose:true}).filter(m=>m.to===sq);if(!cand.length){LVS.sel=null;return render()}
@@ -1742,7 +1746,7 @@ function vClassic(){
   const left=Math.ceil((p.line.length-PZ.ply)/2);
   let fb=`<div class="feedback">${p.line.length>1?`Checkmate in ${movesLeft(p)} moves. Find your first move. The computer plays the other side.`:"Tap a piece, then tap where it should go."}</div>`;
   if(PZ.state==="ok")fb=`<div class="feedback ok">Solved. +${p.pts} points</div>`;
-  else if(PZ.state==="no")fb=`<div class="feedback no">${PZ.show?lvShowStat(PZ):"Not quite. Try another move!"}</div>`;
+  else if(PZ.state==="no")fb=PZ.show&&PZ.show.st===2?lvShowStat(PZ):PZ.show?`<div class="feedback">${lvShowStat(PZ)}</div>`:mfbHtml({title:"Not quite",line:"Try another move.",small:1});
   else if(PZ.state==="wait")fb=`<div class="feedback">Good move! The computer is replying…</div>`;
   else if(PZ.ply>0)fb=`<div class="feedback ok">Correct! ${left>1?`Keep going: checkmate in ${left} more moves.`:"Now finish it: checkmate in 1 move."}</div>`;
   return `<section class="stack view"><div class="eyebrow">Puzzles · ${points()} XP</div><h1>Find the best move</h1>
@@ -1772,7 +1776,7 @@ function afterClassic(){
   const dots=PZ.sel?g.moves({square:PZ.sel,verbose:true}).map(m=>m.to):[];
   const live=PZ.state!=="ok"&&PZ.state!=="wait"&&!PZ.show;
   const anim=PZ.anim;PZ.anim=null;
-  drawBoard($("#pzBoard"),PZ.show?PZ.show.fen:g.fen(),{flip,anim,sel:PZ.sel,dots,bad:PZ.show?[]:PZ.bad,hi:PZ.show?PZ.show.hi:PZ.last.length?PZ.last:(PZ.hint?[p.line[PZ.ply].slice(0,2)]:[]),
+  drawBoard($("#pzBoard"),PZ.show?PZ.show.fen:g.fen(),{flip,anim,sel:PZ.sel,dots,bad:PZ.show?[]:PZ.bad,miss:PZ.show&&PZ.refute&&PZ.show.st===2?PZ.refute.u1.slice(2,4):null,hi:PZ.show?PZ.show.hi:PZ.last.length?PZ.last:(PZ.hint?[p.line[PZ.ply].slice(0,2)]:[]),
     onSquare:live?sq=>{
       const pc=g.get(sq);
       if(pc&&pc.color===g.turn()){PZ.sel=PZ.sel===sq?null:sq;PZ.bad=[];if(PZ.state==="no")PZ.state="idle";render();return}

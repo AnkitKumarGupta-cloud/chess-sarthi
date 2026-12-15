@@ -10,10 +10,12 @@ function drawBoard(el,fen,o={}){
     if(o.sel===name)s.classList.add("sel");
     if(chk===name)s.classList.add("check");
     if(o.bad&&o.bad.includes(name))s.classList.add("bad");
+    if(o.miss===name)s.classList.add("miss");
     if(o.dots&&o.dots.includes(name))s.classList.add("dot");
     const p=pos.b[name];
     if(o.onSquare){s.type="button";s.dataset.s=name;s.setAttribute("aria-label",name+(p?" "+(p===p.toUpperCase()?"white ":"black ")+NAMES[p.toLowerCase()]:" empty")+(o.dots?.includes(name)?", legal move":""));s.onclick=()=>o.onSquare(name)}
     if(p){const g=document.createElement("span");g.className="pc "+(p===p.toUpperCase()?"w":"b")+" pk-"+p.toLowerCase();s.appendChild(g)}
+    if(o.miss===name){const x=document.createElement("span");x.className="missx";x.setAttribute("aria-hidden","true");x.textContent="✗";s.appendChild(x)}
     if(r===7){const c=document.createElement("span");c.className="coord f";c.textContent=FILES[file];s.appendChild(c)}
     if(f===0){const c=document.createElement("span");c.className="coord r";c.textContent=rank;s.appendChild(c)}
     el.appendChild(s);
@@ -64,3 +66,11 @@ function boardDrag(board,canDrag,drop){
     if(typeof dbg==="function")dbg("drag",o.dataset.s+"-"+t.dataset.s);drop(o.dataset.s,t.dataset.s)};
   board.onpointercancel=board.onlostpointercapture=e=>{if(d&&d.id===e.pointerId)end()};
 }
+
+/* One look for every wrong move (Practice, Puzzles, Daily 3, Rush, Basics): a soft red card with a ✗,
+   a short heading, one line, then Try again. */
+const MFB_HEAD=["Not quite","Not the best move","Look again","Try another idea"];
+function mfbHead(seed){return MFB_HEAD[Math.abs(seed|0)%MFB_HEAD.length]}
+function mfbHtml(o){return `<div class="mfb${o.small?" sm":""}" role="status" aria-live="polite"><span class="mfb-x" aria-hidden="true">✗</span>
+  <div class="mfb-t"><b>${o.title||"Not quite"}</b>${o.line?`<span>${o.line}</span>`:""}</div>
+  ${o.actions?`<div class="mfb-a">${o.actions}</div>`:""}</div>`}
